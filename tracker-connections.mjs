@@ -22,6 +22,7 @@ const messages={
   limit:'Too many open connections. Disconnect unused sources.',
   cancelled:'Source changed. Try connecting again.',
   popup:'Allow popups for this guide or choose One-time code.',
+  popupBlocked:'Your browser blocked automatic sign-in. Select Sign in to Dropbox to connect now. Allow popups for this site to reconnect next time.',
   popupDenied:'Dropbox didn’t approve the connection. Try signing in again or choose One-time code.',
   popupTimeout:'Quick sign-in timed out. Check the redirect URL in your Dropbox app or choose One-time code.'
 };
@@ -229,7 +230,28 @@ export function bindConnections(page,session,signal){
     choose(mode);
     (fields.querySelector('input')||(changing?changeFolder:change))?.focus();
   },{signal});
-  async function connect(reuse=false){
+  // Connecting replaces both watches. Never resume over a paused,
+  // separately imported, forgotten or newly selected source.
+  function stillFollowing(ref){
+    const state=session.snapshot();
+    return isDropboxWatch(state)&&[state,state.system].every(w=>
+      w.cloudRef===ref&&w.follow&&!w.source&&!w.busy);
+  }
+  // Called once after both saved watches have finished restoring. Never
+  // retry from rendering, failed reads, tab focus or hash navigation.
+  function reconnectOnOpen(){
+    if(signal.aborted||!direct||mode!=='dropbox'||!dropbox.canReconnect())return;
+    const ref=session.snapshot().cloudRef;
+    if(!stillFollowing(ref))return;
+    function start(){
+      if(document.hidden)return;
+      document.removeEventListener('visibilitychange',start);
+      if(!signal.aborted&&!busy&&mode==='dropbox'&&dropbox.canReconnect()&&stillFollowing(ref))connect(false,ref);
+    }
+    if(document.hidden)document.addEventListener('visibilitychange',start,{signal});
+    else start();
+  }
+  async function connect(reuse=false,autoRef=null){
     if(busy||form.hidden)return;
     if(direct&&mode==='dropbox'&&!dropbox.advance())return;
     const job=attempt=new AbortController();
@@ -270,7 +292,8 @@ export function bindConnections(page,session,signal){
           popup=openDropboxPopup();
           values.quick=true;
           for(const input of fields.querySelectorAll('input'))input.readOnly=true;
-          message('Sign in through the Dropbox window. If it’s closed, choose Cancel and try again.');
+          message(autoRef?'Reconnecting to Dropbox… Check the Dropbox window if it asks you to sign in.':
+            'Sign in through the Dropbox window. If it’s closed, choose Cancel and try again.');
         }
         const source=await openCloud(mode,values,job.signal);
         if(job.signal.aborted){source.close();return;}
@@ -281,6 +304,10 @@ export function bindConnections(page,session,signal){
           if(job.signal.aborted)return;
           await source.authorize(code);
           if(job.signal.aborted)return;
+          if(autoRef&&(!stillFollowing(autoRef)||!dropbox.canReconnect())){
+            choose('dropbox');
+            return;
+          }
           authorized=true;
           dropbox.step();
           fields.replaceChildren();
@@ -294,7 +321,7 @@ export function bindConnections(page,session,signal){
         loadMemory();
       }
       if(!signal.aborted&&selected.dropboxSettings&&connected===selected)dropbox.save(selected,rememberDropbox);
-      if(connected===selected&&mode===selected.remote)refresh.focus({preventScroll:true});
+      if(!autoRef&&connected===selected&&mode===selected.remote)refresh.focus({preventScroll:true});
     }catch(error){
       if(job.signal.aborted)return;
       const code=error?.code;
@@ -312,7 +339,7 @@ export function bindConnections(page,session,signal){
         pending?.close();pending=null;
       }else if(mode==='dropbox')choose('dropbox',true);
       else{pending?.close();pending=null;}
-      message(connectionError(code,false,mode),true);
+      message(connectionError(autoRef&&code==='popup'?'popupBlocked':code,false,mode),true);
     }finally{
       popup?.close();
       if(attempt===job){
@@ -362,7 +389,7 @@ export function bindConnections(page,session,signal){
     options.find(el=>el.dataset.connection===mode)?.focus();
   },{signal});
   signal.addEventListener('abort',stop,{once:true});
-  return state=>{
+  function draw(state){
     const source=[state.source,state.system.source].find(s=>s?.remote);
     if(initial){
       initial=false;
@@ -402,5 +429,6 @@ export function bindConnections(page,session,signal){
     changeFolder.hidden=!source.withFolder||reconnect;
     change.textContent=signIn?'Sign in':reconnect?'Reconnect':source.withFolder?'Change account':'Change';
     refresh.textContent=paused?'Resume':'Refresh';
-  };
+  }
+  return {draw,reconnectOnOpen};
 }

@@ -13,9 +13,10 @@ export function rootPath(path){
 
 // Keep an explicit allowlist in both directions. Never serialize a reader,
 // form, authorization URL or OAuth response.
-export function dropboxSettings({appKey,path,quick=false}){
-  if(typeof appKey!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(appKey)||typeof quick!=='boolean')throw invalid();
-  return {appKey,path:rootPath(path),quick};
+export function dropboxSettings({appKey,path,quick=false,reconnect=false}){
+  if(typeof appKey!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(appKey)||
+    typeof quick!=='boolean'||typeof reconnect!=='boolean')throw invalid();
+  return {appKey,path:rootPath(path),quick,...(quick&&reconnect?{reconnect:true}:{})};
 }
 
 export function getDropboxSettings(){

@@ -15,7 +15,7 @@ function status(state,system,timestamp,{paired,dropHint}){
   else if(['folder','unavailable','denied'].includes(problem)){
     const action=canMapDrive?'For a network drive, choose Mapped drive and enter its letter.':
       'Drag SAVEDATA here, or drag the drive icon if it opens at the slot folders.';
-    detail.push((problem==='denied'?'Folder access was denied. ':problem==='folder'?'Choose SAVEDATA or a Persona slot folder. ':
+    detail.push((problem==='denied'?'Folder access was denied. ':problem==='folder'?'Choose a Persona slot folder or the folder directly containing your ULUS10432 slots. ':
       'Couldn’t read a Persona save from that folder. ')+action);
   }else if(problem)detail.push((source?.remote||state.cloudRef)?connectionError(problem,system,source?.remote):w[problem]||w.retry);
   if(!state.storage)detail.push(w.storage);

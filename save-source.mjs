@@ -14,9 +14,28 @@ const access={mode:'read'};
 const error=code=>Object.assign(new Error('Persona save '+code),{code});
 const denied=e=>e?.name==='NotAllowedError'||e?.name==='SecurityError';
 
-function nativeSource(handle,role){
-  if(handle?.kind!=='directory'||!accepts(handle.name,role))throw error('folder');
-  return {persistent:true,name:handle.name,handle};
+async function nativeSource(handle,role,restoring=false){
+  if(handle?.kind!=='directory'||typeof handle.name!=='string')throw error('folder');
+  const {name}=handle;
+  if(folderType(name)){
+    if(!accepts(name,role))throw error('folder');
+    return {persistent:true,name,handle};
+  }
+  // A sync client can give the SAVEDATA parent any name. Keep the actual
+  // picked handle and expose the same logical scope as a dropped parent.
+  if(!name||/[\\/\0]/.test(name)||['.','..'].includes(name)||
+     typeof handle.entries!=='function'||typeof handle.resolve!=='function')throw error('folder');
+  const source={persistent:true,name:'SAVEDATA',parentName:name,handle};
+  try{
+    // Permission may have lapsed since selection. Let Reconnect request it
+    // on a user gesture. The scan repeats the same checks after permission.
+    if(restoring&&handle.queryPermission&&await handle.queryPermission(access)!=='granted')return source;
+    for await(const child of directories(source,role))return source;
+  }catch(e){
+    if(e?.name==='NotFoundError'||e?.name==='TypeMismatchError')throw error('folder');
+    throw error(denied(e)?'denied':'unavailable');
+  }
+  throw error('folder');
 }
 
 export async function pickFolder(role='slot'){
@@ -98,23 +117,31 @@ async function* droppedEntries(folder){
   }
 }
 
+async function nativeChild(source,name,child,role){
+  const type=folderType(name);
+  if(!type||type==='both'||(role!=='auto'&&role!==type)||child?.kind!=='directory'||child.name!==name)return false;
+  if(!source.parentName)return true;
+  const path=await source.handle.resolve(child);
+  return path?.length===1&&path[0]===name;
+}
+
 async function* directories(source,role){
   if(source.selected){
     for(const entry of source.selected)if(folderType(entry.name)===role)yield entry;
     return;
   }
   const root=source.persistent?source.handle:source.entry;
-  if((source.persistent&&root.name!==source.name)||!accepts(source.name,role))throw error('folder');
+  if((source.persistent&&root.name!==(source.parentName??source.name))||!accepts(source.name,role))throw error('folder');
   if(folderType(root.name)===role){
     yield root;
   }else if(source.persistent&&role==='system'&&root.getDirectoryHandle){
     // The numbered scan enumerates SAVEDATA. SYSI has a fixed name and
     // doesn't need a second full enumeration of every game on each poll.
     const child=await root.getDirectoryHandle('ULUS10432SYSI',{create:false});
-    if(child.kind==='directory'&&folderType(child.name)===role)yield child;
+    if(await nativeChild(source,'ULUS10432SYSI',child,role))yield child;
   }else if(source.persistent){
     for await(const [name,child] of root.entries()){
-      if(folderType(name)===role&&child.kind==='directory'&&child.name===name)yield child;
+      if(await nativeChild(source,name,child,role))yield child;
     }
   }else{
     for await(const child of droppedEntries(root)){
@@ -216,6 +243,6 @@ export async function remember(source,role='slot'){
 export async function restore(role='slot'){
   try{
     const handle=await storedHandle(role);
-    return handle?nativeSource(handle,role):null;
+    return handle?await nativeSource(handle,role,true):null;
   }catch{return null;}
 }

@@ -16,6 +16,7 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
   const method=one('.dropbox-method'),manual=one('[data-code-dropbox]'),registered=one('[data-dropbox-registered]');
   const row=one('.dropbox-saved'),status=one('[data-dropbox-status]'),warning=row.querySelector('[role=alert]');
   const again=one('[data-dropbox-resume]'),forget=one('[data-dropbox-forget]');
+  const auto=one('[data-dropbox-auto]'),autoHint=one('#dropbox-auto-hint');
   const submit=one('[data-cloud-submit]');
   const supported=globalThis.isSecureContext&&typeof BroadcastChannel==='function';
   let saved=getDropboxSettings(),stage;
@@ -123,11 +124,30 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
     again.hidden=!saved||attached||mode==='dropbox';
     again.textContent=saved?.quick&&supported?'Sign in to Dropbox':'Continue with Dropbox';
     forget.hidden=!saved;
+    auto.parentElement.hidden=!supported||!saved?.quick||mode!=='dropbox';
+    auto.checked=!!saved?.reconnect;
+    auto.disabled=busy;
+    autoHint.hidden=auto.parentElement.hidden||!auto.checked;
     again.disabled=forget.disabled=remember.disabled=quick.disabled=manual.disabled=registered.disabled=busy;
   }
+  auto.addEventListener('change',()=>{
+    if(!saved?.quick)return;
+    try{
+      storeDropboxSettings({...saved,reconnect:auto.checked});
+      saved=getDropboxSettings();
+      warning.hidden=true;
+    }catch{
+      warning.hidden=false;
+      warning.textContent='Couldn’t change auto-connect. Check your browser’s site storage permissions.';
+    }
+    redraw();
+  },{signal});
   function save(reader,keep){
     try{
-      if(keep)storeDropboxSettings(reader.dropboxSettings());
+      if(keep){
+        const next=reader.dropboxSettings();
+        storeDropboxSettings({...next,reconnect:!!saved?.reconnect&&saved.appKey===next.appKey});
+      }
       else if(saved)forgetDropboxSettings();
       saved=getDropboxSettings();
       warning.hidden=true;
@@ -147,7 +167,11 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
     if(!saved)remember.checked=false;
     redraw();
   },signal);
-  return {edit,step,draw,save,advance,hide:()=>{stage=null;options.hidden=true;submit.hidden=false;},
+  function canReconnect(){
+    return supported&&saved?.reconnect&&stage==='method'&&quick.checked&&remember.checked&&
+      one('[data-field=appKey]')?.value===saved.appKey&&one('[data-field=path]')?.value===saved.path;
+  }
+  return {edit,step,draw,save,advance,canReconnect,hide:()=>{stage=null;options.hidden=true;submit.hidden=false;},
     quick:()=>stage==='method'&&quick.checked,
     remember:()=>!options.hidden&&remember.checked};
 }

@@ -253,7 +253,7 @@ export function setupTracker(guide,signal,currentPin){
     if(!page){previous=state;return;}
     const selectFocus=guide.querySelector(':is([data-save-action],[data-system-action]):focus');
     drawSources(guide,page,state,view.scope);
-    connections?.(state);
+    connections?.draw(state);
     select.value=state.chosen?.id||'';
     drawStory(page,guide,state);
     if(boxesChanged){
@@ -295,7 +295,7 @@ export function setupTracker(guide,signal,currentPin){
       const traps=!!el.closest('[data-track=traps]');
       el.addEventListener('change',()=>listBoxes(page,view,session,traps),{signal});
     }
-    session.start();
+    session.start().then(connections.reconnectOnOpen);
   }
   return {decoratePin,adapter:progress.adapter,showOptional:board?.showOptional};
 }

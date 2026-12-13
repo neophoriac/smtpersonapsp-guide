@@ -97,6 +97,8 @@
   flex-wrap:wrap; width:100%; color:var(--soft); border-bottom:1px solid var(--hairline);
 }
 .saved-connection span:first-child { margin-right:auto; padding-block:.3rem; }
+.saved-connection .connection-check { margin:0; color:var(--ink); }
+#dropbox-auto-hint { flex-basis:100%; padding-bottom:.55rem; }
 #guide .saved-connection .save-btn {
   min-height:44px; margin:0; padding:.35rem 0; font-size:inherit;
   background:none; color:var(--plum); border:none;
