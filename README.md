@@ -46,10 +46,9 @@ Choose the whole `PSP/SAVEDATA` folder rather than a single save. It holds the n
 
 | Option | How to connect |
 | --- | --- |
-| Local folder | Select **Auto-sync save folder** and choose `SAVEDATA`, or drag the folder in. |
-| Mapped drive | Select **Mapped drive** and drag the `SAVEDATA` folder there. If the drive opens straight onto the numbered save folders, drag the whole drive instead. |
+| Folder | Follows local PPSSPP saves, a synced copy or a mapped WebDAV drive. Use Auto-sync save folder in Chrome, or drag the folder in with Chrome or Firefox. |
 | Dropbox | Your browser connects to Dropbox directly. |
-| WebDAV | Your browser connects to your WebDAV server directly. |
+| WebDAV | Connects directly to WebDAV FS or another WebDAV server. Needs CORS turned on for the guide's site, and trusted HTTPS if the share has a password. If the browser blocks it, map the share as a Windows drive and use Folder. |
 
 A dragged folder or drive stays connected until you reload the page.
 

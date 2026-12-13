@@ -24,23 +24,17 @@
 .source-profile img { background:var(--selected); border-radius:50%; object-fit:cover; flex:none; }
 .source-profile span { display:block; font-size:.94rem; }
 .sync-primary { display:flex; align-items:center; flex-wrap:wrap; gap:.55rem 1rem; flex:1 1 32rem; min-width:0; }
-.sync-hints { flex:1 1 16rem; max-width:48ch; color:var(--soft); line-height:1.4; font-size:.95rem; }
-[data-drive-tip] { display:block; margin-top:.3rem; }
-.sync-following [data-drive-tip] { display:none; }
-.drive-drop {
-  display:flex; flex:1 1 32rem; align-items:center; flex-wrap:wrap; gap:.4rem 1rem;
-  min-width:0; border:2px dashed var(--plum); border-radius:10px; padding:.75rem 1rem;
-}
-.drive-drop strong { color:var(--plum); font-size:1.04rem; }
-.drive-drop span { flex:1 1 20rem; min-width:0; max-width:66ch; color:var(--soft); line-height:1.45; font-size:.96rem; overflow-wrap:anywhere; }
-.receiving .drive-drop { background:var(--selected); }
-.drive-drop[data-following=true] { border-style:solid; }
-#guide .sync-primary .save-btn,[data-folder-drop] {
+.sync-primary:not(:has(> :not([hidden]))) { display:none; }
+[data-sync-tip],.folder-drop { flex:1 1 18rem; color:var(--soft); line-height:1.4; font-size:.95rem; }
+.folder-drop { min-width:0; border:1px dashed var(--plum); border-radius:10px; padding:.6rem .85rem; overflow-wrap:anywhere; }
+.folder-drop strong { display:block; color:var(--plum); font-size:1rem; }
+.receiving .folder-drop { background:var(--selected); }
+.folder-drop[data-following=true] { border-style:solid; border-color:var(--hairline); }
+#guide .sync-primary [data-folder-connect] {
   display:flex; align-items:center; gap:.6rem; padding:.75rem 1rem; min-height:48px;
   font-size:1.0625rem; background:var(--plum); color:var(--field); border-radius:10px; border:none;
 }
-#guide .sync-primary .save-btn:hover { background:var(--ink); }
-#guide [data-folder-drop] { background:var(--selected); color:var(--plum); border:2px dashed currentColor; justify-content:center; }
+#guide .sync-primary [data-folder-connect]:hover { background:var(--ink); }
 .source-alternatives { margin-right:auto; }
 #guide .source-alternatives .save-actions { margin:0; gap:0 1.2rem; }
 #guide .source-alternatives .save-actions .save-btn {
@@ -217,8 +211,7 @@
   .route-control { justify-content:center; }
   [data-route-status] { text-align:center; }
   .sync-primary { gap:.45rem; }
-  #guide .sync-primary .save-btn,[data-folder-drop] { width:100%; }
-  [data-sync-tip] { max-width:none; }
+  #guide .sync-primary .save-btn { width:100%; justify-content:center; }
   #guide .save-connect { row-gap:0; }
   .source-profile { margin-top:.2rem; }
 }

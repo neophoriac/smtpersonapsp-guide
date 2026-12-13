@@ -11,17 +11,13 @@
 .sync-times time { white-space:nowrap; }
 .sync-times [data-last-sync] { font-weight:700; color:var(--ink); margin-left:.2rem; }
 .connection-choices {
-  display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:3px;
+  display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:3px;
   padding:4px; background:var(--field); border-radius:12px; width:min(100%,30rem);
-}
-.connection-choices:has([data-connection=mapped]:not([hidden])) {
-  width:min(100%,39rem); grid-template-columns:1.2fr 1.32fr 1fr 1fr;
 }
 .sync-choice,.source-alternatives .save-actions > span {
   display:flex; align-items:center; min-width:0; border-radius:8px;
 }
 .sync-choice { color:var(--soft); }
-.sync-choice:has([hidden]) { display:none; }
 .sync-choice:has([aria-pressed=true]) { color:var(--plum); background:var(--selected); }
 .sync-choice [data-connection],.sync-info,.sync-help button {
   appearance:none; border:0; background:none; color:inherit; cursor:pointer;
@@ -48,12 +44,18 @@
   border-bottom:1px solid var(--hairline);
 }
 #guide .sync-help h2 { font:400 1.6rem/1.2 var(--display-font); margin:0; padding:0; border:0; }
-.sync-help button { width:44px; }
+.sync-help header button { width:44px; }
+#guide .sync-help [data-folder-example] {
+  display:block; width:fit-content; max-width:100%; margin-top:.4rem;
+  text-align:left; color:var(--plum); text-decoration:underline; text-underline-offset:.2em;
+}
 #guide .sync-help ol { margin:1.05rem 0 1.15rem; padding-left:1.5rem; }
 #guide .sync-help li { margin:0; padding:0 0 0 .35rem; border:0; }
 #guide .sync-help li+li { margin-top:.8rem; }
 .sync-help li::marker { color:var(--plum); font-weight:700; }
 #guide .sync-help .sync-device { margin:0; border-bottom:1px solid var(--hairline); }
+#guide .sync-help > .sync-device { border-bottom:none; }
+#guide .sync-help > .sync-device summary { color:var(--plum); font-weight:700; }
 #guide .sync-help .sync-device:first-of-type { margin-top:.6rem; border-top:1px solid var(--hairline); }
 #guide .sync-device summary { min-height:44px; padding-block:.65rem; scroll-margin-top:5rem; }
 #guide .sync-help .sync-device ol { list-style-type:lower-alpha; margin:.25rem 0 1rem; padding-left:1.15rem; }
@@ -123,15 +125,18 @@
 @container tracker (width < 48rem) {
   .connection-options { gap:.4rem; margin-bottom:.75rem; }
   .connection-choices { width:100%; }
-  .connection-choices:has([data-connection=mapped]:not([hidden])) { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); }
   .connection-fields,.connection-fields[data-provider=webdav] { grid-template-columns:minmax(0,1fr); }
   .connection-active strong { flex-basis:100%; }
   .connection-actions output { flex-basis:100%; }
   #guide .connection-actions button,#guide .connection-active button { flex:auto; }
 }
 @container tracker (width < 26rem) {
-  .connection-choices { grid-template-columns:1.3fr 1fr 1fr; }
+  .connection-choices { grid-template-columns:.9fr 1.05fr 1.05fr; }
   .sync-choice [data-connection] { font-size:.9rem; padding-inline:.25rem 0; overflow-wrap:anywhere; }
   .sync-info { width:34px; }
   #guide .source-alternatives .save-actions { column-gap:.15rem; }
+}
+@container tracker (width < 22rem) {
+  .sync-choice { flex-direction:column; }
+  .sync-choice [data-connection],.sync-choice .sync-info { width:100%; padding:0; min-height:38px; }
 }

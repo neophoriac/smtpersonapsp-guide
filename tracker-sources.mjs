@@ -13,8 +13,8 @@ function status(state,system,timestamp,{paired,dropHint}){
   if(busy)detail.push(w.saving);
   else if(problem==='noConnection'&&droppable())detail.push(w.folderOnce);
   else if(['folder','unavailable','denied'].includes(problem)){
-    const action=canMapDrive?'For a network drive, choose Mapped drive and enter its letter.':
-      'Drag SAVEDATA here, or drag the drive icon if it opens at the slot folders.';
+    const action=canMapDrive?'Under Folder, choose Enter drive letter for a network drive.':
+      droppable()?'Drag SAVEDATA here, or drag the drive icon if it opens at the slot folders.':w.unsupported;
     detail.push((problem==='denied'?'Folder access was denied. ':problem==='folder'?'Choose a Persona slot folder or the folder directly containing your ULUS10432 slots. ':
       'Couldn’t read a Persona save from that folder. ')+action);
   }else if(problem)detail.push((source?.remote||state.cloudRef)?connectionError(problem,system,source?.remote):w[problem]||w.retry);
@@ -102,6 +102,36 @@ export function drawSyncTimes(page,state){
   }
 }
 
+function drawFolder(page,state,both){
+  const connect=page.querySelector('[data-folder-connect]');
+  const target=page.querySelector('[data-browser-drive]');
+  const tip=page.querySelector('[data-sync-tip]');
+  const watches=[state,state.system].filter(w=>w.follow&&w.source&&!w.source.remote);
+  const live=watches.filter(w=>w.live);
+  const dropped=live.filter(w=>!w.source.persistent);
+  const partial=dropped.some(w=>w.source.selected||w.source.name!=='SAVEDATA');
+  connect.hidden=!picker();
+  connect.disabled=state.busy||state.system.busy;
+  connect.querySelector('span').textContent=live.length?'Change sync folder':'Auto-sync save folder';
+  target.hidden=!droppable();
+  tip.hidden=connect.hidden||!target.hidden;
+  tip.textContent=both?w.pairHint:w.syncHint;
+  if(!target.hidden){
+    const label=page.querySelector('[data-drive-state]');
+    const detail=page.querySelector('[data-drive-help]');
+    const status=!watches.length?w.dropTitle:!live.length?'Waiting for saves':
+      live.length===2?'Live · Numbered and system saves':live[0]===state?'Live · Numbered saves':'Live · System save';
+    const hint=!watches.length?(both?w.pairDrop:w.dropHint):!dropped.length?'':partial?
+      'Only dropped folders are followed. Drop them together again after reloading or creating a new slot.':
+      'Following the save folder, including new slots. Drop it again after reloading.';
+    target.dataset.following=String(live.length>0);
+    if(label.textContent!==status)label.textContent=status;
+    detail.hidden=!hint;
+    if(detail.textContent!==hint)detail.textContent=hint;
+  }
+  return dropped;
+}
+
 export function drawSources(guide,page,state,scope){
   const {data:save,follow,manual,slot,live,system}=state;
   drawSyncTimes(page,state);
@@ -111,8 +141,6 @@ export function drawSources(guide,page,state,scope){
   mode.dataset.live=live;
   const profile=system.data?'System save':'';
   const numbered=save?(slot?w.slot+' '+slot.slice(-4):'Numbered save'):'';
-  const connect=page.querySelector('[data-folder-connect]');
-  const dropTarget=page.querySelector('[data-folder-drop]');
   const connected=live&&system.live;
   const parent=folderType(state.source?.name)==='both';
   const paired=scope.both&&parent&&live;
@@ -122,21 +150,7 @@ export function drawSources(guide,page,state,scope){
   const help=page.querySelector('[data-both-help]');
   help.hidden=!scope.both;
   help.textContent=paired?w.pairLive:state.source&&!parent?w.pairSingle:w.bothHelp;
-  connect.hidden=!picker();
-  connect.disabled=state.busy||system.busy;
-  const syncing=connected||paired;
-  connect.querySelector('span').textContent=syncing?'Change sync folder':'Auto-sync save folder';
-  dropTarget.hidden=picker()||!droppable();
-  dropTarget.textContent=syncing?'Auto-sync active':'Drop folder to auto-sync';
-  page.querySelector('.sync-primary').hidden=(connect.hidden&&dropTarget.hidden)||page.querySelector('[data-connection=local]').getAttribute('aria-pressed')!=='true';
-  const hint=picker()?(scope.both?w.pairHint:w.syncHint):(scope.both?w.pairDrop:w.dropHint);
-  const dropHint=syncing&&state.source&&!state.source.persistent&&!state.source.remote;
-  const liveHint=connected?'Auto-sync on · Numbered and system saves':'Auto-sync on · Numbered saves';
-  const selected=state.source?.selected;
-  page.querySelector('[data-sync-tip]').textContent=selected&&live?
-    'Following only the folders you dropped. Drop them again after reloading or adding a new slot.':
-    state.source?.remote?hint:dropHint?w.folderOnce:syncing?liveHint:hint;
-  page.querySelector('.sync-hints').classList.toggle('sync-following',!!(state.source&&!state.source.remote&&live));
+  const dropped=drawFolder(page,state,scope.both);
   const chapter=page.querySelector('[data-slot-chapter]');
   chapter.hidden=!state.saved;
   chapter.textContent=state.saved?.label||'';
@@ -150,8 +164,8 @@ export function drawSources(guide,page,state,scope){
   const drop=page.querySelector('.save-drop');
   drop.textContent=droppable()?w.folderDrop:'';
   drop.hidden=!droppable()||(live&&system.live);
-  updateButtons(guide,state,false,{paired,dropHint});
-  updateButtons(guide,system,true,{dropHint:dropHint&&state.source===system.source,
+  updateButtons(guide,state,false,{paired,dropHint:dropped.includes(state)});
+  updateButtons(guide,system,true,{dropHint:dropped.includes(system),
     sharedLogin:state.problem==='expired'&&!state.source&&state.cloudRef===system.cloudRef});
   for(const group of page.querySelectorAll('.source-settings > div'))group.hidden=!group.querySelector('button:not([hidden])');
 }

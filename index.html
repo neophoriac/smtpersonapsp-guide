@@ -1663,15 +1663,8 @@ Apache License
       <strong>Auto-sync</strong>
       <div class="connection-choices">
         <div class="sync-choice">
-    <button type="button" data-connection="local" aria-pressed="true">Local folder</button>
-    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-local" aria-label="How to use Local folder" title="How to use Local folder">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
-    </svg>
-  </button>
-  </div><div class="sync-choice">
-    <button type="button" data-connection="mapped" aria-pressed="false" hidden>Mapped drive</button>
-    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-mapped" aria-label="How to use Mapped drive" title="How to use Mapped drive">
+    <button type="button" data-connection="local" aria-pressed="true">Folder</button>
+    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-local" aria-label="How to use Folder" title="How to use Folder">
     <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
       <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
     </svg>
@@ -1730,10 +1723,6 @@ Apache License
         <button type="button" class="save-btn" data-cloud-change>Change</button>
         <button type="button" class="save-btn" data-cloud-disconnect>Disconnect</button>
       </div>
-      <div class="drive-drop" data-browser-drive hidden>
-        <strong data-drive-state role="status">Drop save folders here</strong>
-        <span data-drive-help>Drag SAVEDATA here to follow new slots. If the drive opens directly at the ULUS10432 folders, drag the drive icon from This PC.</span>
-      </div>
       <div class="sync-primary">
         <button type="button" class="save-btn" data-folder-connect hidden>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1741,8 +1730,12 @@ Apache License
           </svg>
           <span>Auto-sync save folder</span>
         </button>
-        <strong data-folder-drop hidden>Drop folder to auto-sync</strong>
-        <div class="sync-hints"><span data-sync-tip></span><span data-drive-tip hidden></span></div>
+        <button type="button" class="save-btn" data-enter-drive hidden>Enter drive letter</button>
+        <div class="folder-drop" data-browser-drive hidden>
+          <strong data-drive-state role="status"></strong>
+          <span data-drive-help></span>
+        </div>
+        <span data-sync-tip hidden></span>
       </div>
       <div class="source-profile">
         <img src="assets/characters/face-0.webp" width="46" height="46" alt="">
@@ -1781,22 +1774,17 @@ Apache License
     </div>
     
     <dialog class="sync-help" id="sync-help-local" aria-labelledby="sync-title-local">
-      <header><h2 id="sync-title-local">Local folder</h2>
+      <header><h2 id="sync-title-local">Folder</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
-      <ol><li>Choose <b>Auto-sync save folder</b> and pick either PPSSPP’s <b>PSP/SAVEDATA</b> folder or a synced PC folder of any name, such as <b>Persona</b>, that directly holds the <b>ULUS10432</b> slot folders. In Firefox, drag and drop the folder instead.</li><li>For example, mark a Dropbox desktop copy as <b>Make available offline</b>, or use FolderSync on Android to upload to a shared Windows folder over SMB, then pick that local PC folder.</li><li>Check for <b>Live</b>. Save again in the game and check the slot number and <b>Last sync</b> while this tab is visible.</li></ol>
-      <p>The whole folder includes new slots and the system save. Dragged folders need to be dropped again after reloading.</p>
-    </dialog>
-    <dialog class="sync-help" id="sync-help-mapped" aria-labelledby="sync-title-mapped">
-      <header><h2 id="sync-title-mapped">Mapped drive</h2>
-        <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
-        </button>
-      </header>
-      <ol><li>Keep the save share running. In Windows File Explorer, open <b>This PC</b>. If needed, use <b>Map network drive</b> to connect to the shared <b>SAVEDATA</b> folder.</li><li>If the drive opens directly at the <b>ULUS10432</b> folders, drag its drive icon from <b>This PC</b> onto the tracker. Otherwise, drag the <b>SAVEDATA</b> folder inside the drive.</li><li>Look for <b>Live</b> and an advancing <b>Last sync</b>. The tracker checks for new slots while the tab is visible.</li></ol>
-      <p>If Chrome blocks the folder picker, drag from File Explorer instead. Repeat the drop after reloading. Dropping individual slots follows only those folders.</p>
+      <ol><li>Use PPSSPP's PSP/SAVEDATA, any synced folder with the ULUS10432 slots directly inside or a WebDAV drive mapped in Windows. Syncthing, Dropbox Desktop with offline files or Android FolderSync over SMB can keep a synced copy current.</li><li>Open <b>Auto-sync</b> and choose <b>Folder</b>. In Chrome, select <b>Auto-sync save folder</b> and pick the folder. In Firefox, or if Chrome's picker refuses a drive, drag it from File Explorer onto the drop area. Pick single slot folders to follow only those slots.</li><li>Keep the guide tab visible and check Live and Last sync.</li></ol>
+      <details class="sync-device" id="folder-webdav-example">
+        <summary>Windows 11 mapped WebDAV drive example</summary>
+        <ol><li>In WebDAV FS on the Android handheld, share PSP/SAVEDATA as read only and start the server. This method doesn't need CORS.</li><li>Keep the handheld and PC on the same trusted network.</li><li>In Windows 11 File Explorer, select <b>This PC</b>, then <b>…</b> (See more) and <b>Map network drive</b>.</li><li>Pick a drive letter, paste the address WebDAV FS shows into the <b>Folder</b> box and select <b>Finish</b>.</li><li>Sign in if Windows asks. A password-protected share needs a trusted HTTPS address.</li><li>Drag the drive from <b>This PC</b> onto the guide's <b>Folder</b> drop area. If it doesn't open straight onto the ULUS10432 folders, drag the SAVEDATA folder inside it instead.</li></ol>
+      </details>
+      <p>Dropped folders and drives are forgotten on reload. Drag them in again.</p>
     </dialog>
     <dialog class="sync-help" id="sync-help-dropbox" aria-labelledby="sync-title-dropbox">
       <header><h2 id="sync-title-dropbox">Dropbox</h2>
@@ -1853,7 +1841,8 @@ Apache License
         </button>
       </header>
       <ol><li>Share the <b>SAVEDATA</b> folder with read access. For a handheld on your home network, connect both devices to the same Wi-Fi and keep the server running.</li><li>Enable <b>CORS</b> for the guide’s site. In WebDAV FS, look under <b>Settings → Advanced</b>. Use HTTPS with a trusted certificate for password access.</li><li>Paste the folder URL that lists the <b>ULUS10432</b> folders. If you shared <b>SAVEDATA</b> itself, use the server address with a trailing slash. Enter login details in the separate fields.</li><li>Choose <b>Connect WebDAV</b> and allow local network access if prompted. Check for <b>Live</b> and an advancing <b>Last sync</b>.</li></ol>
-      <p>Remembering the address leaves out your password. Sign in again after reloading a protected share. If the browser blocks the connection, try Mapped drive.</p>
+      <p>Only the address is remembered. After a reload, sign in again to a protected share. If the browser blocks the direct connection, use the Windows mapped drive example in the info beside Folder.</p>
+      <button type="button" data-folder-example aria-haspopup="dialog" aria-controls="sync-help-local">Windows mapped drive example</button>
     </dialog>
     <dialog class="sync-help" id="sync-help-slot" aria-labelledby="sync-title-slot">
       <header><h2 id="sync-title-slot">Open save file</h2>

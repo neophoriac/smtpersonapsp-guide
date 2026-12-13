@@ -58,32 +58,48 @@ const hints=()=>({
 });
 const buttons={mapped:'Connect drive',webdav:'Connect WebDAV',dropbox:'Start Dropbox sign-in'};
 
-export function bindConnections(page,session,signal){
-  const one=selector=>page.querySelector(selector);
+function bindSetupHelp(page,signal){
   for(const button of page.querySelectorAll('.sync-info')){
-    const dialog=one('#'+button.getAttribute('aria-controls'));
+    const dialog=page.querySelector('#'+button.getAttribute('aria-controls'));
     button.addEventListener('click',()=>{
       dialog.showModal();
       dialog.scrollTop=0;
     },{signal});
-    dialog.querySelector('button').addEventListener('click',()=>dialog.close(),{signal});
+    dialog.querySelector('header button').addEventListener('click',()=>dialog.close(),{signal});
     dialog.addEventListener('click',event=>{
       if(event.target!==dialog)return;
       const {left,right,top,bottom}=dialog.getBoundingClientRect();
       if(event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom)dialog.close();
     },{signal});
   }
-  const dismissHelp=()=>one('.sync-help[open]')?.close();
+  // Cross-reference the same example without navigating away from the form.
+  const link=page.querySelector('[data-folder-example]');
+  link.addEventListener('click',()=>{
+    link.closest('dialog').close();
+    const dialog=page.querySelector('#sync-help-local');
+    const example=dialog.querySelector('#folder-webdav-example');
+    example.open=true;
+    dialog.showModal();
+    const heading=example.querySelector('summary');
+    heading.focus({preventScroll:true});
+    heading.scrollIntoView({block:'start'});
+  },{signal});
+  const dismissHelp=()=>page.querySelector('.sync-help[open]')?.close();
   window.addEventListener('hashchange',dismissHelp,{signal});
   signal.addEventListener('abort',dismissHelp,{once:true});
+}
+
+export function bindConnections(page,session,signal){
+  const one=selector=>page.querySelector(selector);
+  bindSetupHelp(page,signal);
   const options=Array.from(page.querySelectorAll('[data-connection]'));
+  const method=name=>name==='mapped'?'local':name;
+  const selectedButton=()=>options.find(el=>el.dataset.connection===method(mode));
   const form=one('.connection-form'),fields=one('.connection-fields');
   const output=form.querySelector('output'),submit=one('[data-cloud-submit]'),cancel=one('[data-cloud-cancel]');
   const active=one('.connection-active'),refresh=one('[data-cloud-refresh]'),disconnect=one('[data-cloud-disconnect]');
   const changeFolder=one('[data-dropbox-folder]');
-  const local=one('.sync-primary'),driveDrop=one('[data-browser-drive]');
-  const driveState=one('[data-drive-state]'),driveHelp=one('[data-drive-help]');
-  const dropInstructions=driveHelp.textContent;
+  const local=one('.sync-primary'),enterDrive=one('[data-enter-drive]');
   const memory=one('.webdav-saved'),remember=one('[data-remember-webdav]');
   const resume=one('[data-webdav-resume]'),forget=one('[data-webdav-forget]');
   const warning=memory.querySelector('[role=alert]');
@@ -99,7 +115,7 @@ export function bindConnections(page,session,signal){
     },
     reset(){
       if(mode==='dropbox'&&editing)choose(mode);
-      (one('[data-field=appKey]')||options.find(el=>el.dataset.connection===mode))?.focus();
+      (one('[data-field=appKey]')||selectedButton())?.focus();
     }
   });
   function drawMemory(){
@@ -123,15 +139,7 @@ export function bindConnections(page,session,signal){
   }
   connectionReady.then(()=>{
     if(signal.aborted)return;
-    const supportsDrop=!!(globalThis.DataTransferItem?.prototype.webkitGetAsEntry||globalThis.DataTransferItem?.prototype.getAsEntry);
-    one('[data-connection=mapped]').hidden=!canMapDrive&&!supportsDrop;
-    const tip=one('[data-drive-tip]');
-    if(canMapDrive){
-      tip.textContent='If the browser blocks a network drive, choose Mapped drive above.';
-    }else if(supportsDrop){
-      tip.textContent='For a network drive, choose Mapped drive and drag the drive or SAVEDATA folder there.';
-    }
-    tip.hidden=!tip.textContent;
+    enterDrive.hidden=!canMapDrive;
     loadMemory();
   });
   onWebDAVSettingsChange(loadMemory,signal);
@@ -151,16 +159,14 @@ export function bindConnections(page,session,signal){
   function choose(name,replace=false){
     stop();
     mode=name;
-    const useDrop=name==='mapped'&&!canMapDrive;
-    editing=name!=='local'&&!useDrop&&(replace||name!==connected?.remote);
-    driveDrop.hidden=!useDrop;
-    for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.connection===mode));
-    local.hidden=name!=='local'||(one('[data-folder-connect]').hidden&&one('[data-folder-drop]').hidden);
+    editing=name!=='local'&&(replace||name!==connected?.remote);
+    for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.connection===method(mode)));
+    local.hidden=name!=='local';
     form.hidden=!editing;
     remember.parentElement.hidden=name!=='webdav';
     drawMemory();
     if(editing){
-      cancel.hidden=!replace;
+      cancel.hidden=!replace&&name!=='mapped';
       fields.innerHTML=forms[name];
       fields.dataset.provider=name;
       if(name==='mapped'){
@@ -225,7 +231,19 @@ export function bindConnections(page,session,signal){
   for(const button of options)button.addEventListener('click',()=>{
     if(mode!==button.dataset.connection)choose(button.dataset.connection);
   },{signal});
+  // Only hosts with a Windows reader can also take a letter. Browser
+  // installations always use the picker or drop target inside Folder.
+  enterDrive.addEventListener('click',()=>{
+    if(!canMapDrive)return;
+    choose('mapped',true);
+    one('[data-field=drive]').focus();
+  },{signal});
   cancel.addEventListener('click',()=>{
+    if(mode==='mapped'){
+      choose('local');
+      enterDrive.focus();
+      return;
+    }
     const changing=fields.dataset.provider==='folder';
     choose(mode);
     (fields.querySelector('input')||(changing?changeFolder:change))?.focus();
@@ -344,7 +362,7 @@ export function bindConnections(page,session,signal){
       popup?.close();
       if(attempt===job){
         if(quick)for(const input of fields.querySelectorAll('input'))input.readOnly=false;
-        busy=false;submit.disabled=false;cancel.hidden=!pending&&mode!==connected?.remote;
+        busy=false;submit.disabled=false;cancel.hidden=mode!=='mapped'&&!pending&&mode!==connected?.remote;
         drawMemory();
       }
     }
@@ -366,7 +384,7 @@ export function bindConnections(page,session,signal){
       if(connected?.ref===ref)session.disconnectCloud();
       loadMemory();
       if(mode==='webdav')choose('webdav');
-      options.find(el=>el.dataset.connection===mode)?.focus({preventScroll:true});
+      selectedButton()?.focus({preventScroll:true});
     }catch{
       warning.hidden=false;
       warning.textContent=direct?'Couldn’t remove the address. Check your site storage permissions.':'Couldn’t forget WebDAV. Check the guide server and try again.';
@@ -386,7 +404,7 @@ export function bindConnections(page,session,signal){
   },{signal});
   disconnect.addEventListener('click',()=>{
     session.disconnectCloud();
-    options.find(el=>el.dataset.connection===mode)?.focus();
+    selectedButton()?.focus();
   },{signal});
   signal.addEventListener('abort',stop,{once:true});
   function draw(state){
@@ -401,20 +419,8 @@ export function bindConnections(page,session,signal){
       if(source){
         if(pending===source)pending=null;
         choose(source.remote);
-      }else if(previous&&driveDrop.hidden)choose('local');
+      }else if(previous)choose('local');
     }
-    // Both folder tabs accept real browser entries. On a static site the
-    // mapped tab shows the scope of the grant instead of asking for a path.
-    const dropped=s=>s.source&&!s.source.persistent&&!s.source.remote&&s.follow;
-    const watches=[state,state.system].filter(dropped);
-    const liveDrops=watches.filter(w=>w.live);
-    driveDrop.dataset.following=String(liveDrops.length>0);
-    driveState.textContent=!watches.length?'Drop save folders here':!liveDrops.length?'Waiting for saves':
-      liveDrops.length===2?'Live · Numbered and system saves':liveDrops[0]===state?'Live · Numbered saves':'Live · System save';
-    driveHelp.textContent=liveDrops.length?
-      (watches.some(w=>w.source.selected||w.source.name!=='SAVEDATA')?
-        'Only dropped folders are followed. Drop them together again after reloading or creating a new slot.':
-        'Following the save folder, including new slots. Drop it again after reloading.'):dropInstructions;
     active.hidden=!source;
     if(!source)return;
     const roles=[state,state.system].filter(s=>s.source===source);
