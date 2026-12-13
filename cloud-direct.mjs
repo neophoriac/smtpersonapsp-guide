@@ -5,13 +5,17 @@ import {createDropboxBrowser} from './dropbox-browser.mjs';
 import {getWebDAVSettings,storeWebDAVSettings,forgetWebDAVSettings,setWebDAVEnabled} from './webdav-settings.mjs';
 
 const error=code=>Object.assign(new Error('Browser save reader'),{code});
+// The watch already retains an opaque connection ID. Identify the source
+// after reload without persisting an OAuth grant or the folder itself.
+const reference=provider=>(provider==='dropbox'?'dropbox:':'')+crypto.randomUUID();
+export const isDropboxWatch=watch=>typeof watch.cloudRef==='string'&&watch.cloudRef.startsWith('dropbox:');
 
 export async function openCloud(provider,fields,signal){
   if(provider!=='webdav'&&provider!=='dropbox')throw error('config');
   if(!globalThis.isSecureContext||!crypto.subtle)throw error('insecure');
   const reader=provider==='webdav'?createWebDAVBrowser(fields):await createDropboxBrowser(fields,signal);
   signal?.throwIfAborted();
-  return connection(provider,crypto.randomUUID(),reader);
+  return connection(provider,reference(provider),reader);
 }
 
 export function forgetWebDAV(ref){forgetWebDAVSettings(ref);}
@@ -81,7 +85,8 @@ function connection(provider,ref,reader,saved=false){
   }
   const folders=reader?.withFolder?{
     folderPath:()=>active().folderPath(),
-    withFolder:path=>connection(provider,crypto.randomUUID(),active().withFolder(path))
+    dropboxSettings:()=>active().settings(),
+    withFolder:path=>connection(provider,reference(provider),active().withFolder(path))
   }:{};
   return {name:'SAVEDATA',remote:provider,ref,url,signal,saveWebDAV,close,release,...folders,
     files:io.files,wait:io.wait,invalidate:io.invalidate,interval:8000,

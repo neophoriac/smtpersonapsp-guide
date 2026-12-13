@@ -1,5 +1,7 @@
-import {direct,canMapDrive,connectionReady,openCloud,providers,forgetWebDAV,resumeWebDAV} from './cloud-source.mjs';
+import {direct,canMapDrive,connectionReady,openCloud,providers,forgetWebDAV,resumeWebDAV,isDropboxWatch} from './cloud-source.mjs';
 import {getWebDAVSettings,onWebDAVSettingsChange} from './webdav-settings.mjs';
+import {bindDropboxOptions} from './dropbox-options.mjs';
+import {openDropboxPopup} from './dropbox-signin.mjs';
 
 const messages={
   server:'Start the updated guide with Open Persona Guide.cmd and reconnect.',
@@ -18,7 +20,10 @@ const messages={
   crypto:'This browser could not decrypt the save.',
   stale:'The save changed during the read. Try again.',
   limit:'Too many open connections. Disconnect unused sources.',
-  cancelled:'Source changed. Try connecting again.'
+  cancelled:'Source changed. Try connecting again.',
+  popup:'Allow popups for this guide or turn off quick sign-in to use a code.',
+  popupDenied:'Dropbox didn’t approve the connection. Try signing in again or turn off quick sign-in to use a code.',
+  popupTimeout:'Quick sign-in timed out. Check the redirect URL in your Dropbox app or turn off quick sign-in to use a code.'
 };
 export function connectionError(code,system,provider){
   if(provider==='mapped'){
@@ -47,7 +52,7 @@ const forms={
 };
 const hints=()=>({
   mapped:'Uses the drive you connected in File Explorer. The guide remembers the letter and reads only Persona saves.',
-  dropbox:direct?'Use the app key and keep the secret private. The info button shows how to upload saves from Android or iPhone. Reloading clears your login.':'Read-only access · Leave the path blank for the app root.',
+  dropbox:direct?'Keep the app secret private. Your login ends when you reload or close this tab.':'Read-only access · Leave the path blank for the app root.',
   webdav:direct?'Enable CORS on the server and allow local network access. Use HTTPS for passwords. Your login lasts until you reload or close this page.':'Your login stays in memory until the guide server restarts. Use HTTPS for private connections.'
 });
 const buttons={mapped:'Connect drive',webdav:'Connect WebDAV',dropbox:'Start Dropbox sign-in'};
@@ -81,9 +86,22 @@ export function bindConnections(page,session,signal){
   const memory=one('.webdav-saved'),remember=one('[data-remember-webdav]');
   const resume=one('[data-webdav-resume]'),forget=one('[data-webdav-forget]');
   const warning=memory.querySelector('[role=alert]');
-  let mode='local',connected,editing=false,attempt,pending,busy=false,authorized=false;
+  let mode='local',connected,editing=false,attempt,pending,busy=false,authorized=false,initial=true;
   let savedRef,savedAddress='',needsLogin=false;
+  const dropbox=bindDropboxOptions(page,signal,{
+    redraw:drawMemory,
+    resume(quick){
+      choose('dropbox');
+      if(quick)form.requestSubmit();
+      else submit.focus();
+    },
+    reset(){
+      if(mode==='dropbox'&&editing)choose(mode);
+      (one('[data-field=appKey]')||options.find(el=>el.dataset.connection===mode))?.focus();
+    }
+  });
   function drawMemory(){
+    if(direct)dropbox.draw(mode,busy,connected);
     const attached=savedRef&&connected?.ref===savedRef;
     memory.hidden=!savedRef||!(mode==='webdav'||(!connected&&mode==='local'));
     resume.hidden=!!attached;
@@ -123,6 +141,7 @@ export function bindConnections(page,session,signal){
     attempt?.abort();attempt=null;
     pending?.close();pending=null;
     busy=false;authorized=false;
+    dropbox.hide();
     fields.replaceChildren();
     submit.disabled=false;cancel.hidden=true;
     message('');
@@ -154,12 +173,16 @@ export function bindConnections(page,session,signal){
         remember.checked=true;
         one('[data-field=url]').value=savedAddress;
       }
-      if(name==='dropbox')one('[data-field=path]').value='/SAVEDATA';
       submit.textContent=buttons[name];
+      if(name==='dropbox'){
+        if(direct)dropbox.edit();
+        else one('[data-field=path]').value='/SAVEDATA';
+      }
       message(hints()[name]);
     }
   }
   function codeStep(source){
+    dropbox.step();
     const link=document.createElement('a');
     link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';
     link.textContent='Authorize on Dropbox';
@@ -171,6 +194,7 @@ export function bindConnections(page,session,signal){
     link.focus();
   }
   function showFolder(path){
+    dropbox.step();
     fields.dataset.provider='folder';
     fields.innerHTML=folderInput;
     const input=one('[data-field=path]');
@@ -197,6 +221,9 @@ export function bindConnections(page,session,signal){
     const job=attempt=new AbortController();
     const values={};
     const keep=mode==='webdav'&&remember.checked;
+    const rememberDropbox=dropbox.remember();
+    const quick=direct&&mode==='dropbox'&&dropbox.quick();
+    let popup;
     for(const input of fields.querySelectorAll('[data-field]')){
       const k=input.dataset.field;
       values[k]=k==='password'?input.value:input.value.trim();
@@ -225,10 +252,25 @@ export function bindConnections(page,session,signal){
           fields.replaceChildren();
         }else pending.invalidate();
       }else{
+        if(quick){
+          popup=openDropboxPopup();
+          values.quick=true;
+          for(const input of fields.querySelectorAll('input'))input.readOnly=true;
+          message('Sign in through the Dropbox window. If it’s closed, choose Cancel and try again.');
+        }
         const source=await openCloud(mode,values,job.signal);
         if(job.signal.aborted){source.close();return;}
         pending=source;
-        if(mode==='dropbox'){codeStep(source);return;}
+        if(mode==='dropbox'){
+          if(!popup){codeStep(source);return;}
+          const code=await popup.code(source.url,job.signal);
+          if(job.signal.aborted)return;
+          await source.authorize(code);
+          if(job.signal.aborted)return;
+          authorized=true;
+          dropbox.step();
+          fields.replaceChildren();
+        }
       }
       if(job.signal.aborted)return;
       message('Reading saves…');
@@ -237,6 +279,7 @@ export function bindConnections(page,session,signal){
       if(!signal.aborted&&selected.remote==='webdav'&&connected===selected){
         loadMemory();
       }
+      if(!signal.aborted&&selected.dropboxSettings&&connected===selected)dropbox.save(selected,rememberDropbox);
       if(connected===selected&&mode===selected.remote)refresh.focus({preventScroll:true});
     }catch(error){
       if(job.signal.aborted)return;
@@ -251,11 +294,15 @@ export function bindConnections(page,session,signal){
         message(code==='missing'?'No Persona saves here yet. Upload the numbered folders or correct the path inside the app, then check again.':connectionError(code),true);
         return;
       }
-      if(mode==='dropbox')choose('dropbox',true);
+      if(quick&&!authorized){
+        pending?.close();pending=null;
+      }else if(mode==='dropbox')choose('dropbox',true);
       else{pending?.close();pending=null;}
       message(connectionError(code,false,mode),true);
     }finally{
+      popup?.close();
       if(attempt===job){
+        if(quick)for(const input of fields.querySelectorAll('input'))input.readOnly=false;
         busy=false;submit.disabled=false;cancel.hidden=!pending&&mode!==connected?.remote;
         drawMemory();
       }
@@ -303,6 +350,10 @@ export function bindConnections(page,session,signal){
   signal.addEventListener('abort',stop,{once:true});
   return state=>{
     const source=[state.source,state.system.source].find(s=>s?.remote);
+    if(initial){
+      initial=false;
+      if(direct&&!state.source&&!state.system.source&&[state,state.system].some(w=>w.follow&&isDropboxWatch(w)))choose('dropbox');
+    }
     if(connected!==source){
       const previous=connected;
       connected=source;

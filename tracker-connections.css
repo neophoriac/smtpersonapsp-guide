@@ -80,22 +80,27 @@
 }
 .connection-fields input::placeholder { color:var(--soft); opacity:1; }
 .connection-fields a { display:flex; align-items:center; min-height:46px; font-weight:700; }
-.webdav-remember,.webdav-saved {
+.connection-check,.saved-connection {
   display:flex; align-items:center; gap:.2rem .7rem; font-size:.96rem; line-height:1.4;
 }
-.webdav-remember { min-height:44px; margin:-.25rem 0 .45rem; cursor:pointer; }
-.webdav-remember input { flex:none; margin:0; width:1.15rem; height:1.15rem; accent-color:var(--plum); }
-.webdav-saved {
+.connection-check { min-height:44px; margin:-.25rem 0 .45rem; cursor:pointer; }
+.connection-check input { flex:none; margin:0; width:1.15rem; height:1.15rem; accent-color:var(--plum); }
+.dropbox-options { display:flex; flex-wrap:wrap; gap:0 1.5rem; }
+#dropbox-setup { flex:1 1 100%; min-width:0; margin-bottom:.75rem; font-size:.96rem; line-height:1.5; }
+#dropbox-setup div { display:flex; gap:.4rem .8rem; align-items:center; flex-wrap:wrap; margin-top:.4rem; }
+#dropbox-setup code { color:var(--plum); overflow-wrap:anywhere; user-select:all; font-size:.94em; }
+#guide [data-dropbox-copy] { margin:0; min-height:44px; }
+.saved-connection {
   flex-wrap:wrap; width:100%; color:var(--soft); border-bottom:1px solid var(--hairline);
 }
-.webdav-saved [data-webdav-status] { margin-right:auto; padding-block:.3rem; }
-#guide .webdav-saved .save-btn {
+.saved-connection span:first-child { margin-right:auto; padding-block:.3rem; }
+#guide .saved-connection .save-btn {
   min-height:44px; margin:0; padding:.35rem 0; font-size:inherit;
   background:none; color:var(--plum); border:none;
 }
-#guide .webdav-saved .save-btn:hover { text-decoration:underline; text-underline-offset:.2em; }
-#guide .webdav-saved [data-webdav-forget] { color:var(--danger); }
-.webdav-saved .save-error { flex-basis:100%; padding-bottom:.5rem; }
+#guide .saved-connection .save-btn:hover { text-decoration:underline; text-underline-offset:.2em; }
+#guide .saved-connection :is([data-webdav-forget],[data-dropbox-forget]) { color:var(--danger); }
+.saved-connection .save-error { flex-basis:100%; padding-bottom:.5rem; }
 .connection-actions output { flex:1 1 17rem; color:var(--soft); font-size:.96rem; line-height:1.45; }
 #guide [data-cloud-submit] { background:var(--plum); color:var(--field); border:none; }
 #guide [data-cloud-submit]:hover { background:var(--ink); }

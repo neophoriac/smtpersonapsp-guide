@@ -2,6 +2,7 @@ import * as loopback from './cloud-loopback.mjs';
 import * as browser from './cloud-direct.mjs';
 
 export const providers={dropbox:'Dropbox',webdav:'WebDAV',mapped:'Mapped drive'};
+export {isDropboxWatch} from './cloud-direct.mjs';
 export let canMapDrive=false;
 
 // Only the bundled launcher advertises the optional local reader service.

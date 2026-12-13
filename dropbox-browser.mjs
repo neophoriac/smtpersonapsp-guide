@@ -1,4 +1,5 @@
 import {savePath,slotName} from './cloud-paths.mjs';
+import {rootPath,dropboxSettings} from './dropbox-settings.mjs';
 
 const api='https://api.dropboxapi.com/2/files/';
 const token='https://api.dropboxapi.com/oauth2/token';
@@ -7,14 +8,7 @@ const notify='https://notify.dropboxapi.com/2/files/list_folder/longpoll?reject_
 const fail=code=>Object.assign(new Error('Dropbox '+code),{code});
 const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
-function rootPath(path){
-  if(typeof path!=='string'||path.length>2000||/[\\:\x00-\x1f\x7f]/.test(path))throw fail('config');
-  const root=path.trim().replace(/\/$/,'');
-  if(!root)return '';
-  if(!root.startsWith('/')||
-    root.slice(1).split('/').some(s=>!s||s==='.'||s==='..'))throw fail('config');
-  return root;
-}
+export const dropboxCallback=new URL('dropbox-callback.html',import.meta.url).href;
 
 // A recursive cursor may include unrelated files, a deleted slot directory,
 // or a file replacing a directory. Only keep immediate Persona saves.
@@ -83,12 +77,12 @@ async function json(response,signal){
   return value;
 }
 
-// No redirect URI: Dropbox displays a one-time code for this tab's PKCE
-// verifier. Only the public app key and challenge are sent in the URL.
-export async function createDropboxBrowser({appKey,path=''},signal){
+// Both flows use a fresh PKCE verifier. The optional callback is fixed to
+// this installation and must also match the token request exactly.
+export async function createDropboxBrowser({appKey,path='',quick=false},signal){
   signal?.throwIfAborted();
-  if(typeof appKey!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(appKey))throw fail('config');
-  const root=rootPath(path);
+  const {path:root}=dropboxSettings({appKey,path,quick});
+  const redirect=quick?{redirect_uri:dropboxCallback}:{};
   let verifier,challenge;
   try{
     verifier=base64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -98,6 +92,7 @@ export async function createDropboxBrowser({appKey,path=''},signal){
   signal?.throwIfAborted();
   const url='https://www.dropbox.com/oauth2/authorize?'+new URLSearchParams({
     client_id:appKey,response_type:'code',token_access_type:'offline',
+    ...redirect,...(quick?{state:base64url(crypto.getRandomValues(new Uint8Array(24)))}:{}),
     scope:'files.metadata.read files.content.read',code_challenge_method:'S256',code_challenge:challenge
   });
   let credentials,renewing,authorizing=false,retryAt=0;
@@ -135,7 +130,7 @@ export async function createDropboxBrowser({appKey,path=''},signal){
     if(credentials||authorizing||typeof code!=='string'||!code.trim()||code.length>2048)throw fail('auth');
     authorizing=true;
     try{
-      await exchange({grant_type:'authorization_code',code:code.trim(),code_verifier:verifier},signal);
+      await exchange({grant_type:'authorization_code',code:code.trim(),code_verifier:verifier,...redirect},signal);
       verifier='';
     }finally{authorizing=false;}
   }
@@ -164,12 +159,12 @@ export async function createDropboxBrowser({appKey,path=''},signal){
   // folder never consumes the current folder's cursor or file revisions.
   function withFolder(path){
     if(!credentials)throw fail('auth');
-    return folderReader(rootPath(path),{post,authorized,withFolder});
+    return folderReader(rootPath(path),{post,authorized,withFolder,appKey,quick});
   }
-  return {url,authorize,...folderReader(root,{post,authorized,withFolder})};
+  return {url,authorize,...folderReader(root,{post,authorized,withFolder,appKey,quick})};
 }
 
-function folderReader(root,{post,authorized,withFolder}){
+function folderReader(root,{post,authorized,withFolder,appKey,quick}){
   const prefix=root.toLowerCase()+'/';
   let cursor='',index=new Map(),nextPoll=0;
   async function list(signal){
@@ -234,5 +229,5 @@ function folderReader(root,{post,authorized,withFolder}){
     }
   }
 
-  return {folderPath:()=>root,withFolder,list,read,wait};
+  return {folderPath:()=>root,settings:()=>({appKey,path:root,quick}),withFolder,list,read,wait};
 }

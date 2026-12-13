@@ -2,7 +2,7 @@ import data from './tracker-data.mjs';
 import {hasBit} from './save-decode.mjs';
 import {folderType} from './save-source.mjs';
 import {bindConnections,connectionError} from './tracker-connections.mjs';
-import {canMapDrive} from './cloud-source.mjs';
+import {canMapDrive,isDropboxWatch} from './cloud-source.mjs';
 const {w}=data;
 const picker=()=>typeof window.showDirectoryPicker==='function';
 const droppable=()=>!!(globalThis.DataTransferItem?.prototype.webkitGetAsEntry||globalThis.DataTransferItem?.prototype.getAsEntry);
@@ -39,11 +39,12 @@ function updateButtons(guide,state,system,options){
   }
   for(const output of guide.querySelectorAll(system?'.system-status':'.save-status')){
     const toolbar=output.closest('#story-panel');
-    const message=status(state,system,toolbar,options);
-    const prefix=message&&!toolbar?(system?'System save · ':'Numbered save · '):'';
+    const waiting=problem==='expired'&&!source&&isDropboxWatch(state);
+    const message=waiting&&!toolbar?(options.sharedLogin?'':'Sign in to Dropbox to resume syncing.'):status(state,system,toolbar,options);
+    const prefix=message&&!toolbar&&!waiting?(system?'System save · ':'Numbered save · '):'';
     if(output.textContent!==prefix+message)output.textContent=prefix+message;
     output.hidden=!message;
-    output.classList.toggle('save-error',!!problem);
+    output.classList.toggle('save-error',!!problem&&!waiting);
   }
 }
 function routeStatus(state,{current,both},parent){
@@ -150,7 +151,8 @@ export function drawSources(guide,page,state,scope){
   drop.textContent=droppable()?w.folderDrop:'';
   drop.hidden=!droppable()||(live&&system.live);
   updateButtons(guide,state,false,{paired,dropHint});
-  updateButtons(guide,system,true,{dropHint:dropHint&&state.source===system.source});
+  updateButtons(guide,system,true,{dropHint:dropHint&&state.source===system.source,
+    sharedLogin:state.problem==='expired'&&!state.source&&state.cloudRef===system.cloudRef});
   for(const group of page.querySelectorAll('.source-settings > div'))group.hidden=!group.querySelector('button:not([hidden])');
 }
 
