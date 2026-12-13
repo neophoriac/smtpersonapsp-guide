@@ -1,0 +1,121 @@
+/* One source picker across the six layouts. Keep form controls in the
+   tracker column even when a wide sidebar leaves a narrow reading area. */
+.connection-options,.connection-choices,.connection-actions,.connection-active {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.55rem .85rem;
+}
+.connection-options { width:100%; margin-bottom:.65rem; }
+.sync-times {
+  margin-left:auto; text-align:right; color:var(--soft); line-height:1.45;
+  font-size:.94rem; font-variant-numeric:tabular-nums;
+}
+.sync-times time { white-space:nowrap; }
+.sync-times [data-last-sync] { font-weight:700; color:var(--ink); margin-left:.2rem; }
+.connection-choices {
+  display:grid; grid-template-columns:1.2fr 1fr 1fr; gap:3px;
+  padding:4px; background:var(--field); border-radius:12px; width:min(100%,30rem);
+}
+.connection-choices:has([data-connection=mapped]:not([hidden])) {
+  width:min(100%,39rem); grid-template-columns:1.2fr 1.32fr 1fr 1fr;
+}
+.sync-choice,.source-alternatives .save-actions > span {
+  display:flex; align-items:center; min-width:0; border-radius:8px;
+}
+.sync-choice { color:var(--soft); }
+.sync-choice:has([hidden]) { display:none; }
+.sync-choice:has([aria-pressed=true]) { color:var(--plum); background:var(--selected); }
+.sync-choice [data-connection],.sync-info,.sync-help button {
+  appearance:none; border:0; background:none; color:inherit; cursor:pointer;
+  font:inherit; font-weight:700; min-height:44px; border-radius:8px;
+}
+.sync-choice [data-connection] { flex:1; padding:.35rem 0 .35rem .65rem; min-width:0; }
+.sync-info,.sync-help button { display:grid; place-items:center; padding:0; width:40px; flex:none; }
+.sync-info:hover,.sync-help button:hover,.sync-choice [data-connection]:hover {
+  color:var(--ink); background:var(--over);
+}
+.sync-choice button:focus-visible { outline-offset:-3px; }
+.source-alternatives .sync-info { color:var(--plum); }
+#guide .source-alternatives .save-actions { gap:0 .55rem; }
+.sync-help {
+  width:min(35rem,calc(100vw - 2rem)); max-width:none; max-height:calc(100dvh - 2rem);
+  margin:auto; padding:0 clamp(1rem,4vw,1.6rem) 1.3rem; border:0; border-radius:15px;
+  font:1rem/1.55 var(--body-font); color:var(--ink); background:var(--nav);
+  overflow-wrap:anywhere; overscroll-behavior:contain; box-shadow:0 12px 42px var(--overlay-shadow);
+}
+.sync-help::backdrop { background:rgb(13 10 26 / .63); }
+.sync-help header {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  position:sticky; top:0; background:var(--nav); padding:.85rem 0 .6rem;
+  border-bottom:1px solid var(--hairline);
+}
+#guide .sync-help h2 { font:400 1.6rem/1.2 var(--display-font); margin:0; padding:0; border:0; }
+.sync-help button { width:44px; }
+#guide .sync-help ol { margin:1.05rem 0 1.15rem; padding-left:1.5rem; }
+#guide .sync-help li { margin:0; padding:0 0 0 .35rem; border:0; }
+#guide .sync-help li+li { margin-top:.8rem; }
+.sync-help li::marker { color:var(--plum); font-weight:700; }
+#guide .sync-help p { margin:0; color:var(--soft); font-size:.95rem; padding-top:.9rem; border-top:1px solid var(--hairline); }
+.connection-form:has([data-provider=mapped]) {
+  display:flex; flex-wrap:wrap; align-items:center; gap:.55rem .85rem;
+}
+.connection-fields[data-provider=mapped] { display:block; margin:0; }
+.connection-fields[data-provider=mapped] label { display:flex; gap:.7rem; align-items:center; }
+.connection-fields[data-provider=mapped] input { width:5rem; text-transform:uppercase; }
+.connection-fields[data-provider=mapped] ~ .connection-actions { flex:1 1 22rem; }
+.connection-form { width:100%; min-width:0; margin:.1rem 0 .75rem; }
+.connection-fields {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end;
+  gap:.65rem 1rem; margin-bottom:.8rem;
+}
+.connection-fields[data-provider=webdav] { grid-template-columns:2fr 1fr 1fr; }
+.connection-fields label { display:grid; gap:.3rem; min-width:0; font-size:1rem; }
+.connection-fields input {
+  font:inherit; min-width:0; width:100%; min-height:46px; padding:.5rem .7rem;
+  background:var(--field); color:var(--ink); border:1px solid var(--edge); border-radius:9px;
+}
+.connection-fields input::placeholder { color:var(--soft); opacity:1; }
+.connection-fields a { display:flex; align-items:center; min-height:46px; font-weight:700; }
+.webdav-remember,.webdav-saved {
+  display:flex; align-items:center; gap:.2rem .7rem; font-size:.96rem; line-height:1.4;
+}
+.webdav-remember { min-height:44px; margin:-.25rem 0 .45rem; cursor:pointer; }
+.webdav-remember input { flex:none; margin:0; width:1.15rem; height:1.15rem; accent-color:var(--plum); }
+.webdav-saved {
+  flex-wrap:wrap; width:100%; color:var(--soft); border-bottom:1px solid var(--hairline);
+}
+.webdav-saved [data-webdav-status] { margin-right:auto; padding-block:.3rem; }
+#guide .webdav-saved .save-btn {
+  min-height:44px; margin:0; padding:.35rem 0; font-size:inherit;
+  background:none; color:var(--plum); border:none;
+}
+#guide .webdav-saved .save-btn:hover { text-decoration:underline; text-underline-offset:.2em; }
+#guide .webdav-saved [data-webdav-forget] { color:var(--danger); }
+.webdav-saved .save-error { flex-basis:100%; padding-bottom:.5rem; }
+.connection-actions output { flex:1 1 17rem; color:var(--soft); font-size:.96rem; line-height:1.45; }
+#guide [data-cloud-submit] { background:var(--plum); color:var(--field); border:none; }
+#guide [data-cloud-submit]:hover { background:var(--ink); }
+.connection-active { flex:1 1 32rem; }
+.connection-active strong { flex:1 1 14rem; font-size:1rem; }
+#guide [data-cloud-disconnect] { background:none; color:var(--danger); border:none; }
+#guide [data-cloud-disconnect]:hover { background:var(--field); }
+@container tracker (width < 50rem) {
+  .connection-fields[data-provider=webdav] { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .connection-fields[data-provider=webdav] label:first-child { grid-column:1/-1; }
+}
+@container tracker (width < 67rem) {
+  .sync-times { display:flex; flex-wrap:wrap; width:100%; text-align:left; gap:.1rem 1.25rem; }
+}
+@container tracker (width < 48rem) {
+  .connection-options { gap:.4rem; margin-bottom:.75rem; }
+  .connection-choices { width:100%; }
+  .connection-choices:has([data-connection=mapped]:not([hidden])) { width:100%; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .connection-fields,.connection-fields[data-provider=webdav] { grid-template-columns:minmax(0,1fr); }
+  .connection-active strong { flex-basis:100%; }
+  .connection-actions output { flex-basis:100%; }
+  #guide .connection-actions button,#guide .connection-active button { flex:auto; }
+}
+@container tracker (width < 26rem) {
+  .connection-choices { grid-template-columns:1.3fr 1fr 1fr; }
+  .sync-choice [data-connection] { font-size:.9rem; padding-inline:.25rem 0; overflow-wrap:anywhere; }
+  .sync-info { width:34px; }
+  #guide .source-alternatives .save-actions { column-gap:.15rem; }
+}

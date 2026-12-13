@@ -1,0 +1,37 @@
+// Both hosts run this before loading styles. The same toolbar button moves
+// with the Guide when the active Atlas world changes.
+(() => {
+  const key='persona:ulus10432:appearance:v1';
+  const root=document.documentElement;
+  const lifetime=new AbortController();
+  const {signal}=lifetime;
+  let button;
+
+  function apply(value){
+    const dark=value!=='light';
+    root.dataset.guideTheme=dark?'dark':'light';
+    if(!button)return;
+    button.setAttribute('aria-pressed',String(dark));
+    button.title=dark?'Switch to light mode':'Switch to dark mode';
+  }
+  function restore(){
+    try{apply(localStorage.getItem(key));}
+    catch{apply(root.dataset.guideTheme);}
+  }
+  restore();
+  document.addEventListener('DOMContentLoaded',()=>{
+    button=document.querySelector('[data-guide-appearance]');
+    if(!button)return;
+    apply(root.dataset.guideTheme);
+    button.addEventListener('click',()=>{
+      const next=root.dataset.guideTheme==='dark'?'light':'dark';
+      apply(next);
+      try{localStorage.setItem(key,next);}catch{/* Keep the choice for this page. */}
+    },{signal});
+  },{once:true,signal});
+  window.addEventListener('storage',event=>{
+    if(event.key===key||event.key===null)restore();
+  },{signal});
+  window.addEventListener('pageshow',event=>{if(event.persisted)restore();},{signal});
+  window.addEventListener('pagehide',event=>{if(!event.persisted)lifetime.abort();},{signal});
+})();

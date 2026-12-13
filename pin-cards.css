@@ -1,0 +1,149 @@
+/* Pin cards use the guide's charcoal and lavender palette in every presentation
+   (anchored popover, step sheet, phone sheet, the artwork card in the top corner), its
+   pointer, the hover label, the share dialog and the phone note editor. Colour, type
+   and fact layout. Atlas and guide.css keep placement, size, scrolling, the camera and editing.
+   Atlas sets its dark palettes on these elements, so every scope here carries one extra
+   selector to win regardless of load order. */
+
+/* One palette for the card and the dialogs it opens. --ink is the page's own token, and
+   inherit restores it under Atlas's light-on-dark override. */
+#map-view #atlas-selection,
+#map-view .atlas-share-dialog,
+body #atlas-note-dialog {
+  --paper: var(--field); --sidebar: var(--nav); --line: var(--hairline);
+  --ink: inherit; --muted: var(--soft); --accent: var(--plum);
+  --pin-card-edge: var(--edge);
+  --atlas-share-feedback-ink: var(--field); --atlas-share-feedback-surface: var(--plum);
+}
+/* The detached pointer takes its fill from the stage. */
+#map-view .atlas-stage { --atlas-pin-popover-paper: var(--field); }
+#map-view #atlas-collectible-tooltip {
+  --tooltip-paper: var(--field); --tooltip-ink: var(--ink); --tooltip-muted: var(--soft);
+  --tooltip-gold: var(--plum); --tooltip-rule: var(--hairline);
+}
+body #atlas-note-dialog::backdrop { background: var(--field); }
+
+/* Type: a plum title, like the guide's contents, with 1rem/1.5 reading text and a larger lead. */
+#map-view #atlas-selection-name { color: var(--accent); }
+#map-view #atlas-selection :is(#atlas-selection-body, #atlas-selection-collectible, .atlas-user-pin-host) {
+  font: 1rem/1.5 var(--body-font);
+}
+#map-view #atlas-selection-collectible > p:first-child:not(.quest-meta) { font-size: 1.125rem; line-height: 1.45; }
+#map-view #atlas-selection .atlas-selection-footer { font-size: .9375rem; }
+#map-view #atlas-selection .atlas-selection-links a { font-weight: 600; }
+/* Timing notes are full sentences. Keep the primary fact across the card. */
+#map-view #atlas-selection .atlas-facts > div:first-child { grid-column: 1 / -1; }
+#map-view #atlas-selection .atlas-facts dd { font-size: 1rem; line-height: 1.45; }
+#map-view #atlas-selection .atlas-selection-links a { overflow-wrap: anywhere; }
+#map-view #atlas-selection [data-save-badge] {
+  display:flex; align-items:center; min-height:44px; margin-top:.7rem; padding:.4rem .8rem;
+  background:var(--tint); color:var(--plum); border-radius:8px; font-weight:700;
+}
+#map-view #atlas-selection .pin-collection {
+  justify-content:space-between; margin-top:.75rem;
+  border-top:1px solid var(--hairline); padding-top:.65rem;
+}
+#map-view #atlas-selection .pin-collection + [data-save-badge] { margin-top:.35rem; }
+/* On a short landscape screen a two-line title can leave less than one
+   tap target visible. Let the title scroll away with the saved status. */
+@media (height <= 32rem) {
+  #map-view #atlas-selection[data-popover-scroll-card]:has([data-save-badge],.pin-collection) .atlas-selection-header {
+    position:static;
+  }
+}
+/* The shared Atlas catalogue uses the pin card's own vertical scroller. */
+#map-view #atlas-selection .atlas-catalogue summary {
+  color:var(--plum); font-size:1rem; line-height:1.35; padding: .65rem .25rem;
+  min-height:44px; overflow-wrap:anywhere; border-radius:6px;
+}
+#map-view #atlas-selection .atlas-catalogue summary:hover { background:var(--tint); }
+#map-view #atlas-selection .atlas-catalogue table { font-size:1rem; table-layout:fixed; }
+#map-view #atlas-selection .atlas-catalogue :is(th,td) { overflow-wrap:anywhere; padding:.45rem .35rem; }
+#map-view #atlas-selection .atlas-catalogue :is(th,td):last-child { width:42%; }
+#map-view #atlas-selection .atlas-catalogue th { background:var(--nav); color:var(--plum); }
+#map-view #atlas-selection .atlas-catalogue td small {
+  display:inline-block; margin-inline-start:.35rem; color:var(--plum); font-weight:650; font-size:.84rem;
+}
+#map-view #atlas-selection .atlas-catalogue + p,
+#map-view #atlas-selection .detail-actions + p { margin-top:.75rem; }
+/* In landscape the top of a tall pin card can occupy the gap between
+   the left and right phone controls normally used by the Persona logo. */
+@media (max-width:48rem) and (max-height:32rem) {
+  #map-view .atlas-shell[data-sidebar-collapsed]:not([data-mobile-menu],[data-mobile-search-retained],.reading):has(#atlas-selection:not([hidden])) .atlas-top-title {
+    visibility:hidden;
+  }
+}
+@media (max-width: 480px) {
+  #map-view #atlas-selection .atlas-facts { grid-template-columns: minmax(0, 1fr); gap: .75rem; }
+}
+/* The page's own selection and scrollbar colours (guide.css) replace Atlas's tan. */
+#map-view #atlas-selection ::selection { color:var(--field); background:var(--plum); }
+#map-view :is(#atlas-selection, #atlas-selection-body) { scrollbar-color: inherit; }
+
+/* Detail actions include the artwork card's return buttons. */
+#map-view #atlas-selection .detail-actions button {
+  border: 1px solid var(--pin-card-edge); border-radius: 8px;
+  color: var(--accent); background: var(--paper); font-size: .9375rem; font-weight: 600;
+}
+/* Room between a pin's text and its actions. Return-only artwork cards have no paragraph. */
+#map-view #atlas-selection-collectible > p + .detail-actions { margin-top: .75rem; }
+/* Bordered controls and fields get the stronger edge. Hairlines stay on dividers. */
+#map-view #atlas-selection :is(.atlas-step-controls button, .atlas-route-step-choice,
+  .atlas-route-choices button, .atlas-project-route-actions button),
+:is(#map-view #atlas-selection, body #atlas-note-dialog)
+  :is(.atlas-user-pin-title, .atlas-note-box, .atlas-note-link-input, .atlas-note-link > button),
+#map-view .atlas-share-dialog input { border-color: var(--pin-card-edge); }
+
+/* Hover is a plum tint. The editor keeps Atlas's fine-pointer condition. */
+#map-view #atlas-selection :is(.atlas-selection-actions, .detail-actions, .atlas-step-controls,
+  .atlas-route-choices, .atlas-step-list, .atlas-cluster-list) button:not(:disabled):hover,
+#map-view #atlas-selection .atlas-route-step-choice:hover {
+  border-color: var(--accent); color: var(--accent); background: var(--tint);
+}
+@media (hover: hover) and (pointer: fine) {
+  :is(#map-view #atlas-selection, body #atlas-note-dialog)
+    :is(.atlas-note-format:not([aria-pressed='true']), .atlas-note-link > button, .atlas-note-dialog-close):hover {
+    color: var(--accent); background: var(--tint);
+  }
+}
+/* Press feedback, except on filled controls and photographs, which keep their own fill. */
+#map-view #atlas-selection button:not(:disabled, [aria-pressed='true'], .atlas-note-done, .atlas-pickup-thumb):active {
+  background: var(--tint);
+}
+#map-view #atlas-selection .atlas-note-done:active { background: color-mix(in srgb, var(--accent) 80%, #000); }
+
+/* Focus is the guide's 3px plum ring. The header icons draw it inside, so the card edge
+   cannot clip it, including in the compact artwork card. */
+#map-view #atlas-selection :focus-visible,
+body #atlas-note-dialog :focus-visible { outline-width: 3px; }
+#map-view #atlas-selection .atlas-selection-actions button:focus-visible { outline-offset: -3px; }
+
+/* Current states: a filled plum format button. The current step or stop gets a plum
+   border and tint. */
+:is(#map-view #atlas-selection, body #atlas-note-dialog) .atlas-note-format[aria-pressed='true'] {
+  color: var(--paper); background: var(--accent);
+}
+#map-view #atlas-selection :is(.atlas-route-step-choice[aria-current='true'], .atlas-step-list button[aria-pressed='true']) {
+  border-color: var(--accent); background: var(--tint);
+}
+#map-view #atlas-selection .atlas-step-list li[aria-current='step']:not(:has([data-step-index])) { background: var(--tint); }
+/* The locked-pin message is a callout, like the guide's detours. */
+#map-view #atlas-selection .atlas-user-pin-locked { background: var(--tint); }
+
+/* Use the dark backdrop behind both the transparent art and its thumbnail. */
+#map-view #atlas-selection :is(.atlas-selection-photo, .atlas-pickup-thumb) { background: #202539; }
+
+@media (forced-colors: active) {
+  /* The pointer continues the card's outline. */
+  #map-view .atlas-popover-pointer { forced-color-adjust: none; fill: Canvas; stroke: CanvasText; }
+  #map-view .atlas-popover-pointer path { vector-effect: non-scaling-stroke; }
+  #map-view #atlas-selection .atlas-share-status:not(:empty) { outline: 1px solid CanvasText; }
+  #map-view #atlas-selection :is(.atlas-route-step-choice[aria-current='true'], .atlas-step-list button[aria-pressed='true'],
+    .atlas-step-list li[aria-current='step']:not(:has([data-step-index]))):not(:focus-visible) {
+    outline: 2px solid Highlight; outline-offset: -2px;
+  }
+  /* Atlas turns off forced colours for this button, so restate its system colours over the plum fill. */
+  :is(#map-view #atlas-selection, body #atlas-note-dialog) .atlas-note-format[aria-pressed='true'] {
+    color: HighlightText; background: Highlight;
+  }
+}

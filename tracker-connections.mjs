@@ -1,0 +1,309 @@
+import {direct,canMapDrive,connectionReady,openCloud,providers,forgetWebDAV,resumeWebDAV} from './cloud-source.mjs';
+import {getWebDAVSettings,onWebDAVSettingsChange} from './webdav-settings.mjs';
+
+const messages={
+  server:'Start the updated guide with Open Persona Guide.cmd and reconnect.',
+  auth:'Access denied. Check your credentials and reconnect.',
+  expired:'Connection expired. Connect again to resume syncing.',
+  signin:'Sign in to WebDAV again. Your login was kept only in the running guide server.',
+  upgrade:'Restart the local guide server to use automatic WebDAV reconnect.',
+  settings:'Can’t access saved WebDAV settings. Allow site storage or uncheck Remember WebDAV to connect once.',
+  config:'Check the folder address and connection settings.',
+  insecure:'Open the guide over HTTPS to connect directly.',
+  cors:'Can’t reach WebDAV. Check the address, enable CORS on the server and allow local network access in your browser. For HTTPS, use a certificate your browser trusts.',
+  missing:'No US Persona saves found. Select the parent SAVEDATA folder.',
+  mapped:'Windows can’t read this mapped drive. Open it in File Explorer, check the letter and reconnect.',
+  retry:'Can’t reach the source. Check the connection and try again.',
+  format:'Check the folder listing and the US PSP save format.',
+  crypto:'This browser could not decrypt the save.',
+  stale:'The save changed during the read. Try again.',
+  limit:'Too many open connections. Disconnect unused sources.',
+  cancelled:'Source changed. Try connecting again.'
+};
+export function connectionError(code,system,provider){
+  if(provider==='mapped'){
+    if(code==='config')return 'Enter the mapped drive letter shown in File Explorer, such as Z:.';
+    if(code==='missing')return 'No US Persona saves found. Check the drive for ULUS10432 folders at the top level, in SAVEDATA or in PSP\\SAVEDATA.';
+    if(code==='retry')return 'Couldn’t read the mapped drive. Check that the server is running and open the drive in File Explorer.';
+  }
+  if(direct&&code==='expired')return 'Sign in again to continue syncing. Reloading the guide clears your login.';
+  if(direct&&code==='signin')return 'Sign in to WebDAV again. Reloading the guide clears your login.';
+  if(code==='empty')return system?'Waiting for ULUS10432SYSI.':'Waiting for a numbered slot.';
+  if(code==='invalid')return messages.format;
+  return messages[code]||messages.retry;
+}
+
+function field(label,key,hint='',type='text',required=true){
+  return '<label>'+label+'<input autocomplete="off" spellcheck="false" autocapitalize="off" type="'+type+
+    '" data-field="'+key+'" placeholder="'+hint+'" '+(required?'required':'')+'></label>';
+}
+const forms={
+  mapped:field('Drive letter','drive','Z:'),
+  webdav:field('SAVEDATA folder URL','url','https://server.example/PSP/SAVEDATA/','url')+
+    field('Username (optional)','username','','text',false)+field('App password (optional)','password','','password',false),
+  dropbox:field('Dropbox app key','appKey')+field('Folder inside the app','path','/SAVEDATA','text',false),
+};
+const hints=()=>({
+  mapped:'Uses the drive you connected in File Explorer. The guide remembers the letter and reads only Persona saves.',
+  dropbox:direct?'Connects directly to Dropbox. Use the app key, never the app secret. Reloading clears your login.':'Read-only access · Leave the path blank for the app root.',
+  webdav:direct?'Enable CORS on the server and allow local network access. Use HTTPS for passwords. Your login lasts until you reload or close this page.':'Your login stays in memory until the guide server restarts. Use HTTPS for private connections.'
+});
+const buttons={mapped:'Connect drive',webdav:'Connect WebDAV',dropbox:'Start Dropbox sign-in'};
+
+export function bindConnections(page,session,signal){
+  const one=selector=>page.querySelector(selector);
+  for(const button of page.querySelectorAll('.sync-info')){
+    const dialog=one('#'+button.getAttribute('aria-controls'));
+    button.addEventListener('click',()=>{
+      dialog.showModal();
+      dialog.scrollTop=0;
+    },{signal});
+    dialog.querySelector('button').addEventListener('click',()=>dialog.close(),{signal});
+    dialog.addEventListener('click',event=>{
+      if(event.target!==dialog)return;
+      const {left,right,top,bottom}=dialog.getBoundingClientRect();
+      if(event.clientX<left||event.clientX>right||event.clientY<top||event.clientY>bottom)dialog.close();
+    },{signal});
+  }
+  const dismissHelp=()=>one('.sync-help[open]')?.close();
+  window.addEventListener('hashchange',dismissHelp,{signal});
+  signal.addEventListener('abort',dismissHelp,{once:true});
+  const options=Array.from(page.querySelectorAll('[data-connection]'));
+  const form=one('.connection-form'),fields=one('.connection-fields');
+  const output=form.querySelector('output'),submit=one('[data-cloud-submit]'),cancel=one('[data-cloud-cancel]');
+  const active=one('.connection-active'),refresh=one('[data-cloud-refresh]'),disconnect=one('[data-cloud-disconnect]');
+  const local=one('.sync-primary'),driveDrop=one('[data-browser-drive]');
+  const driveState=one('[data-drive-state]'),driveHelp=one('[data-drive-help]');
+  const dropInstructions=driveHelp.textContent;
+  const memory=one('.webdav-saved'),remember=one('[data-remember-webdav]');
+  const resume=one('[data-webdav-resume]'),forget=one('[data-webdav-forget]');
+  const warning=memory.querySelector('[role=alert]');
+  let mode='local',connected,editing=false,attempt,pending,busy=false,authorized=false;
+  let savedRef,savedAddress='',needsLogin=false;
+  function drawMemory(){
+    const attached=savedRef&&connected?.ref===savedRef;
+    memory.hidden=!savedRef||!(mode==='webdav'||(!connected&&mode==='local'));
+    resume.hidden=!!attached;
+    resume.disabled=busy;
+    resume.textContent=needsLogin?'Sign in to WebDAV':'Reconnect WebDAV';
+    forget.disabled=busy;
+    const savedStatus=savedAddress?'WebDAV · Address remembered':'WebDAV · Settings remembered';
+    one('[data-webdav-status]').textContent=attached?(needsLogin?savedStatus:'Auto-reconnect on'):'WebDAV · Disconnected';
+  }
+  function loadMemory(){
+    let saved;
+    try{saved=getWebDAVSettings();}catch{}
+    savedRef=saved?.ref;
+    savedAddress=saved?.url||'';
+    needsLogin=direct&&(!saved?.anonymous||!savedAddress);
+    drawMemory();
+  }
+  connectionReady.then(()=>{
+    if(signal.aborted)return;
+    const supportsDrop=!!(globalThis.DataTransferItem?.prototype.webkitGetAsEntry||globalThis.DataTransferItem?.prototype.getAsEntry);
+    one('[data-connection=mapped]').hidden=!canMapDrive&&!supportsDrop;
+    const tip=one('[data-drive-tip]');
+    if(canMapDrive){
+      tip.textContent='If the browser blocks a network drive, choose Mapped drive above.';
+    }else if(supportsDrop){
+      tip.textContent='For a network drive, choose Mapped drive and drag the drive or SAVEDATA folder there.';
+    }
+    tip.hidden=!tip.textContent;
+    loadMemory();
+  });
+  onWebDAVSettingsChange(loadMemory,signal);
+  function message(text,problem=false){
+    output.textContent=text;
+    output.classList.toggle('save-error',problem);
+  }
+  function stop(){
+    attempt?.abort();attempt=null;
+    pending?.close();pending=null;
+    busy=false;authorized=false;
+    fields.replaceChildren();
+    submit.disabled=false;cancel.hidden=true;
+    message('');
+  }
+  function choose(name,replace=false){
+    stop();
+    mode=name;
+    const useDrop=name==='mapped'&&!canMapDrive;
+    editing=name!=='local'&&!useDrop&&(replace||name!==connected?.remote);
+    driveDrop.hidden=!useDrop;
+    for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.connection===mode));
+    local.hidden=name!=='local'||(one('[data-folder-connect]').hidden&&one('[data-folder-drop]').hidden);
+    form.hidden=!editing;
+    remember.parentElement.hidden=name!=='webdav';
+    drawMemory();
+    if(editing){
+      cancel.hidden=!replace;
+      fields.innerHTML=forms[name];
+      fields.dataset.provider=name;
+      if(name==='mapped'){
+        const drive=one('[data-field=drive]');
+        drive.value=connected?.drive||'Z:';
+        drive.maxLength=3;
+        drive.addEventListener('focus',()=>drive.select(),{once:true});
+      }
+      if(name==='webdav'){
+        one('[data-remember-label]').textContent=direct?'Remember the server address on this device':'Remember this server and reconnect automatically';
+        loadMemory();
+        remember.checked=true;
+        one('[data-field=url]').value=savedAddress;
+      }
+      if(name==='dropbox')one('[data-field=path]').value='/SAVEDATA';
+      submit.textContent=buttons[name];
+      message(hints()[name]);
+    }
+  }
+  function codeStep(source){
+    const link=document.createElement('a');
+    link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';
+    link.textContent='Authorize on Dropbox';
+    fields.dataset.provider='code';
+    fields.innerHTML=field('One-time code','code','','password');
+    fields.prepend(link);
+    submit.textContent='Connect Dropbox';
+    message('Open Dropbox, allow read access and paste the code here.');
+    link.focus();
+  }
+  for(const button of options)button.addEventListener('click',()=>{
+    if(mode!==button.dataset.connection)choose(button.dataset.connection);
+  },{signal});
+  cancel.addEventListener('click',()=>{
+    choose(mode);
+    fields.querySelector('input')?.focus();
+  },{signal});
+  async function connect(reuse=false){
+    if(busy||form.hidden)return;
+    const job=attempt=new AbortController();
+    const values={};
+    const keep=mode==='webdav'&&remember.checked;
+    for(const input of fields.querySelectorAll('[data-field]')){
+      const k=input.dataset.field;
+      values[k]=k==='password'?input.value:input.value.trim();
+      if(input.type==='password')input.value='';
+    }
+    busy=true;submit.disabled=true;cancel.hidden=false;
+    drawMemory();
+    message('Checking connection…');
+    try{
+      if(reuse){
+        const source=await resumeWebDAV(savedRef);
+        if(job.signal.aborted){source.release();return;}
+        pending=source;
+      }else if(pending){
+        if(!authorized){
+          await pending.authorize(values.code);
+          if(job.signal.aborted)return;
+          authorized=true;
+          fields.replaceChildren();
+        }else pending.invalidate();
+      }else{
+        const source=await openCloud(mode,values,job.signal);
+        if(job.signal.aborted){source.close();return;}
+        pending=source;
+        if(mode==='dropbox'){codeStep(source);return;}
+      }
+      if(job.signal.aborted)return;
+      message('Reading saves…');
+      const selected=pending;
+      await session.connectCloud(selected,keep?values:null);
+      if(!signal.aborted&&selected.remote==='webdav'&&connected===selected){
+        loadMemory();
+      }
+      if(connected===selected&&mode===selected.remote)refresh.focus({preventScroll:true});
+    }catch(error){
+      if(job.signal.aborted)return;
+      const code=error?.code;
+      if(authorized&&['missing','format','stale','retry'].includes(code)){
+        submit.textContent='Check Dropbox again';
+        message(code==='missing'?'Dropbox connected. Upload a US Persona save to the selected app folder and check again.':connectionError(code),true);
+        return;
+      }
+      if(mode==='dropbox')choose('dropbox',true);
+      else{pending?.close();pending=null;}
+      message(connectionError(code,false,mode),true);
+    }finally{
+      if(attempt===job){
+        busy=false;submit.disabled=false;cancel.hidden=!pending&&mode!==connected?.remote;
+        drawMemory();
+      }
+    }
+  }
+  form.addEventListener('submit',e=>{e.preventDefault();connect();},{signal});
+  resume.addEventListener('click',()=>{
+    choose('webdav',true);
+    if(needsLogin)one(savedAddress?'[data-field=username]':'[data-field=url]').focus();
+    else connect(true);
+  },{signal});
+  forget.addEventListener('click',async()=>{
+    const ref=savedRef;
+    if(!ref||busy)return;
+    forget.disabled=true;
+    warning.hidden=true;
+    try{
+      await forgetWebDAV(ref,signal);
+      if(signal.aborted)return;
+      if(connected?.ref===ref)session.disconnectCloud();
+      loadMemory();
+      if(mode==='webdav')choose('webdav');
+      options.find(el=>el.dataset.connection===mode)?.focus({preventScroll:true});
+    }catch{
+      warning.hidden=false;
+      warning.textContent=direct?'Couldn’t remove the address. Check your site storage permissions.':'Couldn’t forget WebDAV. Check the guide server and try again.';
+    }finally{forget.disabled=false;}
+  },{signal});
+  const change=one('[data-cloud-change]');
+  change.addEventListener('click',()=>{
+    choose(connected.remote,true);
+    fields.querySelector('input')?.focus();
+  },{signal});
+  refresh.addEventListener('click',async()=>{
+    const state=session.snapshot();
+    await Promise.all([[state,'slot'],[state.system,'system']].map(([value,role])=>{
+      if(!value.source?.remote)return;
+      return session.read(value.follow?'refresh':'reconnect',null,role);
+    }));
+  },{signal});
+  disconnect.addEventListener('click',()=>{
+    session.disconnectCloud();
+    options.find(el=>el.dataset.connection===mode)?.focus();
+  },{signal});
+  signal.addEventListener('abort',stop,{once:true});
+  return state=>{
+    const source=[state.source,state.system.source].find(s=>s?.remote);
+    if(connected!==source){
+      const previous=connected;
+      connected=source;
+      if(source){
+        if(pending===source)pending=null;
+        choose(source.remote);
+      }else if(previous&&driveDrop.hidden)choose('local');
+    }
+    // Both folder tabs accept real browser entries. On a static site the
+    // mapped tab shows the scope of the grant instead of asking for a path.
+    const dropped=s=>s.source&&!s.source.persistent&&!s.source.remote&&s.follow;
+    const watches=[state,state.system].filter(dropped);
+    const liveDrops=watches.filter(w=>w.live);
+    driveDrop.dataset.following=String(liveDrops.length>0);
+    driveState.textContent=!watches.length?'Drop save folders here':!liveDrops.length?'Waiting for saves':
+      liveDrops.length===2?'Live · Numbered and system saves':liveDrops[0]===state?'Live · Numbered saves':'Live · System save';
+    driveHelp.textContent=liveDrops.length?
+      (watches.some(w=>w.source.selected||w.source.name!=='SAVEDATA')?
+        'Only dropped folders are followed. Drop them together again after reloading or creating a new slot.':
+        'Following the save folder, including new slots. Drop it again after reloading.'):dropInstructions;
+    active.hidden=!source;
+    if(!source)return;
+    const roles=[state,state.system].filter(s=>s.source===source);
+    const paused=roles.some(s=>!s.follow);
+    const description=roles.length===2?'Numbered and system saves':state.source===source?'Numbered saves':'System save';
+    const status=paused?'Paused':roles.every(s=>s.live)?'Live':roles.some(s=>s.live)?'Partly synced':'Waiting';
+    const label=source.drive?'Mapped drive '+source.drive:providers[source.remote];
+    one('[data-cloud-summary]').textContent=label+' · '+status+' · '+description;
+    refresh.disabled=roles.some(s=>s.busy);
+    const signIn=roles.some(s=>s.problem==='signin');
+    change.textContent=signIn?'Sign in':roles.some(s=>['expired','auth','settings'].includes(s.problem))?'Reconnect':'Change';
+    refresh.textContent=paused?'Resume':'Refresh';
+  };
+}
