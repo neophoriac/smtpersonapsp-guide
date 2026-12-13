@@ -72,7 +72,7 @@
   gap:.65rem 1rem; margin-bottom:.8rem;
 }
 .connection-fields[data-provider=webdav] { grid-template-columns:2fr 1fr 1fr; }
-.connection-fields[data-provider=folder] { grid-template-columns:minmax(0,35rem); }
+.connection-fields[data-provider=folder],.connection-fields[data-provider=dropbox]:has(label[hidden]) { grid-template-columns:minmax(0,35rem); }
 .connection-fields label { display:grid; gap:.3rem; min-width:0; font-size:1rem; }
 .connection-fields input {
   font:inherit; min-width:0; width:100%; min-height:46px; padding:.5rem .7rem;
@@ -85,8 +85,11 @@
 }
 .connection-check { min-height:44px; margin:-.25rem 0 .45rem; cursor:pointer; }
 .connection-check input { flex:none; margin:0; width:1.15rem; height:1.15rem; accent-color:var(--plum); }
-.dropbox-options { display:flex; flex-wrap:wrap; gap:0 1.5rem; }
-#dropbox-setup { flex:1 1 100%; min-width:0; margin-bottom:.75rem; font-size:.96rem; line-height:1.5; }
+.dropbox-method { min-width:0; margin:0; padding:0; border:0; }
+.dropbox-method legend { padding:0; margin-bottom:.25rem; font-weight:700; }
+.dropbox-method .connection-check { display:inline-flex; margin-inline-end:1.35rem; }
+#dropbox-setup { min-width:0; margin-bottom:.25rem; font-size:.96rem; line-height:1.5; }
+#dropbox-setup .connection-check { margin:.25rem 0 0; }
 #dropbox-setup div { display:flex; gap:.4rem .8rem; align-items:center; flex-wrap:wrap; margin-top:.4rem; }
 #dropbox-setup code { color:var(--plum); overflow-wrap:anywhere; user-select:all; font-size:.94em; }
 #guide [data-dropbox-copy] { margin:0; min-height:44px; }

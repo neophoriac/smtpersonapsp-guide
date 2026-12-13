@@ -1,6 +1,6 @@
 import {direct,canMapDrive,connectionReady,openCloud,providers,forgetWebDAV,resumeWebDAV,isDropboxWatch} from './cloud-source.mjs';
 import {getWebDAVSettings,onWebDAVSettingsChange} from './webdav-settings.mjs';
-import {bindDropboxOptions} from './dropbox-options.mjs';
+import {bindDropboxOptions,folderHint,folderValue} from './dropbox-options.mjs';
 import {openDropboxPopup} from './dropbox-signin.mjs';
 
 const messages={
@@ -21,11 +21,12 @@ const messages={
   stale:'The save changed during the read. Try again.',
   limit:'Too many open connections. Disconnect unused sources.',
   cancelled:'Source changed. Try connecting again.',
-  popup:'Allow popups for this guide or turn off quick sign-in to use a code.',
-  popupDenied:'Dropbox didn’t approve the connection. Try signing in again or turn off quick sign-in to use a code.',
-  popupTimeout:'Quick sign-in timed out. Check the redirect URL in your Dropbox app or turn off quick sign-in to use a code.'
+  popup:'Allow popups for this guide or choose One-time code.',
+  popupDenied:'Dropbox didn’t approve the connection. Try signing in again or choose One-time code.',
+  popupTimeout:'Quick sign-in timed out. Check the redirect URL in your Dropbox app or choose One-time code.'
 };
 export function connectionError(code,system,provider){
+  if(provider==='dropbox'&&code==='missing')return 'No US Persona saves found. Choose the Dropbox folder that contains the ULUS10432 folders.';
   if(provider==='mapped'){
     if(code==='config')return 'Enter the mapped drive letter shown in File Explorer, such as Z:.';
     if(code==='missing')return 'No US Persona saves found. Check the drive for ULUS10432 folders at the top level, in SAVEDATA or in PSP\\SAVEDATA.';
@@ -42,8 +43,7 @@ function field(label,key,hint='',type='text',required=true){
   return '<label>'+label+'<input autocomplete="off" spellcheck="false" autocapitalize="off" type="'+type+
     '" data-field="'+key+'" placeholder="'+hint+'" '+(required?'required':'')+'></label>';
 }
-const folderInput=field('Folder inside the app','path','/SAVEDATA','text',false);
-const folderHint='Use the path inside your Dropbox app, such as /SAVEDATA or /Odin/SAVEDATA. Leave it blank if the slot folders are at the app root.';
+const folderInput=field('Folder inside the app','path','e.g. /Persona','text',false);
 const forms={
   mapped:field('Drive letter','drive','Z:'),
   webdav:field('SAVEDATA folder URL','url','https://server.example/PSP/SAVEDATA/','url')+
@@ -52,7 +52,7 @@ const forms={
 };
 const hints=()=>({
   mapped:'Uses the drive you connected in File Explorer. The guide remembers the letter and reads only Persona saves.',
-  dropbox:direct?'Keep the app secret private. Your login ends when you reload or close this tab.':'Read-only access · Leave the path blank for the app root.',
+  dropbox:'Read-only access · Leave the path blank for the app root.',
   webdav:direct?'Enable CORS on the server and allow local network access. Use HTTPS for passwords. Your login lasts until you reload or close this page.':'Your login stays in memory until the guide server restarts. Use HTTPS for private connections.'
 });
 const buttons={mapped:'Connect drive',webdav:'Connect WebDAV',dropbox:'Start Dropbox sign-in'};
@@ -89,6 +89,7 @@ export function bindConnections(page,session,signal){
   let mode='local',connected,editing=false,attempt,pending,busy=false,authorized=false,initial=true;
   let savedRef,savedAddress='',needsLogin=false;
   const dropbox=bindDropboxOptions(page,signal,{
+    message,
     redraw:drawMemory,
     resume(quick){
       choose('dropbox');
@@ -174,15 +175,12 @@ export function bindConnections(page,session,signal){
         one('[data-field=url]').value=savedAddress;
       }
       submit.textContent=buttons[name];
-      if(name==='dropbox'){
-        if(direct)dropbox.edit();
-        else one('[data-field=path]').value='/SAVEDATA';
-      }
-      message(hints()[name]);
+      if(name==='dropbox'&&direct)dropbox.edit();
+      else message(hints()[name]);
     }
   }
   function codeStep(source){
-    dropbox.step();
+    if(direct)dropbox.step();
     const link=document.createElement('a');
     link.href=source.url;link.target='_blank';link.rel='noopener noreferrer';
     link.textContent='Authorize on Dropbox';
@@ -190,7 +188,22 @@ export function bindConnections(page,session,signal){
     fields.innerHTML=field('One-time code','code','','password');
     fields.prepend(link);
     submit.textContent='Connect Dropbox';
-    message('Open Dropbox, allow read access and paste the code here.');
+    if(direct){
+      const input=one('[data-field=code]');
+      input.parentElement.hidden=input.disabled=submit.hidden=true;
+      function reveal(){
+        if(!input.disabled||!link.isConnected)return;
+        input.parentElement.hidden=input.disabled=false;
+        message('Allow read access on Dropbox, then paste the one-time code here.');
+        input.focus();
+      }
+      link.addEventListener('click',reveal);
+      link.addEventListener('auxclick',event=>{if(event.button===1)reveal();});
+      input.addEventListener('input',()=>{submit.hidden=!input.value.trim();});
+      message('Open Dropbox to get a one-time code.');
+    }else{
+      message('Open Dropbox, allow read access and paste the code here.');
+    }
     link.focus();
   }
   function showFolder(path){
@@ -218,6 +231,7 @@ export function bindConnections(page,session,signal){
   },{signal});
   async function connect(reuse=false){
     if(busy||form.hidden)return;
+    if(direct&&mode==='dropbox'&&!dropbox.advance())return;
     const job=attempt=new AbortController();
     const values={};
     const keep=mode==='webdav'&&remember.checked;
@@ -226,7 +240,7 @@ export function bindConnections(page,session,signal){
     let popup;
     for(const input of fields.querySelectorAll('[data-field]')){
       const k=input.dataset.field;
-      values[k]=k==='password'?input.value:input.value.trim();
+      values[k]=k==='password'?input.value:k==='path'&&mode==='dropbox'?folderValue(input):input.value.trim();
       if(input.type==='password')input.value='';
     }
     busy=true;submit.disabled=true;cancel.hidden=false;

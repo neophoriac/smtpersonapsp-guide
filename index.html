@@ -1704,12 +1704,17 @@ Apache License
         <span data-remember-label>Remember this server and reconnect automatically</span>
       </label>
       <div class="dropbox-options" hidden>
-        <label class="connection-check"><input type="checkbox" data-remember-dropbox>Remember app key and folder in this browser</label>
-        <label class="connection-check"><input type="checkbox" data-quick-dropbox aria-controls="dropbox-setup">Use quick sign-in</label>
+        <fieldset class="dropbox-method">
+          <legend>Choose how to sign in</legend>
+          <label class="connection-check"><input type="radio" name="dropbox-method" data-code-dropbox>One-time code</label>
+          <label class="connection-check"><input type="radio" name="dropbox-method" data-quick-dropbox aria-controls="dropbox-setup">Quick sign-in</label>
+        </fieldset>
         <div id="dropbox-setup" hidden>
           <span>One-time setup in the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Open your app, go to <b>Settings → OAuth 2 → Redirect URIs</b>, paste this address and choose <b>Add</b>.</span>
           <div><code data-dropbox-uri></code><button type="button" class="save-btn" data-dropbox-copy>Copy URL</button></div>
+          <label class="connection-check"><input type="checkbox" data-dropbox-registered>I added this redirect URL</label>
         </div>
+        <label class="connection-check"><input type="checkbox" data-remember-dropbox>Remember app key and folder in this browser</label>
       </div>
       <div class="connection-actions">
         <button type="submit" class="save-btn" data-cloud-submit></button>
@@ -1797,23 +1802,46 @@ Apache License
           <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
-      <ol><li>Open your app in the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a> or create a scoped app with <b>App folder</b> access. Under <b>Permissions</b>, enable <b>files.metadata.read</b> and <b>files.content.read</b>, then submit the changes.</li><li>Under <b>Settings → OAuth 2</b>, set <b>Allow public clients</b> to <b>Allow</b>. This tracker always uses PKCE. Leave it on.</li><li>Paste the <b>app key</b> into the tracker and keep the app secret private. Leave the folder at <b>/SAVEDATA</b>. On your own device, check <b>Remember app key and folder</b> to reuse these settings after a successful sync.</li><li><b>Quick sign-in</b> skips the code. Check <b>Use quick sign-in</b>, copy the URL shown and add it to <b>Redirect URIs</b> in your app’s settings. Choose <b>Sign in to Dropbox</b> and allow access in the popup.</li><li><b>Prefer a code?</b> Leave quick sign-in off and skip the redirect URL. Choose <b>Start Dropbox sign-in</b>, then <b>Authorize on Dropbox</b>. Paste the one-time code here and choose <b>Connect Dropbox</b>.</li><li>Upload your saves to <b>Apps / your app / SAVEDATA</b> in the same Dropbox account. The tracker only reads the uploaded copy. Choose your device for an example.
-      <details class="sync-device"><summary>Android · FolderSync</summary>
+      <ol><li>Open the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Create a scoped app with <b>App folder</b> access, or open your existing app.</li><li>In <b>Permissions</b>, check <b>files.metadata.read</b> and <b>files.content.read</b>, then select <b>Submit</b>.</li><li>In <b>Settings → OAuth 2</b>, set <b>Allow public clients</b> to <b>Allow</b>. The tracker always uses PKCE and never needs your app secret, so keep that secret private.</li><li>In the tracker, enter your <b>Dropbox app key</b> and select <b>Continue</b>.</li><li>In <b>Folder inside the app</b>, enter where your saves will go and select <b>Continue</b>. Any name inside Apps / your app works. For example, <b>/Persona</b> means <b>Apps / your app / Persona</b>. Leave the field empty to use the app root.</li><li>Choose one sign-in method, then follow its steps.
+      <details class="sync-device"><summary>One-time code</summary>
         <ol>
-          <li>Add your Dropbox account in <a href="https://foldersync.io/docs/help/v2/folderpairs/" target="_blank" rel="noopener noreferrer">FolderSync</a>. Create a folder pair and choose <b>To right folder</b>.</li>
-          <li>On the left, select PPSSPP’s <b>PSP/SAVEDATA</b> on your device. On the right, select Dropbox and create or select <b>Apps / your app / SAVEDATA</b>.</li>
-          <li>Keep the subfolders intact. Leave <b>Sync deletions</b> and <b>Move files to target folder</b> off. Run the first sync manually.</li>
-          <li>Set a schedule, then turn on <b>Instant sync</b> under <b>Monitor device folder</b>. It needs a schedule, which also catches missed changes.</li>
+          <li>Select <b>One-time code</b>. After you approve access, Dropbox shows a short code that you paste here.</li>
+          <li>Optional. Check <b>Remember app key and folder in this browser</b>.</li>
+          <li>Select <b>Start Dropbox sign-in</b> → <b>Authorize on Dropbox</b>, then allow read access.</li>
+          <li>Paste the code Dropbox shows into the field that appears, then select <b>Connect Dropbox</b>.</li>
         </ol>
       </details>
-      <details class="sync-device"><summary>iPhone · FileBrowser Professional</summary>
+      <details class="sync-device"><summary>Quick sign-in</summary>
         <ol>
-          <li>In <a href="https://www.stratospherix.com/products/filebrowserprofessional/help/backup-tasks.php" target="_blank" rel="noopener noreferrer">FileBrowser Professional</a>, add Dropbox. Choose <b>Add Location → App Folder → Select Location</b> and open PPSSPP’s folder under <b>On My iPhone</b> if Files shows it.</li>
-          <li>Open the menu for <b>SAVEDATA</b> inside <b>PSP</b>. Choose <b>Create Backup Task</b> and set the destination so the slot folders land in <b>Apps / your app / SAVEDATA</b>.</li>
-          <li>Use <b>Copy new and updated files</b>. Set <b>Sync Frequency</b> and run the first backup manually. iOS controls when background backups run.</li>
+          <li>Select <b>Quick sign-in</b>, then select <b>Copy URL</b>.</li>
+          <li>In your Dropbox app, open <b>Settings → OAuth 2 → Redirect URIs</b>, paste the URL and select <b>Add</b>.</li>
+          <li>Back here, check <b>I added this redirect URL</b>.</li>
+          <li>Optional. Check <b>Remember app key and folder in this browser</b>.</li>
+          <li>Select <b>Sign in to Dropbox</b>, then allow access.</li>
         </ol>
-      </details></li><li>Check Dropbox for a file like <b>Apps / your app / SAVEDATA / ULUS104320000 / PERSONA.SAV</b>. If the tracker is waiting, choose <b>Check Dropbox again</b>. Look for <b>Live</b>.</li></ol>
-      <p>Use Change folder to follow another location in the same app. For Apps / your app / Odin / SAVEDATA, enter /Odin/SAVEDATA. Reloading or closing the guide clears your login. Forget Dropbox settings removes the saved key, folder and sign-in preference.</p>
+      </details></li><li>Upload the contents of PPSSPP <b>PSP/SAVEDATA</b> to your chosen destination in the same Dropbox account, keeping the slot folders directly inside it. The tracker reads only slot folders such as <b>ULUS104320000/PERSONA.SAV</b>. If <b>Apps / your app</b> is missing, connect first so Dropbox creates it.
+      <details class="sync-device"><summary>Android with FolderSync</summary>
+        <ol>
+          <li>In <a href="https://foldersync.io/docs/help/v2/folderpairs/" target="_blank" rel="noopener noreferrer">FolderSync</a>, add your Dropbox account, create a folderPair and choose <b>To right folder</b>.</li>
+          <li>Set the left folder to PPSSPP <b>PSP/SAVEDATA</b>. Set the right folder to your chosen destination, such as <b>Apps / your app / Persona</b>.</li>
+          <li>In <b>Schedule</b>, keep <b>Scheduled sync enabled</b> on, choose a <b>Sync interval</b> (<b>Repeat every</b>), then select <b>Next</b>.</li>
+          <li>In <b>File Encryption</b>, keep <b>Enable encryption</b> off so the tracker can read your saves, then select <b>Next</b>.</li>
+          <li>In <b>Summary</b>, check the direction, folders and name, then select <b>Save</b>.</li>
+          <li>After saving, open the pair settings. For faster uploads, turn on <b>Monitor device folder → Instant sync</b>. It needs the schedule to stay on and can miss changes on SD cards.</li>
+          <li>Run the first sync manually.</li>
+        </ol>
+      </details>
+      <details class="sync-device"><summary>iPhone with FileBrowser Professional</summary>
+        <ol>
+          <li>In <a href="https://www.stratospherix.com/products/filebrowserprofessional/help/backup-tasks.php" target="_blank" rel="noopener noreferrer">FileBrowser Professional</a>, add your Dropbox account.</li>
+          <li>Select <b>Add Location → App Folder → Select Location → On My iPhone → PPSSPP</b>. PPSSPP appears only if the Files app shows it.</li>
+          <li>Open the menu for <b>SAVEDATA</b> and select <b>Create Backup Task</b>.</li>
+          <li>Choose your Dropbox destination so the slot folders sit directly inside it.</li>
+          <li>Choose <b>Copy new and updated files</b>, then set <b>Sync Frequency</b>.</li>
+          <li>Run the first backup manually. iOS decides when later backups run.</li>
+        </ol>
+      </details></li><li>After uploading, select <b>Check Dropbox again</b> if the tracker is still waiting. Look for <b>Live</b>.</li></ol>
+      <p>Remembered settings are saved only after the tracker reads your folder. Closing or reloading the page still signs you out. <b>Change folder</b> switches to another folder in the same app. <b>Forget Dropbox settings</b> removes the remembered app key and folder.</p>
     </dialog>
     <dialog class="sync-help" id="sync-help-webdav" aria-labelledby="sync-title-webdav">
       <header><h2 id="sync-title-webdav">WebDAV</h2>
@@ -1868,7 +1896,7 @@ Apache License
       </div>
       <div data-route-status role="status"></div>
     </div>
-    <p data-both-help hidden>Connect SAVEDATA with Auto-sync save folder to follow your newest SEBEC and Snow Queen saves together. You can also open one save file per route.</p>
+    <p data-both-help hidden>Connect any auto-sync folder that holds the numbered save slots for both routes to follow the newest SEBEC and Snow Queen saves. You can also open one save file per route.</p>
     <div class="tracker-notices">
       <div data-questions hidden></div>
       <details class="track-fold" data-answer-history hidden><summary>Your answers</summary><div></div></details>
