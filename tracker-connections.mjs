@@ -37,15 +37,17 @@ function field(label,key,hint='',type='text',required=true){
   return '<label>'+label+'<input autocomplete="off" spellcheck="false" autocapitalize="off" type="'+type+
     '" data-field="'+key+'" placeholder="'+hint+'" '+(required?'required':'')+'></label>';
 }
+const folderInput=field('Folder inside the app','path','/SAVEDATA','text',false);
+const folderHint='Use the path inside your Dropbox app, such as /SAVEDATA or /Odin/SAVEDATA. Leave it blank if the slot folders are at the app root.';
 const forms={
   mapped:field('Drive letter','drive','Z:'),
   webdav:field('SAVEDATA folder URL','url','https://server.example/PSP/SAVEDATA/','url')+
     field('Username (optional)','username','','text',false)+field('App password (optional)','password','','password',false),
-  dropbox:field('Dropbox app key','appKey')+field('Folder inside the app','path','/SAVEDATA','text',false),
+  dropbox:field('Dropbox app key','appKey')+folderInput,
 };
 const hints=()=>({
   mapped:'Uses the drive you connected in File Explorer. The guide remembers the letter and reads only Persona saves.',
-  dropbox:direct?'Connects directly to Dropbox. Use the app key, never the app secret. Reloading clears your login.':'Read-only access · Leave the path blank for the app root.',
+  dropbox:direct?'Use the app key and keep the secret private. The info button shows how to upload saves from Android or iPhone. Reloading clears your login.':'Read-only access · Leave the path blank for the app root.',
   webdav:direct?'Enable CORS on the server and allow local network access. Use HTTPS for passwords. Your login lasts until you reload or close this page.':'Your login stays in memory until the guide server restarts. Use HTTPS for private connections.'
 });
 const buttons={mapped:'Connect drive',webdav:'Connect WebDAV',dropbox:'Start Dropbox sign-in'};
@@ -72,6 +74,7 @@ export function bindConnections(page,session,signal){
   const form=one('.connection-form'),fields=one('.connection-fields');
   const output=form.querySelector('output'),submit=one('[data-cloud-submit]'),cancel=one('[data-cloud-cancel]');
   const active=one('.connection-active'),refresh=one('[data-cloud-refresh]'),disconnect=one('[data-cloud-disconnect]');
+  const changeFolder=one('[data-dropbox-folder]');
   const local=one('.sync-primary'),driveDrop=one('[data-browser-drive]');
   const driveState=one('[data-drive-state]'),driveHelp=one('[data-drive-help]');
   const dropInstructions=driveHelp.textContent;
@@ -167,12 +170,27 @@ export function bindConnections(page,session,signal){
     message('Open Dropbox, allow read access and paste the code here.');
     link.focus();
   }
+  function showFolder(path){
+    fields.dataset.provider='folder';
+    fields.innerHTML=folderInput;
+    const input=one('[data-field=path]');
+    input.value=path;
+    input.focus();
+  }
+  changeFolder.addEventListener('click',()=>{
+    if(!connected?.withFolder)return;
+    choose('dropbox',true);
+    showFolder(connected.folderPath());
+    submit.textContent='Use folder';
+    message(folderHint);
+  },{signal});
   for(const button of options)button.addEventListener('click',()=>{
     if(mode!==button.dataset.connection)choose(button.dataset.connection);
   },{signal});
   cancel.addEventListener('click',()=>{
+    const changing=fields.dataset.provider==='folder';
     choose(mode);
-    fields.querySelector('input')?.focus();
+    (fields.querySelector('input')||(changing?changeFolder:change))?.focus();
   },{signal});
   async function connect(reuse=false){
     if(busy||form.hidden)return;
@@ -188,7 +206,14 @@ export function bindConnections(page,session,signal){
     drawMemory();
     message('Checking connection…');
     try{
-      if(reuse){
+      if(fields.dataset.provider==='folder'){
+        // Validate on a separate reader. Cancelling or failing must leave
+        // both watches and the current folder's notification cursor intact.
+        const next=(pending||connected).withFolder(values.path);
+        pending?.close();
+        pending=next;
+        authorized=true;
+      }else if(reuse){
         const source=await resumeWebDAV(savedRef);
         if(job.signal.aborted){source.release();return;}
         pending=source;
@@ -216,9 +241,14 @@ export function bindConnections(page,session,signal){
     }catch(error){
       if(job.signal.aborted)return;
       const code=error?.code;
+      if(mode==='dropbox'&&code==='config'){
+        message((fields.dataset.provider==='folder'?'Check the folder path. ':'Check your Dropbox app key and folder path. ')+folderHint,true);
+        return;
+      }
       if(authorized&&['missing','format','stale','retry'].includes(code)){
+        if(pending?.withFolder&&fields.dataset.provider!=='folder')showFolder(pending.folderPath());
         submit.textContent='Check Dropbox again';
-        message(code==='missing'?'Dropbox connected. Upload a US Persona save to the selected app folder and check again.':connectionError(code),true);
+        message(code==='missing'?'No Persona saves here yet. Upload the numbered folders or correct the path inside the app, then check again.':connectionError(code),true);
         return;
       }
       if(mode==='dropbox')choose('dropbox',true);
@@ -303,7 +333,9 @@ export function bindConnections(page,session,signal){
     one('[data-cloud-summary]').textContent=label+' · '+status+' · '+description;
     refresh.disabled=roles.some(s=>s.busy);
     const signIn=roles.some(s=>s.problem==='signin');
-    change.textContent=signIn?'Sign in':roles.some(s=>['expired','auth','settings'].includes(s.problem))?'Reconnect':'Change';
+    const reconnect=roles.some(s=>['expired','auth','settings'].includes(s.problem));
+    changeFolder.hidden=!source.withFolder||reconnect;
+    change.textContent=signIn?'Sign in':reconnect?'Reconnect':source.withFolder?'Change account':'Change';
     refresh.textContent=paused?'Resume':'Refresh';
   };
 }

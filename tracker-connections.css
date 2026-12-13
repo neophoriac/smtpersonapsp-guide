@@ -53,6 +53,11 @@
 #guide .sync-help li { margin:0; padding:0 0 0 .35rem; border:0; }
 #guide .sync-help li+li { margin-top:.8rem; }
 .sync-help li::marker { color:var(--plum); font-weight:700; }
+#guide .sync-help .sync-device { margin:0; border-bottom:1px solid var(--hairline); }
+#guide .sync-help .sync-device:first-of-type { margin-top:.6rem; border-top:1px solid var(--hairline); }
+#guide .sync-device summary { min-height:44px; padding-block:.65rem; scroll-margin-top:5rem; }
+#guide .sync-help .sync-device ol { list-style-type:lower-alpha; margin:.25rem 0 1rem; padding-left:1.15rem; }
+#guide .sync-help a { text-decoration:underline; scroll-margin-top:5rem; }
 #guide .sync-help p { margin:0; color:var(--soft); font-size:.95rem; padding-top:.9rem; border-top:1px solid var(--hairline); }
 .connection-form:has([data-provider=mapped]) {
   display:flex; flex-wrap:wrap; align-items:center; gap:.55rem .85rem;
@@ -67,6 +72,7 @@
   gap:.65rem 1rem; margin-bottom:.8rem;
 }
 .connection-fields[data-provider=webdav] { grid-template-columns:2fr 1fr 1fr; }
+.connection-fields[data-provider=folder] { grid-template-columns:minmax(0,35rem); }
 .connection-fields label { display:grid; gap:.3rem; min-width:0; font-size:1rem; }
 .connection-fields input {
   font:inherit; min-width:0; width:100%; min-height:46px; padding:.5rem .7rem;

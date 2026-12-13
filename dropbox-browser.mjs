@@ -8,10 +8,10 @@ const fail=code=>Object.assign(new Error('Dropbox '+code),{code});
 const base64url=bytes=>btoa(String.fromCharCode(...bytes)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
 
 function rootPath(path){
-  if(typeof path!=='string'||path.length>2000||/[\\\x00-\x1f\x7f]/.test(path))throw fail('config');
+  if(typeof path!=='string'||path.length>2000||/[\\:\x00-\x1f\x7f]/.test(path))throw fail('config');
   const root=path.trim().replace(/\/$/,'');
   if(!root)return '';
-  if(!root.startsWith('/')||!root.toLowerCase().endsWith('/savedata')||
+  if(!root.startsWith('/')||
     root.slice(1).split('/').some(s=>!s||s==='.'||s==='..'))throw fail('config');
   return root;
 }
@@ -88,7 +88,7 @@ async function json(response,signal){
 export async function createDropboxBrowser({appKey,path=''},signal){
   signal?.throwIfAborted();
   if(typeof appKey!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(appKey))throw fail('config');
-  const root=rootPath(path),prefix=root.toLowerCase()+'/';
+  const root=rootPath(path);
   let verifier,challenge;
   try{
     verifier=base64url(crypto.getRandomValues(new Uint8Array(48)));
@@ -100,7 +100,7 @@ export async function createDropboxBrowser({appKey,path=''},signal){
     client_id:appKey,response_type:'code',token_access_type:'offline',
     scope:'files.metadata.read files.content.read',code_challenge_method:'S256',code_challenge:challenge
   });
-  let credentials,renewing,authorizing=false,cursor='',index=new Map(),nextPoll=0,retryAt=0;
+  let credentials,renewing,authorizing=false,retryAt=0;
 
   async function post(endpoint,headers,body,signal){
     signal?.throwIfAborted();
@@ -160,6 +160,18 @@ export async function createDropboxBrowser({appKey,path=''},signal){
     return send();
   }
 
+  // Only the in-memory authorization and rate limit are shared. A candidate
+  // folder never consumes the current folder's cursor or file revisions.
+  function withFolder(path){
+    if(!credentials)throw fail('auth');
+    return folderReader(rootPath(path),{post,authorized,withFolder});
+  }
+  return {url,authorize,...folderReader(root,{post,authorized,withFolder})};
+}
+
+function folderReader(root,{post,authorized,withFolder}){
+  const prefix=root.toLowerCase()+'/';
+  let cursor='',index=new Map(),nextPoll=0;
   async function list(signal){
     // Commit pages atomically. Partial scans cannot consume the old cursor.
     const previous=index,staged=new Map(cursor?index:[]);
@@ -222,5 +234,5 @@ export async function createDropboxBrowser({appKey,path=''},signal){
     }
   }
 
-  return {url,authorize,list,read,wait};
+  return {folderPath:()=>root,withFolder,list,read,wait};
 }

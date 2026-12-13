@@ -79,7 +79,11 @@ function connection(provider,ref,reader,saved=false){
     release();
     if(saved)try{setWebDAVEnabled(ref,false);}catch{}
   }
-  return {name:'SAVEDATA',remote:provider,ref,url,signal,saveWebDAV,close,release,
+  const folders=reader?.withFolder?{
+    folderPath:()=>active().folderPath(),
+    withFolder:path=>connection(provider,crypto.randomUUID(),active().withFolder(path))
+  }:{};
+  return {name:'SAVEDATA',remote:provider,ref,url,signal,saveWebDAV,close,release,...folders,
     files:io.files,wait:io.wait,invalidate:io.invalidate,interval:8000,
     // Authentication, including Dropbox's PKCE verifier and refresh token,
     // is kept only by the reader owned by this page.
