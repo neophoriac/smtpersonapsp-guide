@@ -1,0 +1,250 @@
+/* Demons list (#demons) and demon pages (#demons/<slug>). Uses the guide's
+   tokens from guide.css, so the light theme follows without extra rules. */
+#guide article[data-page=demons] { max-width:var(--guide-wide); }
+#guide article.demon-page { max-width:var(--guide-detail); }
+/* Running text keeps a readable measure, as on Persona pages (the Fusion lead, Alice's note). */
+#guide :is(article.demon-page,article.demon-page > .page-tab-panel) > p { max-width:75ch; }
+.chapter-thumb[src^="assets/demons/"] { object-fit:contain; image-rendering:pixelated; padding:6px; background:var(--panel); }
+
+/* Resistance colours: weak in the danger tone, protective in plum and green. */
+:root { --r-weak-bg:#5a2a36; --r-weak-ink:#ffd2d9; --r-resist-bg:var(--selected); --r-resist-ink:#efe4ff;
+  --r-null-bg:#3d3a49; --r-null-ink:var(--ink); --r-reflect-bg:#1f4652; --r-reflect-ink:#c7f1ff;
+  --r-absorb-bg:#3c4a17; --r-absorb-ink:#e6fbb0; }
+:root[data-guide-theme="light"] { --r-weak-bg:#fbdde3; --r-weak-ink:#7d1834; --r-resist-bg:#e5dbf8; --r-resist-ink:#40206e;
+  --r-null-bg:#e4e1ec; --r-null-ink:#242033; --r-reflect-bg:#d3eef6; --r-reflect-ink:#0d4456;
+  --r-absorb-bg:#e3f2c4; --r-absorb-ink:#2f4a08; }
+.r-weak { --r-bg:var(--r-weak-bg); --r-ink:var(--r-weak-ink); }
+.r-resist { --r-bg:var(--r-resist-bg); --r-ink:var(--r-resist-ink); }
+.r-null { --r-bg:var(--r-null-bg); --r-ink:var(--r-null-ink); }
+.r-reflect { --r-bg:var(--r-reflect-bg); --r-ink:var(--r-reflect-ink); }
+.r-absorb { --r-bg:var(--r-absorb-bg); --r-ink:var(--r-absorb-ink); }
+
+/* The guide's article lists pad and rule every item; these lists draw their own. */
+#guide :is(.demon-bars,.demon-resists,.demon-skills,.demon-places,.demon-lineup) li { padding:0; border:0; }
+#guide .demon-resists li { padding:.3rem .3rem .3rem .65rem; }
+#guide .demon-skills li { padding:.5rem .85rem; }
+
+/* Toolbar */
+.demon-filter input::placeholder { color:var(--soft); opacity:1; }
+.demon-browser { font-size:1rem; line-height:1.45; font-variant-numeric:tabular-nums; }
+.demon-browser [hidden] { display:none; }
+.demon-tools { display:flex; flex-wrap:wrap; align-items:end; gap:.75rem 1rem; }
+.demon-tools label { display:grid; gap:.375rem; font-weight:650; min-width:0; }
+.demon-filter { flex:2 1 16rem; }
+.demon-tools > label:not(.demon-filter) { flex:1 1 10rem; }
+.demon-tools :is(select,input[type=search]) {
+  font:inherit; font-weight:400; width:100%; min-width:0; min-height:2.75rem;
+  padding:.5rem .75rem; background:var(--nav); color:var(--ink); border:1px solid var(--edge); border-radius:8px;
+}
+.demon-sort { display:flex; align-items:end; gap:.375rem; flex:1 1 13rem; }
+.demon-sort label { flex:1; }
+.demon-tools button, .demon-views label {
+  font:inherit; color:var(--ink); background:var(--nav); border:1px solid var(--edge); border-radius:8px; min-height:2.75rem;
+}
+.demon-direction { display:grid; place-items:center; width:2.75rem; padding:0; color:var(--plum); cursor:pointer; }
+.demon-direction svg { transition:transform .15s ease; }
+.demon-direction.is-up svg { transform:rotate(180deg); }
+.demon-views { display:grid; gap:.375rem; min-width:0; }
+.demon-views > span { font-weight:650; }
+.demon-segments { display:flex; }
+.demon-views label { display:flex; align-items:center; padding:0 .9rem; border-radius:0; margin-left:-1px; font-weight:400; cursor:pointer; position:relative; }
+.demon-views label:first-of-type { border-radius:8px 0 0 8px; margin-left:0; }
+.demon-views label:last-of-type { border-radius:0 8px 8px 0; }
+.demon-views input { position:absolute; opacity:0; inset:0; margin:0; cursor:pointer; }
+.demon-views label:has(input:checked) { background:var(--selected); border-color:var(--plum); font-weight:650; z-index:1; }
+.demon-views label:has(input:focus-visible) { outline:2px solid var(--plum); outline-offset:2px; z-index:2; }
+/* The picker's button and panel join the toolbar's own flow: the panel takes a
+   full row under the controls, so no edge of the window can clip it. */
+.demon-columns { display:contents; }
+.demon-columns > button { display:flex; align-items:center; gap:.5rem; padding:0 .9rem; cursor:pointer; font-weight:650; }
+.demon-columns > button svg { color:var(--plum); }
+.demon-columns > button[aria-expanded=true] { background:var(--selected); border-color:var(--plum); }
+.demon-tools button:hover, .demon-views label:hover { background:var(--over); }
+.demon-count { margin-left:auto; line-height:2.75rem; color:var(--soft); text-align:end; min-width:5rem; }
+
+.demon-column-panel {
+  order:1; flex:1 1 100%; min-width:0; padding:.75rem 1rem 1rem; background:var(--nav); border:1px solid var(--edge); border-radius:12px;
+}
+.demon-panel-head { display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
+.demon-panel-head strong { margin-right:auto; }
+.demon-panel-head button { min-height:2.25rem; padding:0 .75rem; cursor:pointer; color:var(--plum); background:transparent; border:1px solid var(--hairline); border-radius:8px; }
+.demon-panel-head [data-close] { display:grid; place-items:center; width:2.25rem; padding:0; color:var(--soft); }
+.demon-panel-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr)); gap:.25rem 2rem; }
+.demon-panel-groups fieldset { border:0; padding:0; margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .75rem; align-content:start; }
+.demon-panel-groups legend { font-weight:650; color:var(--soft); font-size:.875rem; padding:.5rem 0 .25rem; }
+.demon-panel-groups label { display:flex; align-items:center; gap:.5rem; min-height:1.875rem; cursor:pointer; white-space:nowrap; }
+.demon-panel-groups input { accent-color:var(--plum); width:1.05rem; height:1.05rem; margin:0; }
+
+/* Lists */
+.demon-empty { margin-top:1.5rem; color:var(--soft); }
+.demon-group { margin-top:2rem; }
+#guide .demon-group h2 { font:400 1.65rem/1.3 var(--display-font); margin:0 0 .75rem; }
+.demon-group-count { font:400 .9375rem var(--body-font); color:var(--soft); margin-left:.35rem; }
+.demon-scroll { overflow-x:auto; border:1px solid var(--hairline); border-radius:10px; }
+.demon-table { border-collapse:separate; border-spacing:0; width:100%; font-size:.9375rem; }
+.demon-table :is(th,td) { padding:.4rem .5rem; border-bottom:1px solid var(--hairline); white-space:nowrap; }
+.demon-table tbody tr:last-child > * { border-bottom:0; }
+.demon-table thead th { position:relative; background:var(--nav); color:var(--soft); font-weight:650; text-align:start; vertical-align:bottom; padding:0; }
+.demon-table thead th button {
+  display:flex; align-items:end; width:100%; min-height:2.75rem; padding:.5rem; font:inherit; color:inherit; text-align:inherit;
+  background:none; border:0; cursor:pointer;
+}
+.demon-table thead th.num button { justify-content:end; }
+.demon-table thead th button:hover { color:var(--ink); background:var(--over); }
+.demon-table thead th[aria-sort] { color:var(--plum); }
+/* The sorted heading carries the same arrow as the Sort direction button:
+   down for descending, up for ascending. The fusion lists on Persona and demon
+   pages share it. */
+.demon-table thead th[aria-sort] button::after { content:''; width:1em; height:1em; margin:0 0 .1em .2em; flex:none;
+  background:currentColor; transition:transform .15s ease;
+  -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M6 13l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 5v14M6 13l6 6 6-6'/%3E%3C/svg%3E") center/contain no-repeat; }
+.demon-table thead th[aria-sort=ascending] button::after { transform:rotate(180deg); }
+/* Resistance headers lean at 60°, each starting from the middle of its own
+   column. They hang over the columns to their right, so the header row draws
+   its background on the row rather than on each cell, and a spacer column
+   (.r-pad) holds the overhang of the last one. */
+.demon-table thead tr:has(> .r-head) { background:var(--nav); }
+.demon-table thead th:is(.r-head,.r-pad) { background:transparent; }
+.demon-table thead th.r-head { height:6.75rem; overflow:visible; }
+.demon-table thead th.r-head button { position:absolute; left:50%; bottom:.4rem; width:max-content; min-height:0; align-items:center;
+  padding:.1rem .35rem; font-size:.8125rem; line-height:1.25; border-radius:4px; transform-origin:0 50%; transform:rotate(-60deg); }
+/* The slanted headings turn their arrow back upright (the button leans -60°). */
+.demon-table thead th.r-head[aria-sort] button::after { width:.875em; height:.875em; margin:0 0 0 .2em; align-self:center; transform:rotate(60deg); }
+.demon-table thead th.r-head[aria-sort=ascending] button::after { transform:rotate(240deg); }
+.demon-table .r-pad { width:2.375rem; padding:0; }
+.demon-table td.num { text-align:end; }
+.demon-table tbody tr:hover > * { background:var(--tint); }
+.demon-table .c-name { position:sticky; left:0; z-index:1; background:var(--field); text-align:start; }
+.demon-table thead .c-name { z-index:2; background:var(--nav); }
+.demon-table tbody .c-name { padding:.25rem .5rem .25rem .4rem; font-weight:650; box-shadow:1px 0 0 var(--hairline); }
+.demon-table .c-name a { display:flex; align-items:center; gap:.6rem; color:var(--plum); text-decoration:none; min-height:2.5rem; }
+.demon-table .c-name a:hover span:last-child { text-decoration:underline; }
+.demon-thumb { display:grid; place-items:center; width:2.5rem; height:2.5rem; flex:none; }
+.demon-thumb img { max-width:100%; max-height:100%; width:auto; height:auto; image-rendering:pixelated; }
+.demon-table td.r { text-align:center; padding:.3rem; }
+.demon-table td.r:not(.r-normal) { background:var(--r-bg); color:var(--r-ink); font-weight:650; font-size:.875rem;
+  box-shadow:inset 0 0 0 2px var(--field); border-radius:6px; }
+.demon-table td.r-normal { color:var(--edge); }
+.demon-table tbody tr:hover td.r:not(.r-normal) { box-shadow:inset 0 0 0 2px var(--tint); }
+
+/* Resistances view: the colgroup fixes every column but the resistances,
+   which share the rest; compact labels keep each one narrow. */
+.demon-matrix { table-layout:fixed; }
+.demon-matrix :is(th,td) { overflow:hidden; text-overflow:ellipsis; }
+.demon-matrix tbody :is(th,td):not(.r) { padding-inline:.4rem; }
+.demon-matrix .c-name a { gap:.4rem; font-size:.875rem; }
+.demon-matrix .c-name a span:last-child { white-space:normal; line-height:1.15; overflow-wrap:break-word; hyphens:auto; }
+.demon-matrix .demon-thumb { width:2rem; height:2rem; }
+.demon-matrix thead th button { padding-inline:.4rem; }
+.demon-matrix thead th.num button { padding-inline:.25rem; }
+.demon-table.demon-matrix td.r { padding:.3rem 0; font:650 .6875rem/1.2 "Source Sans 3",sans-serif; letter-spacing:-.02em; text-overflow:clip; }
+.demon-table.demon-matrix td.r:not(.r-normal) { box-shadow:inset 0 0 0 1.5px var(--field); }
+.demon-table.demon-matrix tbody tr:hover td.r:not(.r-normal) { box-shadow:inset 0 0 0 1.5px var(--tint); }
+
+/* Lineup: each race stands on one shelf, sprites at their native size. A card's
+   baseline is the bottom of its sprite, so a name that wraps hangs lower
+   instead of lifting its sprite off the shelf. */
+.demon-lineup { list-style:none; margin:0; padding:0 .125rem; display:flex; flex-wrap:wrap; align-items:baseline; gap:.375rem;
+  min-height:7.5rem; border-bottom:2px solid var(--hairline); }
+.demon-lineup li { width:max(5.5rem,calc(var(--w) + .5rem)); }
+#guide .demon-lineup a { display:grid; justify-items:center; gap:.25rem; padding:.375rem .25rem; border-radius:10px 10px 0 0;
+  text-align:center; text-decoration:none; color:var(--ink); }
+.demon-lineup a:hover { background:var(--selected); }
+.demon-lineup a:focus-visible { background:var(--selected); outline:2px solid var(--plum); outline-offset:-2px; }
+.demon-lineup img { image-rendering:pixelated; }
+.demon-lineup-name { font-size:.8125rem; line-height:1.2; }
+.demon-lineup-meta { font:600 .75rem/1.2 "Source Sans 3",sans-serif; color:var(--soft); }
+.demon-notes { margin-top:1.75rem; color:var(--soft); font-size:1rem; }
+.demon-notes p+p { margin-top:.6rem; }
+
+/* Demon page */
+.fusion-nav { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; column-gap:1rem; margin-bottom:1.5rem; }
+#guide .fusion-nav .crumb { margin:0; }
+#guide .fusion-nav a:hover { text-decoration:underline; text-underline-offset:.2em; }
+.demon-head { display:grid; grid-template-columns:minmax(10rem,14rem) 1fr; gap:1.5rem; align-items:center; }
+.demon-portrait { display:grid; place-items:center; aspect-ratio:1; background:var(--panel); border-radius:16px; padding:1rem; }
+.demon-sprite { image-rendering:pixelated; max-width:100%; height:auto; }
+#guide .demon-page h1 { margin:0; }
+#guide .demon-subtitle { margin:.25rem 0 1rem; color:var(--soft); font-size:1.15rem; }
+.demon-bars { list-style:none; margin:0; padding:0; display:grid; gap:.35rem; font-size:.9375rem; font-variant-numeric:tabular-nums; }
+.demon-bars li { display:grid; grid-template-columns:2rem 1fr 2.25rem; align-items:center; gap:.6rem; }
+.demon-bars li > span:first-child { color:var(--soft); font-weight:650; }
+.demon-bars b { text-align:end; }
+.demon-bar { height:.55rem; background:var(--panel); border-radius:99px; overflow:hidden; }
+.demon-bar i { display:block; height:100%; width:calc(var(--value) * 100%); min-width:.3rem; background:var(--plum); border-radius:inherit; }
+.demon-tiles, .demon-facts, .demon-personality { display:grid; gap:.6rem; margin:1.25rem 0 0; }
+.demon-tiles { grid-template-columns:repeat(auto-fill,minmax(min(8.5rem,100%),1fr)); }
+.demon-facts { grid-template-columns:repeat(auto-fit,minmax(min(10rem,100%),1fr)); }
+.demon-personality { grid-template-columns:minmax(8rem,auto) 1fr; }
+:is(.demon-tiles,.demon-facts,.demon-personality) > div { background:var(--nav); border-radius:10px; padding:.6rem .85rem .7rem; min-width:0; }
+:is(.demon-tiles,.demon-facts,.demon-personality) dt { font-size:.875rem; font-weight:650; color:var(--soft); }
+:is(.demon-tiles,.demon-facts,.demon-personality) dd { margin:.15rem 0 0; font-variant-numeric:tabular-nums; text-wrap:pretty; }
+.demon-tiles dd { font-size:1.45rem; line-height:1.25; }
+.demon-facts dd small { display:block; color:var(--soft); font-size:.875rem; margin-top:.1rem; }
+.demon-chips { display:flex; flex-wrap:wrap; gap:.35rem; }
+.demon-chips span { padding:.1rem .6rem; border:1px solid var(--edge); border-radius:99px; font-size:.9375rem; }
+.demon-resist-groups { display:grid; gap:1rem; }
+#guide .demon-resist-groups h3 { font-size:1rem; color:var(--soft); margin:0 0 .4rem; }
+.demon-resists { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(10rem,100%),1fr)); gap:.35rem; }
+.demon-resists li { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.3rem .3rem .3rem .65rem;
+  background:var(--nav); border-radius:8px; font-size:.9375rem; }
+.demon-resists b { min-width:3.1rem; padding:.1rem .45rem; border-radius:6px; text-align:center; font-size:.875rem; white-space:nowrap;
+  background:var(--r-bg,transparent); color:var(--r-ink,var(--edge)); }
+.demon-resists .r-normal b { font-weight:400; }
+.demon-skills { list-style:none; padding:0; margin:.5rem 0 0; display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; }
+.demon-skills li { padding:.5rem .85rem; background:var(--nav); border-radius:10px; overflow-wrap:anywhere; }
+.demon-skills strong { color:var(--plum); margin-right:.35rem; }
+.demon-routes { display:grid; gap:.75rem; margin-top:.5rem; }
+#guide .demon-routes h3 { font-size:1rem; color:var(--soft); margin:0 0 .35rem; }
+.demon-places { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:flex-start; gap:.4rem; }
+.demon-places a { display:inline-flex; align-items:center; min-height:2.5rem; padding:0 .85rem; border:1px solid var(--edge); border-radius:99px; text-decoration:none; }
+.demon-places a:hover { background:var(--tint); border-color:var(--plum); }
+/* A note sits beside its chip when it fits, otherwise under it, wrapping as needed; on a phone always under. */
+.demon-places li { display:flex; flex-wrap:wrap; align-items:center; column-gap:.4rem; max-width:100%; }
+.demon-places small { color:var(--soft); font-size:.875rem; }
+.demon-story { margin:.25rem 0 0; padding-left:1.25rem; }
+.demon-story li { padding:.15rem 0; }
+.demon-steps { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; margin-top:2rem; padding-top:1rem; border-top:1px solid var(--hairline); }
+.demon-steps a { display:inline-flex; align-items:center; gap:.35rem; min-height:2.75rem; font-weight:600; text-decoration:none; }
+.demon-steps a[rel=next] { margin-left:auto; }
+
+/* Page tabs on demon and Persona pages (page-tabs.cjs, page-tabs.js), between the head and the
+   sections. A tab is a toolbar button; the open one takes the view switch's selected state. The
+   row wraps when large text needs it, and on a phone the tabs share the width. */
+.page-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1.75rem; padding-bottom:1rem; border-bottom:1px solid var(--hairline); }
+#guide .page-tabs [role=tab] { min-height:2.75rem; padding:.4rem 1.1rem; font:inherit; font-weight:650; line-height:1.25; color:var(--ink);
+  background:var(--nav); border:1px solid var(--edge); border-radius:8px; cursor:pointer; overflow-wrap:anywhere; }
+#guide .page-tabs [role=tab]:hover { background:var(--over); }
+#guide .page-tabs [role=tab][aria-selected=true] { background:var(--selected); border-color:var(--plum); cursor:default; }
+/* A panel's sections space as they would directly in the article (guide.css article>h2), and its first
+   visible block keeps the same distance from the tab row on every tab. */
+#guide .page-tab-panel > h2 { margin-top:1.6rem; }
+#guide .page-tab-panel > :is(:first-child,.sr-only:first-child + *) { margin-top:1.25rem; }
+.page-tab-panel:focus-visible { outline-offset:.5rem; border-radius:8px; }
+
+@media (max-width:40rem) {
+  .demon-places small { flex-basis:100%; }
+}
+@media (max-width:48rem) {
+  .page-tabs [role=tab] { flex:1 1 auto; }
+  .demon-tools > * { flex-basis:100%; }
+  .demon-tools > .demon-count { flex-basis:auto; }
+  .demon-sort { flex-basis:100%; }
+  .demon-views { flex:1 1 100%; }
+  .demon-segments { width:100%; }
+  .demon-views label { flex:1; justify-content:center; padding:0 .5rem; }
+  .demon-count { min-width:0; }
+  .demon-column-panel { padding:.75rem; }
+  #guide .demon-group h2 { font-size:1.4rem; }
+  .demon-table .c-name a span:last-child { max-width:8.5rem; overflow:hidden; text-overflow:ellipsis; }
+  .demon-head { grid-template-columns:1fr; }
+  .demon-portrait { max-width:12rem; width:100%; margin-inline:auto; }
+  .demon-personality { grid-template-columns:1fr; }
+}
+@media (forced-colors:active) {
+  .demon-table td.r:not(.r-normal), .demon-resists b { forced-color-adjust:none; border:1px solid CanvasText; }
+  .demon-bar i { background:Highlight; }
+  #guide .page-tabs [role=tab][aria-selected=true] { border:2px solid Highlight; }
+}
+@media (prefers-reduced-motion:reduce) { :is(.demon-direction svg,.demon-table thead th[aria-sort] button::after) { transition:none; } }

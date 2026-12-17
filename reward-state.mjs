@@ -24,6 +24,10 @@ export function rewardState(rule,save,answers={}){
   }
   if(hit(rule.missed))return {group:'missed',status:rule.trap?'trapPassed':'missed'};
   if(rule.question&&hit(rule.closed)){
+    // Nanjo's offer plus a dagger beyond the possible chest supply is
+    // positive evidence. An absent dagger cannot disprove a past gift.
+    if(rule.id==='reward-778-13-8'&&hit(0x21)&&save.evidence?.dagger)
+      return {group:'claimed',status:'claimed'};
     const answer=answers[rule.id];
     if(valid(rule,answer))return {group:answer?'claimed':'missed',
       status:rule.limit>1?'received':answer?'youGot':'youMissed',answer};
@@ -41,7 +45,8 @@ export function continuesRun(previous,next){
   if(!previous?.profile||previous.profile!==next.profile||next.seconds<previous.seconds||
     inconsistent(next)||inconsistent(previous))return false;
   const lost=n=>hasBit(previous.flags,n)&&!hasBit(next.flags,n);
-  if([1,0x12,0x13,0x14,0x21,0x22,0x53,0x54,0x8b,0x91,0x92,0x93,0x95].some(lost))return false;
+  if([1,0x12,0x13,0x14,0x1a,0x21,0x22,0x30,0x36,0x3d,0x40,0x46,0x47,0x53,0x54,
+    0x59,0x63,0x67,0x8b,0x91,0x92,0x93,0x95].some(lost))return false;
   if(hasBit(previous.flags,0x8b)&&[0x89,0x28,0x29].some(n=>
     hasBit(previous.flags,n)!==hasBit(next.flags,n)))return false;
   if(hasBit(previous.flags,0x22)&&[0x28,0x29,0x2a,0x35].some(lost))return false;

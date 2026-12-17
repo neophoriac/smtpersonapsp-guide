@@ -1,5 +1,6 @@
 import {node,link} from './tracker-dom.mjs';
 import {listNames} from './tracker-lists.mjs';
+import {setupBossRecords} from './boss-records.mjs';
 
 const automatic=['shards','towers','spellCards','movies','routes'];
 const systemList=id=>id==='movies'||id==='routes';
@@ -12,6 +13,7 @@ const status={
 // The order here is the decoded bank order, never alphabetical or a guess
 // based on the story checkpoint. Filtering only hides rows.
 export function setupRecords(panels,data){
+  const drawBosses=setupBossRecords(panels.get('bosses'),data);
   const {w,towers,milestones,shards,completion}=data;
   const names={...completion,shards:shards.map((_,i)=>'Mirror shard '+(i+1)),towers:towers.map(t=>milestones[t.id])};
   for(const id of automatic){
@@ -49,6 +51,7 @@ export function setupRecords(panels,data){
       const panel=panels.get(id);
       panel.querySelector('.wait-file').hidden=available;
       panel.querySelector('.record-tools').hidden=!available&&id==='traps';
+      if(id==='bosses')drawBosses(view.bosses);
       if(id==='optional'){
         for(const group of panel.querySelectorAll('[data-side-list]')){
           const record=view.activities.get(group.dataset.sideList);
@@ -76,19 +79,20 @@ export function setupRecords(panels,data){
   };
 }
 
-export function filterRecords(panel,pending,layout,reference){
+export function filterRecords(panel,pending,reference){
   const term=panel.querySelector('input[type=search]').value.toLowerCase().trim();
   const button=panel.querySelector('[data-pending]');
-  button.hidden=layout==='d';
   button.setAttribute('aria-pressed',pending);
   const rows=panel.querySelectorAll('.tracked-box,.reward-row,[data-side-list],.record-row');
   let matches=0;
   for(const row of rows){
     const outside=row.hasAttribute('data-outside')&&row!==reference;
-    row.hidden=outside||(pending&&row.dataset.opened==='true')||!!(term&&!row.textContent.toLowerCase().includes(term));
+    const category=row.closest('[data-boss-group]')?.dataset.bossGroup||'';
+    row.hidden=outside||(pending&&(row.dataset.opened==='true'||row.dataset.counted==='false'))||
+      !!(term&&!(category+' '+row.textContent).toLowerCase().includes(term));
     if(!row.hidden)matches++;
   }
-  for(const group of panel.querySelectorAll('[data-box-list] details,[data-trap-list] details,[data-reward-list] details')){
+  for(const group of panel.querySelectorAll('[data-box-list] details,[data-trap-list] details,[data-reward-list] details,[data-boss-group]')){
     group.hidden=!group.querySelector('[data-opened]:not([hidden])');
     if(term&&!group.hidden)group.open=true;
   }

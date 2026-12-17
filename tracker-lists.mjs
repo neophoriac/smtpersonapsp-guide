@@ -2,14 +2,11 @@ import {hasBit} from './save-decode.mjs';
 import {boxRoute,eventRoute,routeScope} from './tracker-routes.mjs';
 import {activityProgress} from './optional-state.mjs';
 import {boxOpened,trackedReward} from './collection-state.mjs';
+import {bossRecords} from './boss-state.mjs';
 
 export const listNames={
   boxes:'Item boxes',traps:'Trap boxes',rewards:'Story rewards',optional:'Optional activities',
-  shards:'Mirror shards',towers:'Towers',spellCards:'Spell-card credits',movies:'Movie gallery',routes:'Route clears'
-};
-export const layouts={
-  a:'Expandable lists',b:'Split checklist',c:'Category grid',
-  d:'Moon Ledger',e:'Arcana Deck',f:'Record Wall'
+  bosses:'Bosses',shards:'Mirror shards',towers:'Towers',spellCards:'Spell-card credits',movies:'Movie gallery',routes:'Route clears'
 };
 
 // Optional content is one record per guide page. Do not require mutually
@@ -30,8 +27,7 @@ function projectRewards(data,scope){
     return {rule,source,result,done:result.group==='claimed'};
   });
 }
-// All six layouts and their detail rows consume this same projection. Keep
-// original indices for profile records so filtering cannot relabel movies.
+// Keep original indices for profile records so filtering cannot relabel movies.
 export function trackerView(data,state,both=false){
   const scope=routeScope(state,both);
   const rules=new Map(data.rewards.map(r=>[r.id,r]));
@@ -46,8 +42,9 @@ export function trackerView(data,state,both=false){
   const activities=new Map();
   for(const a of data.activities){
     if(!scope.activity(a))continue;
-    const source=scope.source(eventRoute(a),s=>finishedActivity(a.id,activityProgress(a,s,rules)));
-    const progress=activityProgress(a,source,rules,scope.route?scope.step:null);
+    const owner=a.id==='alice'&&scope.branches.short?'snow':eventRoute(a);
+    const source=scope.source(owner,s=>finishedActivity(a.id,activityProgress(a,s,rules)));
+    const progress=activityProgress(a,source,rules,scope.route||both?scope.step:null);
     activities.set(a.id,{source,progress,done:finishedActivity(a.id,progress)});
   }
   const list=(id,flags,available=true,indices=null)=>({
@@ -63,11 +60,16 @@ export function trackerView(data,state,both=false){
   const snow=scope.source('snow')?.data;
   const set=n=>hasBit(snow?.flags,n);
   const system=state.system?.data;
+  const bosses=bossRecords(data.bossPins,scope,system,activities);
+  const encounters=bosses.flatMap(group=>group.rows);
+  const counted=encounters.filter(row=>row.counted);
+  const bossFlags=counted.length?counted.map(row=>row.done):encounters.filter(row=>row.waiting==='slot').map(()=>false);
   const lists=[
     list('boxes',objects.filter(r=>r.entry.item).map(r=>r.done)),
     list('traps',[...objects.filter(r=>!r.entry.item),...rewards.filter(r=>r.rule.trap)].map(r=>r.done),!!state.data),
     list('rewards',rewards.filter(r=>!r.rule.trap).map(r=>r.done)),
-    list('optional',Array.from(activities.values(),a=>a.done))
+    list('optional',Array.from(activities.values(),a=>a.done)),
+    list('bosses',bossFlags,!!counted.length)
   ];
   if(scope.available('snow')){
     lists.push(list('shards',data.shards.slice(0,scope.shardLimit).map(set),!!snow),
@@ -76,7 +78,7 @@ export function trackerView(data,state,both=false){
   lists.push(bank('spellCards',scope.runs.map(s=>s.data),scope.card),
     bank('movies',[system],scope.movie),
     bank('routes',[system],i=>scope.available(i===0?'sebec':'snow')));
-  return {scope,lists,objects,rewards,currentRewards,activities,avatar:scope.runs.some(s=>s.data?.avatarAwarded)};
+  return {scope,lists,objects,rewards,currentRewards,activities,bosses,avatar:scope.runs.some(s=>s.data?.avatarAwarded)};
 }
 export const completionLists=(data,state,both)=>trackerView(data,state,both).lists;
 

@@ -2,19 +2,20 @@ import {direct,canMapDrive,connectionReady,openCloud,providers,forgetWebDAV,resu
 import {getWebDAVSettings,onWebDAVSettingsChange} from './webdav-settings.mjs';
 import {bindDropboxOptions,folderHint,folderValue} from './dropbox-options.mjs';
 import {openDropboxPopup} from './dropbox-signin.mjs';
+import {method,watchMethod,issueLabel,syncStatus} from './tracker-sync-status.mjs';
 
 const messages={
   server:'Start the updated guide with Open Persona Guide.cmd and reconnect.',
-  auth:'Access denied. Check your credentials and reconnect.',
+  auth:'Check your sign-in details.',
   expired:'Connection expired. Connect again to resume syncing.',
-  signin:'Sign in to WebDAV again. Your login was kept only in the running guide server.',
+  signin:'Sign in to WebDAV again.',
   upgrade:'Restart the local guide server to use automatic WebDAV reconnect.',
-  settings:'Can’t access saved WebDAV settings. Allow site storage or uncheck Remember WebDAV to connect once.',
+  settings:'Allow site storage or turn off Remember.',
   config:'Check the folder address and connection settings.',
   insecure:'Open the guide over HTTPS to connect directly.',
-  cors:'Can’t reach WebDAV. Check the address, enable CORS on the server and allow local network access in your browser. For HTTPS, use a certificate your browser trusts.',
+  cors:'Check the WebDAV address.',
   missing:'No US Persona saves found. Select the parent SAVEDATA folder.',
-  mapped:'Windows can’t read this mapped drive. Open it in File Explorer, check the letter and reconnect.',
+  mapped:'Open the drive in File Explorer and retry.',
   retry:'Can’t reach the source. Check the connection and try again.',
   format:'Check the folder listing and the US PSP save format.',
   crypto:'This browser could not decrypt the save.',
@@ -22,20 +23,18 @@ const messages={
   limit:'Too many open connections. Disconnect unused sources.',
   cancelled:'Source changed. Try connecting again.',
   popup:'Allow popups for this guide or choose One-time code.',
-  popupBlocked:'Your browser blocked automatic sign-in. Select Sign in to Dropbox to connect now. Allow popups for this site to reconnect next time.',
+  popupBlocked:'Your browser blocked automatic sign-in. Allow popups or sign in manually.',
   popupDenied:'Dropbox didn’t approve the connection. Try signing in again or choose One-time code.',
-  popupTimeout:'Quick sign-in timed out. Check the redirect URL in your Dropbox app or choose One-time code.'
+  popupTimeout:'Sign-in timed out. Retry or use a one-time code.'
 };
-export function connectionError(code,system,provider){
-  if(provider==='dropbox'&&code==='missing')return 'No US Persona saves found. Choose the Dropbox folder that contains the ULUS10432 folders.';
+function connectionError(code,provider){
+  if(provider==='dropbox'&&code==='missing')return 'Select the folder containing your ULUS10432 folders.';
   if(provider==='mapped'){
     if(code==='config')return 'Enter the mapped drive letter shown in File Explorer, such as Z:.';
-    if(code==='missing')return 'No US Persona saves found. Check the drive for ULUS10432 folders at the top level, in SAVEDATA or in PSP\\SAVEDATA.';
-    if(code==='retry')return 'Couldn’t read the mapped drive. Check that the server is running and open the drive in File Explorer.';
+    if(code==='missing')return 'Check the drive for ULUS10432 save folders.';
+    if(code==='retry')return messages.mapped;
   }
-  if(direct&&code==='expired')return 'Sign in again to continue syncing. Reloading the guide clears your login.';
-  if(direct&&code==='signin')return 'Sign in to WebDAV again. Reloading the guide clears your login.';
-  if(code==='empty')return system?'Waiting for ULUS10432SYSI.':'Waiting for a numbered slot.';
+  if(direct&&code==='expired')return 'Sign in again to resume syncing.';
   if(code==='invalid')return messages.format;
   return messages[code]||messages.retry;
 }
@@ -93,35 +92,40 @@ export function bindConnections(page,session,signal){
   const one=selector=>page.querySelector(selector);
   bindSetupHelp(page,signal);
   const options=Array.from(page.querySelectorAll('[data-connection]'));
-  const method=name=>name==='mapped'?'local':name;
+  const statuses=page.querySelectorAll('[data-method-status]');
+  const notice=one('[data-sync-notice]');
+  // An unsuccessful first connection has no attached watch. Keep only the
+  // error code for that method, never the address or credentials.
+  const setupIssues=new Map();
   const selectedButton=()=>options.find(el=>el.dataset.connection===method(mode));
   const form=one('.connection-form'),fields=one('.connection-fields');
   const output=form.querySelector('output'),submit=one('[data-cloud-submit]'),cancel=one('[data-cloud-cancel]');
   const active=one('.connection-active'),refresh=one('[data-cloud-refresh]'),disconnect=one('[data-cloud-disconnect]');
+  const actions=one('[data-cloud-actions]'),check=one('[data-disconnect-check]'),keep=one('[data-keep-connected]');
   const changeFolder=one('[data-dropbox-folder]');
   const local=one('.sync-primary'),enterDrive=one('[data-enter-drive]');
   const memory=one('.webdav-saved'),remember=one('[data-remember-webdav]');
   const resume=one('[data-webdav-resume]'),forget=one('[data-webdav-forget]');
   const warning=memory.querySelector('[role=alert]');
   let mode='local',connected,editing=false,attempt,pending,busy=false,authorized=false,initial=true;
+  let codeSetup;
   let savedRef,savedAddress='',needsLogin=false;
   const dropbox=bindDropboxOptions(page,signal,{
     message,
     redraw:drawMemory,
-    resume(quick){
-      choose('dropbox');
-      if(quick)form.requestSubmit();
-      else submit.focus();
-    },
     reset(){
       if(mode==='dropbox'&&editing)choose(mode);
       (one('[data-field=appKey]')||selectedButton())?.focus();
     }
   });
   function drawMemory(){
+    // Browsing another provider leaves the current reader running in the
+    // background. Only its own tab should offer actions on that reader.
+    active.hidden=!connected||method(connected.remote)!==method(mode);
+    enterDrive.hidden=!canMapDrive||mode==='mapped'||connected?.remote==='mapped';
     if(direct)dropbox.draw(mode,busy,connected);
     const attached=savedRef&&connected?.ref===savedRef;
-    memory.hidden=!savedRef||!(mode==='webdav'||(!connected&&mode==='local'));
+    memory.hidden=!savedRef||mode!=='webdav';
     resume.hidden=!!attached;
     resume.disabled=busy;
     resume.textContent=needsLogin?'Sign in to WebDAV':'Reconnect WebDAV';
@@ -139,7 +143,6 @@ export function bindConnections(page,session,signal){
   }
   connectionReady.then(()=>{
     if(signal.aborted)return;
-    enterDrive.hidden=!canMapDrive;
     loadMemory();
   });
   onWebDAVSettingsChange(loadMemory,signal);
@@ -147,21 +150,46 @@ export function bindConnections(page,session,signal){
     output.textContent=text;
     output.classList.toggle('save-error',problem);
   }
+  function drawRail(state){
+    const watches=[state,state.system];
+    const folderFailure=watches.find(w=>w.inputIssue?.kind==='folder')?.inputIssue;
+    const announcements=[];
+    for(const node of statuses){
+      const key=node.dataset.methodStatus;
+      const readers=watches.filter(w=>watchMethod(w)===key);
+      const attemptError=setupIssues.get(key)||(key==='local'&&folderFailure?.code);
+      const {label,issue}=attemptError?{label:issueLabel(attemptError),issue:true}:syncStatus(readers,state.system);
+      const text=node.querySelector('span');
+      if(text.textContent!==label)text.textContent=label;
+      node.toggleAttribute('data-issue',issue);
+      node.hidden=!label;
+      if(label)announcements.push((key==='local'?'Folder':providers[key])+' · '+label);
+    }
+    const message=announcements.join('. ');
+    if(notice.textContent!==message)notice.textContent=message;
+  }
+  function clearSetupIssue(){
+    if(setupIssues.delete(method(mode)))drawRail(session.snapshot());
+  }
+  form.addEventListener('input',clearSetupIssue,{signal});
   function stop(){
     attempt?.abort();attempt=null;
     pending?.close();pending=null;
+    codeSetup=null;
     busy=false;authorized=false;
     dropbox.hide();
     fields.replaceChildren();
     submit.disabled=false;cancel.hidden=true;
     message('');
   }
-  function choose(name,replace=false){
+  function choose(name,replace=false,retrySetup){
     stop();
+    check.hidden=true;
+    actions.hidden=false;
     mode=name;
     editing=name!=='local'&&(replace||name!==connected?.remote);
     for(const button of options)button.setAttribute('aria-pressed',String(button.dataset.connection===method(mode)));
-    local.hidden=name!=='local';
+    local.hidden=method(name)!=='local';
     form.hidden=!editing;
     remember.parentElement.hidden=name!=='webdav';
     drawMemory();
@@ -182,8 +210,14 @@ export function bindConnections(page,session,signal){
         one('[data-field=url]').value=savedAddress;
       }
       submit.textContent=buttons[name];
-      if(name==='dropbox'&&direct)dropbox.edit();
-      else message(hints()[name]);
+      if(name==='dropbox'&&direct)dropbox.edit(retrySetup);
+      else{
+        if(retrySetup){
+          one('[data-field=appKey]').value=retrySetup.appKey;
+          one('[data-field=path]').value=retrySetup.path;
+        }
+        message(hints()[name]);
+      }
     }
   }
   function codeStep(source){
@@ -228,9 +262,20 @@ export function bindConnections(page,session,signal){
     submit.textContent='Use folder';
     message(folderHint);
   },{signal});
-  for(const button of options)button.addEventListener('click',()=>{
-    if(mode!==button.dataset.connection)choose(button.dataset.connection);
-  },{signal});
+  for(const [index,button] of options.entries()){
+    button.addEventListener('click',()=>{
+      if(mode!==button.dataset.connection)choose(button.dataset.connection);
+    },{signal});
+    button.addEventListener('keydown',event=>{
+      if(event.altKey||event.ctrlKey||event.metaKey||event.shiftKey)return;
+      const step={ArrowUp:-1,ArrowLeft:-1,ArrowDown:1,ArrowRight:1}[event.key];
+      if(!step)return;
+      event.preventDefault();
+      const next=options[(index+step+options.length)%options.length];
+      next.focus({preventScroll:true});
+      next.click();
+    },{signal});
+  }
   // Only hosts with a Windows reader can also take a letter. Browser
   // installations always use the picker or drop target inside Folder.
   enterDrive.addEventListener('click',()=>{
@@ -239,9 +284,10 @@ export function bindConnections(page,session,signal){
     one('[data-field=drive]').focus();
   },{signal});
   cancel.addEventListener('click',()=>{
+    clearSetupIssue();
     if(mode==='mapped'){
       choose('local');
-      enterDrive.focus();
+      (enterDrive.hidden?change:enterDrive).focus();
       return;
     }
     const changing=fields.dataset.provider==='folder';
@@ -271,6 +317,7 @@ export function bindConnections(page,session,signal){
   }
   async function connect(reuse=false,autoRef=null){
     if(busy||form.hidden)return;
+    clearSetupIssue();
     if(direct&&mode==='dropbox'&&!dropbox.advance())return;
     const job=attempt=new AbortController();
     const values={};
@@ -317,7 +364,13 @@ export function bindConnections(page,session,signal){
         if(job.signal.aborted){source.close();return;}
         pending=source;
         if(mode==='dropbox'){
-          if(!popup){codeStep(source);return;}
+          if(!popup){
+            // The one-time code replaces the form. Keep only the two public
+            // fields in memory so a rejected code can be retried in place.
+            codeSetup={appKey:values.appKey,path:values.path};
+            codeStep(source);
+            return;
+          }
           const code=await popup.code(source.url,job.signal);
           if(job.signal.aborted)return;
           await source.authorize(code);
@@ -339,10 +392,17 @@ export function bindConnections(page,session,signal){
         loadMemory();
       }
       if(!signal.aborted&&selected.dropboxSettings&&connected===selected)dropbox.save(selected,rememberDropbox);
-      if(!autoRef&&connected===selected&&mode===selected.remote)refresh.focus({preventScroll:true});
+      if(!autoRef&&connected===selected&&mode===method(selected.remote))refresh.focus({preventScroll:true});
     }catch(error){
       if(job.signal.aborted)return;
       const code=error?.code;
+      // Changing credentials or folders can fail while an existing reader
+      // is still live. In that case only the form needs to show the error.
+      const attached=method(connected?.remote)===method(mode);
+      if(!attached&&code!=='cancelled'){
+        setupIssues.set(method(mode),code||'retry');
+        drawRail(session.snapshot());
+      }
       if(mode==='dropbox'&&code==='config'){
         message((fields.dataset.provider==='folder'?'Check the folder path. ':'Check your Dropbox app key and folder path. ')+folderHint,true);
         return;
@@ -350,14 +410,18 @@ export function bindConnections(page,session,signal){
       if(authorized&&['missing','format','stale','retry'].includes(code)){
         if(pending?.withFolder&&fields.dataset.provider!=='folder')showFolder(pending.folderPath());
         submit.textContent='Check Dropbox again';
-        message(code==='missing'?'No Persona saves here yet. Upload the numbered folders or correct the path inside the app, then check again.':connectionError(code),true);
+        message(code==='missing'?'No Persona saves here. Check the folder path.':connectionError(code,mode),true);
         return;
       }
       if(quick&&!authorized){
         pending?.close();pending=null;
-      }else if(mode==='dropbox')choose('dropbox',true);
+      }else if(mode==='dropbox'){
+        const setup=pending?.dropboxSettings?.()||codeSetup;
+        choose('dropbox',true,setup&&{...setup,remember:rememberDropbox});
+      }
       else{pending?.close();pending=null;}
-      message(connectionError(autoRef&&code==='popup'?'popupBlocked':code,false,mode),true);
+      if(!attached&&['cors','server','retry'].includes(code))message(hints()[mode]);
+      else message(connectionError(autoRef&&code==='popup'?'popupBlocked':code,mode),true);
     }finally{
       popup?.close();
       if(attempt===job){
@@ -403,11 +467,26 @@ export function bindConnections(page,session,signal){
     }));
   },{signal});
   disconnect.addEventListener('click',()=>{
+    one('[data-disconnect-label]').textContent='Disconnect '+providers[connected.remote]+'?';
+    actions.hidden=true;
+    check.hidden=false;
+    keep.focus();
+  },{signal});
+  keep.addEventListener('click',()=>{
+    check.hidden=true;
+    actions.hidden=false;
+    disconnect.focus();
+  },{signal});
+  check.addEventListener('keydown',event=>{
+    if(event.key==='Escape'){event.preventDefault();keep.click();}
+  },{signal});
+  one('[data-confirm-disconnect]').addEventListener('click',()=>{
     session.disconnectCloud();
     selectedButton()?.focus();
   },{signal});
   signal.addEventListener('abort',stop,{once:true});
   function draw(state){
+    const watches=[state,state.system];
     const source=[state.source,state.system.source].find(s=>s?.remote);
     if(initial){
       initial=false;
@@ -417,24 +496,27 @@ export function bindConnections(page,session,signal){
       const previous=connected;
       connected=source;
       if(source){
+        setupIssues.clear();
         if(pending===source)pending=null;
-        choose(source.remote);
+        choose(method(source.remote));
       }else if(previous)choose('local');
     }
-    active.hidden=!source;
+    if(watches.some(w=>w.source&&!w.source.remote&&w.live))setupIssues.delete('local');
+    drawRail(state);
     if(!source)return;
-    const roles=[state,state.system].filter(s=>s.source===source);
-    const paused=roles.some(s=>!s.follow);
+    const roles=watches.filter(s=>s.source===source);
+    const {label:status,issue}=syncStatus(roles,state.system);
     const description=roles.length===2?'Numbered and system saves':state.source===source?'Numbered saves':'System save';
-    const status=paused?'Paused':roles.every(s=>s.live)?'Live':roles.some(s=>s.live)?'Partly synced':'Waiting';
     const label=source.drive?'Mapped drive '+source.drive:providers[source.remote];
-    one('[data-cloud-summary]').textContent=label+' · '+status+' · '+description;
+    one('[data-cloud-summary] strong').textContent=label+' · '+status;
+    one('[data-cloud-summary] small').textContent=issue&&roles.length===2&&state.live!==state.system.live?
+      (state.live?'Numbered save live':'System save live'):description;
     refresh.disabled=roles.some(s=>s.busy);
     const signIn=roles.some(s=>s.problem==='signin');
     const reconnect=roles.some(s=>['expired','auth','settings'].includes(s.problem));
     changeFolder.hidden=!source.withFolder||reconnect;
     change.textContent=signIn?'Sign in':reconnect?'Reconnect':source.withFolder?'Change account':'Change';
-    refresh.textContent=paused?'Resume':'Refresh';
+    refresh.textContent=roles.some(s=>!s.follow)?'Resume':'Refresh';
   }
   return {draw,reconnectOnOpen};
 }

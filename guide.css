@@ -28,66 +28,34 @@
 * { box-sizing:border-box; }
 body, h1, h2, p { margin:0; }
 [hidden] { display:none !important; }
+#guide-intro h1 { font:1.5rem/1.3 var(--display-font); margin-bottom:.5rem; }
+#guide-intro, #file-status {
+  max-width:60ch; margin:clamp(1rem,6vw,4rem) auto; padding:1rem;
+  color:var(--ink); background:var(--field); font:1rem/1.5 var(--body-font);
+}
 ::selection { color:var(--field); background:var(--plum); }
 a { color:var(--plum); text-underline-offset:.18em; }
 :focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
+/* Atlas makes the map's colours from the project's primary colour (build.cjs)
+   for the guide's light or dark theme. Inside the map, the guide's colour names
+   follow that palette, so guide rules for map controls use the same tones. */
 #map-view .atlas-shell {
   color-scheme:inherit;
-  --map:#121625; --paper:var(--field); --sidebar:var(--nav); --ink:inherit; --line:var(--hairline);
-  --accent:var(--plum); --muted:var(--soft); --atlas-browse-selected:var(--selected);
-  --ui-accent:var(--plum); --atlas-glass-panel:var(--nav); --atlas-glass-muted:var(--soft);
-  --atlas-glass-ink:var(--ink); --atlas-glass-field:var(--panel); --atlas-glass-track:var(--field);
-  --glass-base:var(--nav); --atlas-glass-control:var(--glass-base);
-  --atlas-glass-search:var(--panel); --atlas-glass-hover:var(--over);
-  --atlas-glass-row:var(--tint); --atlas-glass-row-hover:var(--over); --atlas-glass-radius:16px;
-  --atlas-glass-highlight:#ffffff70; --atlas-glass-rim:inset 0 0 0 1px #ffffff2b,inset 0 -1px 2px #cdb3ff33;
-  --atlas-glass-shadow:var(--atlas-glass-rim),0 3px 12px #08071066;
-  --atlas-glass-panel-shadow:var(--atlas-glass-rim),0 8px 28px #08071077;
-  --atlas-layer-thumb:var(--field); --atlas-layer-off:var(--edge);
+  --field:var(--atlas-field); --nav:var(--atlas-base); --panel:var(--atlas-surface);
+  --tint:var(--atlas-tint); --over:var(--atlas-over); --selected:var(--atlas-selected);
+  --hairline:var(--atlas-line); --edge:var(--atlas-edge); --soft:var(--atlas-muted);
+  --ink:var(--atlas-ink); --plum:var(--atlas-accent);
+  --map:#121625; --atlas-glass-radius:16px;
+  --atlas-glass-highlight:#ffffff70; --atlas-glass-light:#ffffff4d;
 }
-:root[data-guide-theme="light"] #map-view .atlas-shell {
-  --glass-base:var(--field);
-  --atlas-glass-highlight:#ffffffe6; --atlas-glass-rim:inset 0 0 0 1px #ffffff73,inset 0 -1px 2px #ffffff59;
-  --atlas-glass-shadow:var(--atlas-glass-rim),0 3px 12px #23193c33;
-  --atlas-glass-panel-shadow:var(--atlas-glass-rim),0 8px 28px #23193c40;
-}
-/* Atlas blurs each surface once. Firefox can support backdrop filters
-   without recognizing the transparency preference, even when negated.
-   Opt into glass by capability and honor an explicit request for solid fills. */
-@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) and (color:color-mix(in srgb,black,transparent)) {
-  #map-view .atlas-shell {
-    --atlas-glass-control:color-mix(in srgb,var(--glass-base) var(--solid-fill,34%),transparent);
-    --atlas-glass-panel:color-mix(in srgb,var(--glass-base) var(--solid-fill,56%),transparent);
-    --atlas-glass-field:color-mix(in srgb,var(--panel) var(--solid-fill,68%),transparent);
-    --atlas-glass-search:color-mix(in srgb,var(--panel) var(--solid-fill,75%),transparent);
-    --atlas-glass-row:color-mix(in srgb,var(--tint) var(--solid-fill,59%),transparent);
-    --atlas-glass-track:color-mix(in srgb,var(--field) var(--solid-fill,66%),transparent);
-    --atlas-glass-hover:color-mix(in srgb,var(--over) var(--solid-fill,80%),transparent);
-  }
-  :root[data-guide-theme="dark"] #map-view .atlas-shell {
-    --atlas-glass-control-filter:blur(6px) saturate(1.55) brightness(.66);
-    --atlas-glass-panel-filter:blur(12px) saturate(1.4) brightness(.53);
-    --atlas-glass-muted:#d2cfdf;
-    --muted:var(--atlas-glass-muted);
-  }
-  :root[data-guide-theme="light"] #map-view .atlas-shell {
-    --atlas-glass-muted:#3b344f;
-    --muted:var(--atlas-glass-muted);
-  }
-  #map-view .sidebar-dock { --soft:var(--atlas-glass-muted); }
-  :root[data-guide-theme="light"] #map-view .sidebar-dock { --plum:#482977; }
-  @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
-    #map-view .atlas-shell { --solid-fill:100%; }
-  }
+:root[data-guide-theme="light"] #map-view .atlas-shell { --atlas-glass-highlight:#ffffffe6; }
+#map-view .sidebar-dock { --plum:var(--atlas-accent-ink); }
+/* Dark glass darkens the artwork behind it instead of lifting it. */
+:root[data-guide-theme="dark"] #map-view .atlas-shell {
+  --atlas-glass-control-filter:blur(6px) saturate(1.55) brightness(.66);
+  --atlas-glass-panel-filter:blur(12px) saturate(1.4) brightness(.53);
 }
 @media (forced-colors:none) {
-  #map-view .atlas-shell .atlas-sidebar-tabs [aria-selected=true],
-  #map-view .atlas-shell .atlas-sidebar-tabs [aria-selected=true] [data-atlas-browse-count],
-  #map-view .atlas-shell .atlas-tools .atlas-user-pin-add[aria-pressed=true],
-  #map-view .atlas-shell .atlas-user-pin-bar .atlas-user-pin-bar-done { color:var(--field); }
-  #map-view .atlas-mobile-menu-panel .atlas-layer-options > label::before { background:var(--field); }
-  #map-view .atlas-mobile-menu-panel .atlas-layer-options > label:not(:has(> input:checked)) { background:var(--atlas-glass-field); }
-  #map-view .atlas-layer-options > label:has(> input:checked):hover { background:var(--selected); }
   /* Full, partial and new moon. Atlas projects the same visibility fraction
      for the sidebar and the phone filters without copying the layer state. */
   #map-view .atlas-group-visibility input {
@@ -165,8 +133,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .guide-tools {
   display:flex; position:absolute; top:0; right:0; width:var(--link-width); height:var(--banner-height);
 }
-.atlas-shell:not(.reading) .guide-tools .town, .atlas-shell.reading .guide-tools .visit,
-.guide-tool small { display:none; }
+.atlas-shell:not(.reading) .guide-tools .town, .guide-tool small { display:none; }
 .guide-tools .guide-tool {
   position:relative; isolation:isolate; display:flex; align-items:center; flex:1; min-width:0;
   padding-left:clamp(24px,9.25cqi,40px); overflow:hidden;
@@ -257,9 +224,37 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #map-view .atlas-selection-photo img { object-fit:contain; }
 #map-view .atlas-selection-links { flex-wrap:wrap; }
 #guide {
+  --guide-wide:88rem;
+  --guide-detail:74rem;
+  --reading-width:46.5rem;
   font-family:var(--body-font);
   position:absolute; inset:0; z-index:4; background:var(--field); overflow:auto;
   color:var(--ink); overscroll-behavior:contain; user-select:text; line-height:1.5;
+}
+/* Use the measured margin beside the current page. When the content fills
+   the window, the artwork becomes a faint watermark behind it. */
+@media screen and (forced-colors:none) {
+  #guide::before {
+    content:""; position:fixed; z-index:-1; pointer-events:none;
+    bottom:0; right:0; width:clamp(13rem,20vw,25rem); aspect-ratio:754/429;
+    background:url("assets/butterflies.png") center / contain no-repeat;
+    transform:translate(24%,-48%) rotate(-39deg);
+    --wing-ink:brightness(1.7) saturate(1.12);
+    filter:var(--wing-ink) drop-shadow(0 1px 17px #b181ff92) drop-shadow(0 3px 36px #a366ff55);
+    opacity:.23;
+  }
+  :root[data-guide-theme=light] #guide::before {
+    --wing-ink:brightness(1.18) saturate(1.2);
+    filter:var(--wing-ink) drop-shadow(0 1px 17px #8751bb60) drop-shadow(0 3px 36px #9c60f344);
+    opacity:.095;
+  }
+  :root #guide[data-margin-art]::before {
+    width:min(24rem,calc(var(--page-margin) * 1.33));
+    transform:translate(15%,-53%) rotate(-39deg); opacity:.9;
+  }
+  @media (max-width:48rem) {
+    #guide::before { width:12.5rem; opacity:.21; }
+  }
 }
 @media (width > 48rem) {
   .atlas-shell:not([data-sidebar-collapsed]) #guide { padding-left:calc(var(--atlas-sidebar-float-width) + 24px); }
@@ -267,9 +262,26 @@ a { color:var(--plum); text-underline-offset:.18em; }
 }
 #guide .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
 #guide a { color:var(--plum); }
+/* Reserve space above article stops only. Scroller padding would also move
+   the article when revealing a control in the sticky bar itself. */
+#guide article :where(a,button,input,select,textarea,summary,[tabindex],[contenteditable]) {
+  scroll-margin-top:var(--guide-bar-clearance,0px);
+}
 #guide summary { color:var(--plum); font-weight:650; cursor:pointer; padding-block:.5rem; }
-/* Size display text against the reading column as the sidebar resizes. */
-#guide article { container-type:inline-size; margin:auto; padding:clamp(1.5rem,5vw,4.5rem) 2rem; font-size:1.125rem; max-width:70ch; }
+/* Use one measure for the entire article. A ch width would grow again on
+   larger introductory text. Data browsers opt into wider layouts separately. */
+#guide article {
+  --article-gutter:clamp(1.25rem,2vw,2rem);
+  container-type:inline-size; margin:auto; padding:clamp(1.5rem,3vw,3rem) var(--article-gutter);
+  font-size:1rem; max-width:calc(var(--reading-width) + 2 * var(--article-gutter));
+}
+#guide article[data-page=party] { max-width:62rem; }
+#guide article:is([data-page=negotiation-actions],[data-page=negotiation-personalities]) {
+  max-width:var(--guide-detail);
+}
+#guide article > :where(p,ul:not([class]),ol:not([class]),.demon-notes) {
+  max-width:var(--reading-width); text-wrap:pretty;
+}
 #guide h1 {
   font:400 clamp(2rem,.85rem + 6.7cqi,3.25rem)/1.16 var(--display-font);
   overflow-wrap:anywhere; text-wrap:balance; margin-bottom:.8rem; outline:none;
@@ -278,18 +290,60 @@ a { color:var(--plum); text-underline-offset:.18em; }
   font:400 clamp(1.5rem,1.1rem + 2.2cqi,1.9rem)/1.2 var(--display-font);
   color:var(--ink); margin:0 0 .75rem; text-wrap:balance; overflow-wrap:anywhere;
 }
-#guide .lead { font-size:1.28rem; line-height:1.45; margin:1rem 0 1.5rem; }
+#guide .lead { font-size:1.125rem; line-height:1.45; margin:1rem 0 1.5rem; }
 #guide article p+p { margin-top:.8rem; }
-.detour { background:var(--tint); padding:.3rem 1rem; border-radius:10px; }
-.detour p { margin-bottom:.8rem; }
+#guide .detour {
+  --inset:clamp(.75rem,4cqi,1rem);
+  margin-block:1rem;
+  padding-inline:var(--inset);
+  border-radius:10px;
+  background:var(--tint);
+  overflow-wrap:anywhere;
+}
+#guide .detour > summary {
+  margin-inline:calc(-1 * var(--inset));
+  padding:.8rem var(--inset);
+  min-block-size:44px;
+  border-radius:inherit;
+  text-wrap:pretty;
+}
+#guide .detour > summary:hover { background:var(--over); }
+#guide .detour > summary:focus-visible { outline-offset:-3px; }
+#guide .detour[open] { padding-block-end:1rem; }
+#guide .detour > :is(ul,ol) { margin-block:0; padding-inline-start:1.35rem; }
+#guide .detour li { padding-block:.4rem; border:0; }
+#guide .detour li:first-child { padding-block-start:0; }
+#guide .detour li:last-child { padding-block-end:0; }
+#guide .detour :is(p,ol,ul) + :is(p,ol,ul) { margin-block-start:.8rem; }
 #guide ol { padding-left:1.6rem; }
 #guide li { padding:.85rem 0 .95rem .25rem; border-bottom:1px solid var(--hairline); }
 #guide li::marker { color:var(--plum); font-weight:700; }
 #guide h2 { font-size:1.35rem; line-height:1.25; margin-bottom:.45rem; }
 #guide article>h2 { margin-top:1.6rem; }
+#guide article > h3 {
+  margin:1.5rem 0 .45rem;
+  font-size:1.18rem;
+  line-height:1.3;
+  text-wrap:balance;
+}
+#guide article > :is(ul,ol):not([class]) {
+  margin-block:.25rem 1rem;
+  padding-inline-start:1.6rem;
+}
+#guide article > ol[start] { padding-inline-start:2rem; }
+/* Keep the short compass instructions in reading order on narrow screens. */
+#guide .moves {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr));
+  column-gap:2.25rem;
+  padding-inline-start:2rem;
+  margin-block:.5rem 1.25rem;
+}
+#guide .moves li { padding-block:.45rem; }
 #guide .on-map, .done { display:inline-flex; min-height:44px; align-items:center; gap:.4rem; font-size:1rem; }
 .done { cursor:pointer; margin-left:1.1rem; }
 .done input { width:1.1rem; height:1.1rem; }
+[data-walk-reset] { margin-inline-start:.85rem; }
 #guide .back, #guide .crumb { display:inline-block; padding-block:.8rem; font-weight:600; }
 #guide .back { margin-top:1rem; }
 #guide .crumb { margin-bottom:1.5rem; text-decoration:none; }
@@ -308,7 +362,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
 }
 .guide-cover p { max-width:46%; font-size:clamp(.8125rem,3.8cqi,1.05rem); font-weight:600; line-height:1.3; }
 #guide .guide-cover h1 { font-size:min(11.5cqi,5.5rem); margin:.35rem 0 0; }
-#guide .contents { max-width:51rem; margin:auto; padding-inline:clamp(1.5rem,4vw,3rem); }
+#guide .contents { max-width:62rem; margin:auto; padding-inline:clamp(1.5rem,4vw,3rem); }
 #guide .contents h2 { margin:2rem 0 .2rem; border-bottom:1px solid var(--hairline); padding-bottom:.6rem; font-weight:660; }
 #guide .chapter { display:flex; align-items:center; width:100%; padding:1rem 0; border-bottom:1px solid var(--hairline);
   gap:1.1rem; text-decoration:none; color:var(--soft); font-size:1.05rem; line-height:1.35; }
@@ -317,7 +371,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
   width:22%; max-width:142px; height:auto; aspect-ratio:1.72; object-fit:cover;
 }
 /* Fit and center the opaque part of each room at either frame ratio. */
-#guide .chapter-thumb img {
+#guide :is(.chapter-thumb,.article-image) img {
   position:absolute; left:50%; top:50%; width:auto; height:auto;
   max-width:calc(92% / var(--room-w)); max-height:calc(92% / var(--room-h));
   translate:calc(-1 * var(--room-x)) calc(-1 * var(--room-y));
@@ -327,11 +381,14 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #guide .chapter:hover strong { text-decoration:underline; }
 #guide .reference { display:flex; flex-wrap:wrap; column-gap:1.6rem; }
 #guide .reference a { padding-block:.65rem; font-size:1.06rem; font-weight:600; }
-#guide .article-image { display:block; width:100%; height:auto; border-radius:12px; background:#1b2133; }
+#guide .article-image {
+  display:block; position:relative; overflow:hidden; margin-inline:auto;
+  max-width:26rem; aspect-ratio:19/10; border-radius:12px; background:#1b2133;
+}
 @media (max-width:48rem) {
   .atlas-shell.reading { background:#251932; }
   #guide { top:max(76px,calc(70px + env(safe-area-inset-top))); }
-  #guide article { padding:1.15rem 1.15rem 2rem; min-height:100%; background:var(--field); }
+  #guide article { --article-gutter:1.15rem; padding:1.15rem var(--article-gutter) 2rem; min-height:100%; }
   #guide .guide-cover { margin:0; border-radius:0; }
   #guide .contents { padding:0 1.2rem; }
   #guide .chapter { gap:.8rem; font-size:.98rem; }
@@ -343,15 +400,9 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .guide-tools .guide-tool { border:1px solid LinkText; text-shadow:none; }
 }
 
-/* Reading. While an article is open the Guide's chapters take the place of every
-   map control in the shell. The logo art and the illustrated mode links stay.
+/* Reading. The Guide's view (guide-view.js) is a copy of a world's shell that
+   keeps the logo art and the map link but none of the map's controls.
    sidebar.js adds the chapters and the header title. */
-.atlas-shell.reading :is(.atlas-skip,.atlas-browse-utilities,#atlas-search-status,.atlas-sidebar-project-slot,.atlas-sidebar-pane,
-  .atlas-browse-footer,.atlas-mobile-actions,.atlas-mobile-search-host,.atlas-mobile-menu-close,
-  .atlas-mobile-menu-panel,#atlas-controls-help),
-.atlas-shell.reading > .sidebar-dock > .atlas-top-title { display:none !important; }
-.atlas-shell.reading[data-mobile-menu] > .sidebar-dock > .sidebar-toggle { visibility:visible; pointer-events:auto; }
-.guide-top-title, .guide-nav { display:none; }
 .atlas-shell.reading > .sidebar-dock > .guide-top-title {
   position:relative; z-index:1;
   display:block; grid-column:1; grid-row:1; align-self:center; min-width:0; margin:0; padding-inline:1rem .2rem;
@@ -364,6 +415,101 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .atlas-shell.reading .guide-nav {
   display:block; flex:1 1 auto; min-height:0; overflow-y:auto; overscroll-behavior:contain;
   scrollbar-width:thin; padding:.4rem .55rem 1.25rem; border-top:1px solid var(--hairline);
+}
+/* The tools scroll with the chapter groups. Only their artwork moves. */
+.guide-shortcuts { display:grid; gap:.5rem; padding:.25rem .2rem .75rem; }
+.atlas-shell .guide-shortcut {
+  position:relative; isolation:isolate; display:flex; align-items:center;
+  min-width:0; min-height:3.75rem; padding:.5rem .875rem; border-radius:10px;
+  overflow:hidden; color:#fff; text-decoration:none; text-align:left;
+  font:700 1.0625rem/1.15 "Source Sans 3",sans-serif;
+}
+.atlas-shell .guide-shortcut:hover { text-decoration:none; }
+.guide-shortcut[aria-current] { outline:2px solid var(--plum); outline-offset:2px; }
+.guide-nav .guide-shortcut:focus-visible { outline:3px solid var(--ink); outline-offset:1px; }
+.shortcut-copy { min-width:0; overflow-wrap:anywhere; }
+.shortcut-copy strong { font-weight:700; }
+.guide-shortcut small { display:block; font-size:.8125rem; font-weight:600; margin-top:.125rem; }
+.shortcut-art,.guide-shortcut::before {
+  position:absolute; inset:0; pointer-events:none; z-index:-1;
+}
+.guide-shortcut::before { content:""; z-index:-2; }
+.shortcut-art img { display:block; height:auto; flex:none; }
+
+.shortcut-tracker { gap:.5rem; background:#221633; }
+.shortcut-tracker::before {
+  --tracker-shade:#2c1a47 27%,#362057ed 36%,#381e5d10 52%,#361e5e55 63%;
+  background:linear-gradient(90deg,var(--tracker-shade),#23163ae6 78%,#211430f5),
+    url("assets/tracker-hero.webp") right 26% / 74% auto no-repeat;
+}
+/* Keep the eyes in the gap between the route and the score. */
+@container atlas-sidebar-pane (width < 25rem) {
+  .shortcut-tracker::before {
+    --tracker-shade:#2c1a47 35%,#362057ed 45%,#381e5d38 59%;
+    background-position:center, left 32cqi 30%;
+    background-size:auto, max(70%,13rem) auto;
+  }
+}
+@container atlas-sidebar-pane (width < 21rem) {
+  .shortcut-tracker::before {
+    --tracker-shade:#2c1a47 42%,#362057ed 52%,#381e5d73 64%;
+  }
+}
+.shortcut-tracker small { color:#e4d6fa; }
+.shortcut-score {
+  display:grid; justify-items:end; flex:none; margin-left:auto; width:clamp(4rem,25cqi,7rem);
+  font-size:.875rem; font-variant-numeric:tabular-nums; line-height:1;
+}
+.shortcut-score > span { width:100%; margin:.25rem 0 .125rem; height:5px; background:#645473; border-radius:1rem; overflow:hidden; }
+.shortcut-score i { display:block; height:100%; width:0; background:var(--overall-progress); border-radius:inherit; }
+.shortcut-score small { font-size:.75rem; }
+
+.atlas-shell .shortcut-party { background:#efbd76; color:#2c1822; padding-right:48%; }
+.shortcut-party::before {
+  --sky-start:clamp(31cqi,8rem,49cqi);
+  background:linear-gradient(90deg,#ffda94,#f6bb75 var(--sky-start),transparent calc(var(--sky-start) + 17%)),
+    url("assets/party-sky.webp") left var(--sky-start) top / max(70%,12rem) auto no-repeat #27243d;
+}
+.shortcut-party .shortcut-art {
+  left:54%; margin-inline:auto; width:min(41%,calc(var(--count) * 2.75rem));
+  display:grid; grid-template-columns:repeat(var(--count),minmax(0,1fr)); place-items:end center;
+}
+.shortcut-party img {
+  width:135%; max-width:none; height:3.5rem; object-fit:contain; object-position:bottom;
+  filter:drop-shadow(0 1px 2px #180f24a6);
+}
+
+.atlas-shell .shortcut-fusion { padding-right:40%; background:#122439; }
+.shortcut-fusion::before { background:radial-gradient(ellipse at 85% 115%,#389693,#204768 44%,#101e38 92%); }
+.shortcut-fusion small { color:#c3edf2; }
+.shortcut-fusion .shortcut-art { left:60%; display:flex; justify-content:center; align-items:start; padding-top:.35rem; }
+.shortcut-fusion img { width:min(37%,3.5rem); box-shadow:0 2px 5px #020e2cbc; border-radius:4px; }
+.shortcut-fusion img:first-child { rotate:-17deg; translate:0 12%; }
+.shortcut-fusion img:nth-child(2) { z-index:1; margin-inline:-10%; }
+.shortcut-fusion img:last-child { rotate:17deg; translate:0 12%; }
+@container atlas-sidebar-pane (width < 21rem) {
+  .atlas-shell .guide-shortcut { padding-inline-start:.75rem; font-size:1rem; }
+}
+@container atlas-sidebar-pane (width < 17rem) {
+  .atlas-shell .shortcut-party { padding-right:43%; }
+  .shortcut-party .shortcut-art { left:59%; width:min(36%,calc(var(--count) * 2.75rem)); }
+  .atlas-shell .shortcut-fusion { padding-right:33%; }
+  .shortcut-fusion .shortcut-art { left:67%; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .guide-shortcut::before,.shortcut-art { transition:scale .35s cubic-bezier(.16,1,.3,1),filter .2s; }
+  .guide-shortcut:focus-visible::before,.guide-shortcut:focus-visible .shortcut-art { scale:1.04; }
+  .shortcut-score i { transition:width .25s ease-out; }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .guide-shortcut:hover::before { scale:1.04; filter:brightness(1.08); }
+  .guide-shortcut:hover .shortcut-art { scale:1.04; }
+}
+@media (forced-colors:active) {
+  .atlas-shell .guide-shortcut { border:1px solid LinkText; }
+  .guide-shortcut[aria-current] { outline-color:Highlight; }
+  .shortcut-score > span { border:1px solid CanvasText; }
+  .shortcut-score i { forced-color-adjust:none; background:Highlight; }
 }
 /* One open group at a time. Its heading, icon and chevron turn plum. Links
    line up with the heading text, and the current one is tinted and bold. */
@@ -446,6 +592,9 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #guide .snow-table tbody th { font-weight:600; }
 #guide .snow-table .num { text-align:end; }
 #guide .snow-table td.num { white-space:nowrap; }
+
+/* A wide Stats table scrolls in its own box instead of widening the page when text is enlarged. */
+#guide article:is([data-page=stats],[data-page^="stats-"]) .snow-table { overflow-x:auto; }
 #guide .snow-table .when { display:block; font-weight:400; color:var(--soft); }
 #guide .snow-table .unit { display:none; }
 #guide .snow-table a { padding-block:.25em; }
@@ -505,10 +654,9 @@ a { color:var(--plum); text-underline-offset:.18em; }
   display:flex; align-items:center; justify-content:center; min-height:2.4rem; border-radius:8px;
   padding:.32rem .36rem; text-decoration:none; font-size:.91rem; line-height:1.15; font-weight:580;
 }
-.atlas-shell .atlas-project-tabs a { background:var(--atlas-glass-track); border:1px solid var(--hairline); }
-.atlas-shell .atlas-project-tabs a[aria-current] { color:var(--field); background:var(--plum); border-color:var(--plum); }
+.atlas-shell .atlas-project-tabs a { background:var(--atlas-glass-track); border:1px solid transparent; }
+.atlas-shell .atlas-project-tabs a[aria-current] { color:var(--field); background:var(--plum); }
 .atlas-shell .atlas-project-all-maps { color:var(--plum); flex:none; text-decoration:underline; }
-.atlas-shell .atlas-project-tabs a:hover:not([aria-current]) { background:var(--tint); }
 /* Use one collapse button over the shared banner while it stays in view. */
 @media (width > 48rem) and (height >= 26rem) {
   #map-view .atlas-shell:not([data-sidebar-collapsed]) > .sidebar-dock {
@@ -518,10 +666,14 @@ a { color:var(--plum); text-underline-offset:.18em; }
   #map-view .atlas-shell:not([data-sidebar-collapsed]) .sidebar-panel {
     grid-area:2 / 1 / 3 / -1; border-radius:var(--atlas-glass-radius);
   }
-  #map-view .atlas-shell:not([data-sidebar-collapsed]) .sidebar-toggle {
+  /* Keep the banner tint under the rim. Atlas replaces the border when lit. */
+  :where(#map-view) .atlas-shell:not([data-sidebar-collapsed]) .sidebar-toggle {
     position:absolute; right:9px; top:23px; z-index:5;
     width:34px; height:34px; min-height:34px; min-width:34px;
-    background:#23172fbf; color:white; border:1px solid #fff4; border-radius:50%;
+    background-color:#23172fbf; color:white; border:1px solid #fff4; border-radius:50%;
+    /* The only tinted glass button: light through it takes the guide's lavender. */
+    --atlas-glass-light:color-mix(in srgb,var(--atlas-primary) 45%,transparent);
+    --atlas-glass-refraction:var(--atlas-primary);
   }
   #map-view .atlas-shell:not([data-sidebar-collapsed]) .sidebar-toggle-icon {
     filter:brightness(0) invert(1); width:18px; height:18px;

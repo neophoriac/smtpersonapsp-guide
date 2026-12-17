@@ -1,32 +1,14 @@
 import data from './tracker-data.mjs';
 import {hasBit} from './save-decode.mjs';
 import {folderType} from './save-source.mjs';
-import {bindConnections,connectionError} from './tracker-connections.mjs';
-import {canMapDrive,isDropboxWatch} from './cloud-source.mjs';
+import {bindConnections} from './tracker-connections.mjs';
+import {providers} from './cloud-source.mjs';
+import {issueLabel,watchMethod,syncStatus} from './tracker-sync-status.mjs';
 const {w}=data;
 const picker=()=>typeof window.showDirectoryPicker==='function';
 const droppable=()=>!!(globalThis.DataTransferItem?.prototype.webkitGetAsEntry||globalThis.DataTransferItem?.prototype.getAsEntry);
 
-function status(state,system,timestamp,{paired,dropHint}){
-  const {source,data:save,follow,readAt,problem,busy}=state;
-  const detail=[];
-  if(busy)detail.push(w.saving);
-  else if(problem==='noConnection'&&droppable())detail.push(w.folderOnce);
-  else if(['folder','unavailable','denied'].includes(problem)){
-    const action=canMapDrive?'Under Folder, choose Enter drive letter for a network drive.':
-      droppable()?'Drag SAVEDATA here, or drag the drive icon if it opens at the slot folders.':w.unsupported;
-    detail.push((problem==='denied'?'Folder access was denied. ':problem==='folder'?'Choose a Persona slot folder or the folder directly containing your ULUS10432 slots. ':
-      'Couldn’t read a Persona save from that folder. ')+action);
-  }else if(problem)detail.push((source?.remote||state.cloudRef)?connectionError(problem,system,source?.remote):w[problem]||w.retry);
-  if(!state.storage)detail.push(w.storage);
-  if(!system&&follow&&source?.name==='SAVEDATA'&&(!paired||timestamp))detail.push(w.latest);
-  if(source&&!follow)detail.push(source.remote?'Paused':w.waitingHint);
-  if(follow&&source&&!source.persistent&&!source.remote&&(!dropHint||timestamp))detail.push(w.folderOnce);
-  if(readAt&&timestamp)detail.push(w.last+' · '+new Date(readAt).toLocaleString());
-  if(!system&&!picker()&&!droppable()&&!save&&!source?.remote)detail.push(w.unsupported);
-  return detail.join(' ');
-}
-function updateButtons(guide,state,system,options){
+function updateButtons(guide,state,system){
   const {source,data:save,follow,manual,problem,busy}=state;
   const visible={follow:!source?.remote&&picker()&&(!source||!!problem||!follow),
     sync:follow&&!!source&&problem!=='denied',stop:follow,reconnect:!!source&&(!follow||problem==='denied'),
@@ -37,15 +19,32 @@ function updateButtons(guide,state,system,options){
     if(k in visible)button.hidden=!visible[k];
     button.disabled=busy&&['import','sync','follow','reconnect'].includes(k);
   }
-  for(const output of guide.querySelectorAll(system?'.system-status':'.save-status')){
-    const toolbar=output.closest('#story-panel');
-    const waiting=problem==='expired'&&!source&&isDropboxWatch(state);
-    const message=waiting&&!toolbar?(options.sharedLogin?'':'Sign in to Dropbox to resume syncing.'):status(state,system,toolbar,options);
-    const prefix=message&&!toolbar&&!waiting?(system?'System save · ':'Numbered save · '):'';
-    if(output.textContent!==prefix+message)output.textContent=prefix+message;
-    output.hidden=!message;
-    output.classList.toggle('save-error',!!problem&&!waiting);
+}
+
+function drawNotices(guide,page,state){
+  const toolbar=guide.querySelector('#story-panel .save-status');
+  const method=watchMethod(state);
+  const notices=[];
+  if(state.busy)notices.push(w.saving);
+  else if(state.problem&&method)notices.push((providers[method]||'Folder')+' · '+issueLabel(state.problem));
+  else if(state.inputIssue)notices.push(issueLabel(state.inputIssue.code));
+  else if(state.follow&&state.source?.name==='SAVEDATA')notices.push(w.latest);
+  if(state.readAt)notices.push(w.last+' · '+new Date(state.readAt).toLocaleString());
+  const text=notices.join(' · ');
+  if(toolbar.textContent!==text)toolbar.textContent=text;
+  toolbar.hidden=!text;
+
+  // Manual imports have no method tab. Keep their feedback with the two
+  // file actions, even if a different reader is still running.
+  const output=page.querySelector('[data-import-status]');
+  const errors=[];
+  for(const item of [state,state.system]){
+    if(item.inputIssue?.kind==='file')errors.push((item===state?'Numbered save':'System save')+' · '+issueLabel(item.inputIssue.code));
   }
+  if(!state.storage||!state.system.storage)errors.push('Browser storage unavailable');
+  const message=errors.join(' · ');
+  if(output.textContent!==message)output.textContent=message;
+  output.hidden=!message;
 }
 function routeStatus(state,{current,both},parent){
   const names={sebec:'SEBEC',snow:'Snow Queen'};
@@ -106,7 +105,7 @@ function drawFolder(page,state,both){
   const connect=page.querySelector('[data-folder-connect]');
   const target=page.querySelector('[data-browser-drive]');
   const tip=page.querySelector('[data-sync-tip]');
-  const watches=[state,state.system].filter(w=>w.follow&&w.source&&!w.source.remote);
+  const watches=[state,state.system].filter(w=>w.follow&&watchMethod(w)==='local'&&!w.source?.remote);
   const live=watches.filter(w=>w.live);
   const dropped=live.filter(w=>!w.source.persistent);
   const partial=dropped.some(w=>w.source.selected||w.source.name!=='SAVEDATA');
@@ -114,14 +113,15 @@ function drawFolder(page,state,both){
   connect.disabled=state.busy||state.system.busy;
   connect.querySelector('span').textContent=live.length?'Change sync folder':'Auto-sync save folder';
   target.hidden=!droppable();
-  tip.hidden=connect.hidden||!target.hidden;
-  tip.textContent=both?w.pairHint:w.syncHint;
+  tip.hidden=!target.hidden;
+  tip.textContent=connect.hidden?w.unsupported:both?w.pairHint:w.syncHint;
   if(!target.hidden){
     const label=page.querySelector('[data-drive-state]');
     const detail=page.querySelector('[data-drive-help]');
-    const status=!watches.length?w.dropTitle:!live.length?'Waiting for saves':
+    const status=!live.length?w.dropTitle:
       live.length===2?'Live · Numbered and system saves':live[0]===state?'Live · Numbered saves':'Live · System save';
-    const hint=!watches.length?(both?w.pairDrop:w.dropHint):!dropped.length?'':partial?
+    const needsFolder=!live.length||watches.some(w=>w.problem);
+    const hint=needsFolder?(both?w.pairDrop:w.dropHint):!dropped.length?'':partial?
       'Only dropped folders are followed. Drop them together again after reloading or creating a new slot.':
       'Following the save folder, including new slots. Drop it again after reloading.';
     target.dataset.following=String(live.length>0);
@@ -129,19 +129,19 @@ function drawFolder(page,state,both){
     detail.hidden=!hint;
     if(detail.textContent!==hint)detail.textContent=hint;
   }
-  return dropped;
 }
 
 export function drawSources(guide,page,state,scope){
   const {data:save,follow,manual,slot,live,system}=state;
   drawSyncTimes(page,state);
   const mode=guide.querySelector('.save-mode');
-  mode.textContent=follow?(live?w.live:w.waiting):manual!==null?w.manual:save?w.snapshot:'';
+  const current=syncStatus([state],system);
+  const savedMode=save?w.snapshot:'No save';
+  mode.textContent=follow?(current.issue?savedMode:current.label):manual!==null?w.manual:save?w.snapshot:'';
   mode.hidden=!mode.textContent;
   mode.dataset.live=live;
   const profile=system.data?'System save':'';
   const numbered=save?(slot?w.slot+' '+slot.slice(-4):'Numbered save'):'';
-  const connected=live&&system.live;
   const parent=folderType(state.source?.name)==='both';
   const paired=scope.both&&parent&&live;
   const output=page.querySelector('[data-route-status]');
@@ -150,7 +150,7 @@ export function drawSources(guide,page,state,scope){
   const help=page.querySelector('[data-both-help]');
   help.hidden=!scope.both;
   help.textContent=paired?w.pairLive:state.source&&!parent?w.pairSingle:w.bothHelp;
-  const dropped=drawFolder(page,state,scope.both);
+  drawFolder(page,state,scope.both);
   const chapter=page.querySelector('[data-slot-chapter]');
   chapter.hidden=!state.saved;
   chapter.textContent=state.saved?.label||'';
@@ -159,14 +159,13 @@ export function drawSources(guide,page,state,scope){
     read.hidden=!source.readAt;
     read.textContent=source.readAt?w.last+' · '+new Date(source.readAt).toLocaleString():'';
   }
-  const describe=(name,source)=>name+(name&&source.follow&&!connected?' ('+(source.live?w.live:w.waiting)+')':'');
-  page.querySelector('.save-source').textContent=[describe(numbered,state),describe(profile,system)].filter(Boolean).join(' + ')||w.noSave;
+  page.querySelector('.save-source').textContent=[numbered,profile].filter(Boolean).join(' + ')||w.noSave;
   const drop=page.querySelector('.save-drop');
   drop.textContent=droppable()?w.folderDrop:'';
   drop.hidden=!droppable()||(live&&system.live);
-  updateButtons(guide,state,false,{paired,dropHint:dropped.includes(state)});
-  updateButtons(guide,system,true,{dropHint:dropped.includes(system),
-    sharedLogin:state.problem==='expired'&&!state.source&&state.cloudRef===system.cloudRef});
+  updateButtons(guide,state,false);
+  updateButtons(guide,system,true);
+  drawNotices(guide,page,state);
   for(const group of page.querySelectorAll('.source-settings > div'))group.hidden=!group.querySelector('button:not([hidden])');
 }
 

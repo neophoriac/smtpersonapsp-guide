@@ -33,17 +33,17 @@
   backdrop-filter: blur(6px);
 }
 
-/* Kenzan's appearance control. The icon indicates the mode a click will select. */
-#guide .guide-appearance {
+/* Keep the GitHub link and theme switch the same size as the search field. */
+#guide :is(.guide-appearance,.guide-github) {
   display:grid; place-items:center; flex:none; inline-size:44px; block-size:44px;
   padding:0; border:0; border-radius:10px; background:var(--guide-nav-field);
-  color:var(--ink); cursor:pointer;
+  color:var(--ink); cursor:pointer; text-decoration:none;
 }
 #guide .guide-appearance svg { inline-size:18px; block-size:18px; }
 #guide .guide-appearance[aria-pressed=false] .guide-appearance-sun,
 #guide .guide-appearance[aria-pressed=true] .guide-appearance-moon { display:none; }
-#guide .guide-appearance:is(:hover,:focus-visible,:active) { background:var(--tint); color:var(--plum); }
-#guide .guide-appearance:focus-visible { outline:2px solid var(--plum); outline-offset:2px; }
+#guide :is(.guide-appearance,.guide-github):is(:hover,:focus-visible,:active) { background:var(--tint); color:var(--plum); text-decoration:none; }
+#guide :is(.guide-appearance,.guide-github):focus-visible { outline:2px solid var(--plum); outline-offset:2px; }
 
 #guide .guide-search { position: relative; inline-size: min(26rem, 60vw); min-inline-size: 0; margin: 0; }
 /* In the toolbar the field takes the room the bar leaves, up to its usual width. */
@@ -84,23 +84,27 @@
 #guide .guide-search-results > p { margin: .35rem .5rem .5rem; color: var(--soft); font-size: .875rem; }
 #guide .guide-search-results ul { margin: 0; padding: 0; list-style: none; }
 #guide .guide-search-results li { padding: 0; border: 0; }
+/* Title and category share a line while both fit; with large text the category wraps below, so the
+   title keeps room to read as words. */
 #guide .guide-search-results a {
-  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .15rem .75rem; padding: .65rem .6rem;
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .15rem .75rem; padding: .65rem .6rem;
   border-radius: .35rem; color: var(--ink); text-decoration: none; line-height: 1.3;
 }
 #guide .guide-search-results a:is(:hover, :focus-visible) { background: var(--guide-selected); }
 #guide .guide-search-results a:focus-visible { outline: 2px solid var(--plum); outline-offset: -2px; }
-#guide .guide-search-results a > strong { font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
+#guide .guide-search-results a > strong { flex: 1 1 8em; min-width: 0; font-size: 1rem; font-weight: 650; overflow-wrap: anywhere; }
 #guide .guide-search-results a:is(:hover, :focus-visible) > strong { color: var(--plum); }
-#guide .guide-search-kind { color: var(--plum); font-size: .8rem; font-weight: 600; text-align: end; }
+#guide .guide-search-kind { flex: 0 1 auto; margin-inline-start: auto; color: var(--plum); font-size: .8rem; font-weight: 600; text-align: end; }
 #guide .guide-search-results small {
-  grid-column: 1 / -1; color: var(--soft); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere;
+  flex-basis: 100%; color: var(--soft); font-size: .875rem; line-height: 1.45; overflow-wrap: anywhere;
 }
 #guide .guide-search-results small strong { color: var(--ink); font-weight: 700; }
 
 /* The block a chosen result points to stays marked until the reader moves on. */
 #guide [data-guide-search-target] { outline: 3px solid var(--plum); outline-offset: 4px; border-radius: 4px; }
 ::highlight(guide-search) { background-color:var(--plum); color:var(--field); }
+/* One phrase can span both names in a pair. Leave any intervening artwork visible. */
+#guide img::highlight(guide-search) { background-color:transparent; }
 
 /* Below the bar, an article needs less top space of its own. */
 @media (width > 48rem) {
@@ -125,6 +129,9 @@
   #guide .guide-search-results a:is(:hover, :focus-visible) { outline: 2px solid Highlight; outline-offset: -2px; }
   #guide [data-guide-search-target] { outline-color: Highlight; }
   ::highlight(guide-search) { background-color: Mark; color: MarkText; }
+  /* Forced colours can replace even a transparent highlight with Mark.
+     Preserve decorative images only. The matched text keeps system colours. */
+  #guide [data-guide-search-target] img[alt=""] { forced-color-adjust:none; }
 }
 @media print {
   #guide .guide-topbar { display: none; }

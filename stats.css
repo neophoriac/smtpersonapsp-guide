@@ -1,0 +1,236 @@
+/* Stats and Growth pages (src/guide/stats.cjs): screenshots, charts and calculators.
+   Colours are the guide's tokens; the chart ramp is one plum hue, checked with the dataviz
+   validator against --field in each theme (light: lightness monotone, ≥ 3:1 at the light end). */
+/* Keep the six- and seven-column stat comparisons in view on small screens.
+   Gear tables switch to stacked rows below 32rem. */
+@container (width < 21rem) {
+  #guide [data-page=stats-points] > .snow-table :is(th,td) { padding-inline:.2rem; }
+}
+@container (32rem <= width < 38rem) {
+  #guide [data-page=stats-gear] .snow-table :is(th,td) { padding-inline:.25rem; }
+}
+#guide .stats-shot { container-type:inline-size; max-width:36rem; margin:1.25rem 0 1.6rem; }
+#guide .stats-shot img { display:block; width:100%; height:auto; border-radius:8px; background:var(--nav); }
+#guide :is(.stats-shot,.stats-chart) figcaption { margin-top:.6rem; max-width:58ch; color:var(--soft); font-size:.9375rem; text-wrap:pretty; }
+/* A worked formula stays on one line wherever the caption has room for it: the longest is about
+   14.3rem wide. The query is in rem, so larger text lets it wrap again. */
+@container (width >= 16rem) { #guide .stats-formula { white-space:nowrap; } }
+/* Each screenshot opens larger from a button over the whole picture (stats-calc.js); its magnifier
+   shows on hover and keyboard focus. A pair of crops names each one above it. */
+#guide .stats-pic { position:relative; }
+#guide .stats-shot .stats-pic-label { margin:0 0 .4rem; color:var(--ink); font-size:.9375rem; font-weight:650; }
+#guide .stats-shot :is(.stats-pic + .stats-pic, .stats-pic + .stats-pic-label) { margin-top:1.25rem; }
+#guide .stats-zoom {
+  position:absolute; inset:0; display:block; width:100%; height:100%; margin:0; padding:0;
+  border:0; border-radius:8px; background:none; cursor:zoom-in;
+}
+#guide .stats-zoom:focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
+#guide .stats-zoom-badge {
+  position:absolute; top:.5rem; right:.5rem; display:grid; place-items:center; width:2.25rem; height:2.25rem;
+  border-radius:999px; color:#fff; background:rgb(17 13 29/.8); opacity:0; transition:opacity .15s ease-out;
+}
+#guide .stats-zoom-badge svg { fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; }
+#guide .stats-zoom:focus-visible .stats-zoom-badge { opacity:1; }
+@media (hover:hover) { #guide .stats-zoom:hover .stats-zoom-badge { opacity:1; } }
+@media (prefers-reduced-motion:reduce) { #guide .stats-zoom-badge { transition:none; } }
+/* The larger view, on the cast pictures' dialog style. The picture shows at up to twice the
+   screen's width and no wider than its own (--natural, set by the script), so a phone scrolls. */
+#guide .stats-viewer { width:min(78rem,calc(100vw - 1rem)); }
+#guide .stats-viewer-frame { overflow:auto; max-height:calc(96dvh - 7rem); margin-top:.55rem; border-radius:8px; overscroll-behavior:contain; background:var(--field); }
+#guide .stats-viewer .stats-viewer-frame img {
+  display:block; width:min(200vw,var(--natural,1200px)); min-width:min(100%,var(--natural,1200px)); max-width:none;
+  height:auto; margin:0; object-fit:fill;
+}
+#guide .stats-viewer-hint { margin:.5rem 0 0; color:var(--soft); font-size:.9375rem; }
+
+/* Charts: a wide and a narrow drawing of the same data, so labels keep their size. */
+#guide .stats-chart {
+  container-type:inline-size; margin:1.5rem 0 1.75rem;
+  --s1:#e0cbff; --s2:#bca0ef; --s3:#9a76d4; --s4:#794cb8;
+}
+:root[data-guide-theme="light"] #guide .stats-chart { --s1:#450f79; --s2:#623f94; --s3:#7b5ea7; --s4:#957fbf; }
+#guide .stats-chart-plot { position:relative; border-radius:8px; touch-action:pan-y; cursor:crosshair; }
+/* The chart's slider stays out of sight; its focus ring goes round the whole plot. */
+#guide .stats-chart-input { position:absolute; top:0; left:0; width:1px; height:1px; margin:0; padding:0; opacity:0; pointer-events:none; }
+#guide .stats-chart-plot:has(.stats-chart-input:focus-visible) { outline:3px solid var(--plum); outline-offset:3px; }
+#guide .stats-chart svg { display:block; width:100%; height:auto; overflow:visible; font-family:var(--body-font); }
+#guide .stats-chart svg.wide { display:none; }
+/* The narrow drawing stops growing at about its wide twin's label size. */
+#guide .stats-chart-plot { max-width:26rem; }
+@container (width >= 34rem) {
+  #guide .stats-chart-plot { max-width:none; }
+  #guide .stats-chart svg.wide { display:block; }
+  #guide .stats-chart svg.narrow { display:none; }
+}
+#guide .stats-chart text { font-size:var(--chart-font); fill:var(--ink); }
+#guide .stats-chart :is(.tick,.axis-title) { fill:var(--soft); font-variant-numeric:tabular-nums; }
+#guide .stats-chart .grid { stroke:var(--hairline); stroke-width:1; }
+#guide .stats-chart .grid.base { stroke:var(--edge); }
+#guide .stats-chart .series { fill:none; stroke-width:2; stroke-linejoin:round; stroke-linecap:round; vector-effect:non-scaling-stroke; }
+#guide .stats-chart :is(.mark,.cross-dot) { stroke:var(--field); stroke-width:2; }
+#guide .stats-chart .cross { stroke:var(--edge); stroke-width:1; vector-effect:non-scaling-stroke; }
+/* The calculator's values: a dashed line, a ring on its series and a label in the top margin. */
+#guide .stats-chart .calc-rule { stroke:var(--soft); stroke-width:1.5; stroke-dasharray:4 4; vector-effect:non-scaling-stroke; }
+#guide .stats-chart .calc-ring { fill:none; stroke:var(--ink); stroke-width:2.5; vector-effect:non-scaling-stroke; }
+#guide .stats-chart .calc-label { fill:var(--soft); font-weight:650; }
+/* Notes and end labels keep a halo of the page's colour, so the mark passing under them doesn't cut their text. */
+#guide .stats-chart :is(.note,.end) { paint-order:stroke; stroke:var(--field); stroke-width:4px; stroke-linejoin:round; }
+#guide .stats-chart .series.s1 { stroke:var(--s1); } #guide .stats-chart :is(.mark,.cross-dot).s1 { fill:var(--s1); }
+#guide .stats-chart .series.s2 { stroke:var(--s2); } #guide .stats-chart :is(.mark,.cross-dot).s2 { fill:var(--s2); }
+#guide .stats-chart .series.s3 { stroke:var(--s3); } #guide .stats-chart :is(.mark,.cross-dot).s3 { fill:var(--s3); }
+#guide .stats-chart .series.s4 { stroke:var(--s4); } #guide .stats-chart :is(.mark,.cross-dot).s4 { fill:var(--s4); }
+#guide .stats-chart-readout {
+  display:flex; flex-wrap:wrap; gap:.25rem 1.1rem; min-height:1.5rem; margin:.5rem 0 0;
+  font-size:.9375rem; color:var(--soft); font-variant-numeric:tabular-nums;
+}
+#guide .stats-chart-readout .at { color:var(--ink); font-weight:650; }
+/* Until the chart is read, the readout holds the hint: smaller, after a crosshair, so it doesn't read as a second caption. */
+#guide .stats-chart-readout[data-state=hint] { flex-wrap:nowrap; align-items:flex-start; column-gap:.5rem; font-size:.875rem; }
+#guide .stats-chart-readout[data-state=hint]::before {
+  content:""; flex:none; width:1rem; height:1rem; margin-top:.1rem; background:currentColor;
+  mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='black' stroke-width='1.5' stroke-linecap='round'%3E%3Ccircle cx='8' cy='8' r='3.5'/%3E%3Cpath d='M8 1v3M8 12v3M1 8h3M12 8h3'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+#guide .stats-chart-readout strong { color:var(--ink); }
+
+/* Calculators */
+#guide .stats-calc {
+  --inset:clamp(.85rem,4cqi,1.25rem);
+  container-type:inline-size; margin:1.5rem 0 2rem; padding:var(--inset); border:1px solid var(--hairline); border-radius:12px;
+  background:var(--nav); font-size:1rem; line-height:1.45; font-variant-numeric:tabular-nums;
+}
+#guide .stats-calc > h3 { margin:0 0 .35rem; font-size:1.18rem; line-height:1.3; text-wrap:balance; }
+#guide .stats-calc > p { margin:0 0 1rem; max-width:58ch; color:var(--soft); text-wrap:pretty; }
+#guide .stats-calc fieldset { margin:0 0 1rem; padding:0; border:0; min-width:0; }
+/* Group titles sit a step above the field labels they gather. */
+#guide .stats-calc legend { padding:0; margin-bottom:.6rem; font-size:1.125rem; font-weight:700; line-height:1.3; }
+#guide .stats-calc label { display:block; margin-bottom:.375rem; font-size:.9375rem; font-weight:600; }
+/* A label that wraps keeps its field level with the fields beside it. */
+#guide .calc-field { display:flex; flex-direction:column; justify-content:flex-end; min-width:0; }
+#guide .stats-calc :is(input[type=number],select) {
+  font:inherit; width:100%; min-width:0; min-height:2.75rem; padding:.5rem .65rem;
+  color:var(--ink); background:var(--field); border:1px solid var(--edge); border-radius:8px;
+}
+#guide .stats-calc :is(input,select):disabled { opacity:.55; }
+#guide .calc-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,10.5rem),1fr)); gap:.75rem 1rem; margin-bottom:1rem; }
+#guide fieldset .calc-grid { margin-bottom:0; }
+/* Gear names carry their bonuses, so each select gets room for the whole label. */
+#guide .calc-gear { grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); }
+#guide .calc-stats { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.5rem; }
+#guide .stats-calc .calc-stats input { text-align:center; padding-inline:.25rem; }
+/* Short numbers sit two or three to a row at every width; a wide card doesn't stretch them. */
+#guide .calc-pair { grid-template-columns:repeat(2,minmax(0,14rem)); }
+#guide .calc-trio { grid-template-columns:repeat(3,minmax(0,10rem)); }
+#guide .stats-calc .calc-hint { margin:.75rem 0 .5rem; color:var(--soft); font-size:.9375rem; }
+#guide .stats-calc .calc-hint + .calc-hint { margin-top:-.25rem; }
+/* A box the script can't use: a danger border and a line that names it, never colour alone. */
+#guide .stats-calc input[aria-invalid] { border:2px solid var(--danger); }
+#guide .stats-calc .calc-error { margin:0 0 .75rem; color:var(--danger); font-weight:600; }
+#guide .stats-calc .calc-error:empty { margin:0; }
+/* Why the result is what it is, under it. */
+#guide .stats-calc .calc-why { margin:.15rem 0 0; color:var(--soft); font-size:.9375rem; }
+/* Reset sits at the card's foot as a text button; the script shows it once there is something to undo. */
+#guide .stats-calc .calc-reset {
+  display:block; min-height:2.75rem; margin:.5rem 0 -.5rem; padding:0; border:0; background:none;
+  font:inherit; color:var(--plum); text-decoration:underline; text-underline-offset:.18em; cursor:pointer;
+}
+#guide .calc-check { display:flex; align-items:center; gap:.6rem; min-height:2.75rem; margin:-.25rem 0 .75rem; }
+#guide .calc-check input { width:1.25rem; height:1.25rem; margin:0; accent-color:var(--plum); }
+#guide .calc-check label { margin:0; font-weight:400; }
+#guide .calc-results { margin:0; }
+#guide .calc-results > div {
+  display:flex; flex-wrap:wrap; justify-content:space-between; align-items:baseline; gap:.25rem 1rem;
+  padding:.55rem 0; border-top:1px solid var(--hairline);
+}
+#guide .calc-results dd { margin:0; }
+#guide .calc-results dd > span:first-child { font-size:1.25rem; font-weight:650; color:var(--ink); }
+#guide .calc-results .calc-detail { margin-left:.4rem; color:var(--soft); font-size:.9375rem; }
+#guide .stats-calc .snow-table { margin:.25rem 0 1rem; }
+#guide .stats-calc .snow-table caption { font-size:1.125rem; font-weight:700; }
+#guide .stats-calc .calc-table { background:var(--field); }
+/* The answer: the plan's next stat, then the table, whose row for that stat shares its colour. */
+#guide .stats-calc .calc-plan {
+  max-width:none; margin:0 0 1rem; padding:.7rem .9rem; border:1px solid var(--plum); border-radius:8px;
+  background:var(--selected); color:var(--ink); font-weight:600; text-wrap:pretty;
+}
+#guide .stats-calc .calc-table tbody tr[data-next] { background:var(--selected); }
+/* Narrow cards: each row is its stat beside the answer, with the three numbers labelled on the
+   line below (stats.cjs keeps the table roles). The labels are hidden from screen readers, which
+   still hear each column's header. */
+@container (width < 32rem) {
+  #guide .calc-stack thead { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+  #guide .calc-stack tbody tr { display:flex; flex-wrap:wrap; align-items:baseline; gap:.15rem 1rem; padding:.6rem .65rem .7rem; }
+  #guide .calc-stack tbody tr::after { content:""; order:2; flex-basis:100%; height:0; }
+  #guide .calc-stack tbody :is(th,td) { padding:0; }
+  #guide .calc-stack tbody th { order:0; }
+  #guide .calc-stack tbody td:last-child { order:1; margin-left:auto; text-align:end; }
+  #guide .calc-stack tbody td.num { order:3; font-size:.9375rem; text-align:start; }
+  #guide .calc-stack tbody td.num::before { content:attr(data-label) " "; content:attr(data-label) " " / ""; color:var(--soft); }
+}
+#guide .stats-calc .calc-table tr[data-point=counts] td:last-child { font-weight:650; }
+#guide .stats-calc .calc-table tr[data-point=done] td:last-child { color:var(--soft); }
+/* Escape: each side's fighters in a small table, with the averages the game works out at its foot. */
+#guide .calc-sides { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:0 1.5rem; }
+#guide .calc-fighters { width:100%; max-width:22rem; margin-top:.75rem; border-collapse:collapse; }
+#guide .calc-fighters :is(th,td) { padding:.2rem .5rem .2rem 0; text-align:start; }
+#guide .calc-fighters :is(th,td):last-child { padding-right:0; }
+#guide .calc-fighters thead th { padding-bottom:.375rem; font-weight:600; }
+#guide .calc-fighters tbody th { color:var(--soft); font-weight:400; white-space:nowrap; }
+#guide .calc-fighters tfoot :is(th,td) { padding-top:.45rem; border-top:1px solid var(--hairline); font-weight:650; }
+#guide .calc-fighters tfoot span { padding-left:.65rem; }
+/* A narrow card, or large text, puts each fighter's name on its own line above the two boxes
+   (stats.cjs gives the table explicit roles for this). The query is in rem, so it follows text size. */
+@container (width < 15rem) {
+  #guide .calc-fighters, #guide .calc-fighters :is(thead,tbody,tfoot) { display:block; }
+  #guide .calc-fighters tr { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.25rem .5rem; padding-bottom:.4rem; }
+  #guide .calc-fighters tr[hidden] { display:none; }
+  #guide .calc-fighters thead td { display:none; }
+  #guide .calc-fighters :is(tbody,tfoot) th { grid-column:1 / -1; }
+  #guide .stats-calc .calc-fighters input { padding-inline:.4rem; }
+  #guide .calc-fighters :is(th,td) { padding:0; }
+  #guide .calc-fighters tfoot tr { padding-top:.45rem; border-top:1px solid var(--hairline); }
+  #guide .calc-fighters tfoot :is(th,td) { padding-top:0; border-top:0; }
+}
+/* Links to the points calculator, above the reviewed text of How Stats Work and Spending Your Points. */
+/* The link itself is at least 44 px tall, for a finger. */
+#guide .stats-jump { margin:.5rem 0 1rem; font-weight:600; text-wrap:pretty; }
+#guide .stats-jump a { display:inline-flex; align-items:center; min-height:2.75rem; }
+#guide .stats-jump a::after { content:" →"; content:" →" / ""; }
+#guide [data-page="stats-points"] .stats-jump a::after { content:" ↓"; content:" ↓" / ""; }
+
+/* Gear and Persona change less often than base stats, so they follow the answer. */
+#guide .calc-setup { margin-top:1.5rem; padding-top:1.25rem; border-top:1px solid var(--hairline); }
+#guide .calc-setup fieldset:last-child { margin-bottom:0; }
+
+/* The moon picker: the HUD's nine labels as radio buttons, each with its moon sprites. */
+/* Five to a row in a narrow card, all nine in one row when each still fits both sprites. */
+#guide .moon-scale { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.375rem; }
+@container (width >= 20rem) { #guide .moon-scale { grid-template-columns:repeat(5,minmax(0,1fr)); } }
+@container (width >= 36rem) { #guide .moon-scale { grid-template-columns:repeat(9,minmax(0,1fr)); } }
+#guide .moon-scale label {
+  position:relative; display:grid; justify-items:center; gap:.2rem; margin:0; padding:.5rem .2rem .4rem;
+  border:1px solid var(--edge); border-radius:10px; background:var(--field); cursor:pointer; font-weight:400;
+}
+/* The HUD's own counter, so the picker's sprites can be matched to the battle screen. */
+#guide .moon-hud img { display:block; width:8.125rem; height:auto; margin:0 0 .6rem; border-radius:6px; }
+#guide .moon-scale input { position:absolute; inset:0; margin:0; opacity:0; cursor:pointer; }
+#guide .moon-art { display:flex; gap:.125rem; }
+#guide .moon-art img { display:block; width:1.5rem; height:1.5rem; }
+#guide .moon-name { font-weight:650; line-height:1.2; }
+#guide .moon-odds { color:var(--soft); font-size:.875rem; line-height:1.2; }
+#guide .moon-scale label:has(input:checked) .moon-odds { color:var(--ink); }
+#guide .moon-scale label:has(input:checked) { border-color:var(--plum); background:var(--selected); }
+#guide .moon-scale label:has(input:focus-visible) { outline:3px solid var(--plum); outline-offset:2px; }
+@media (hover:hover) {
+  #guide .moon-scale label:hover { border-color:var(--soft); }
+  #guide .moon-scale label:has(input:checked):hover { border-color:var(--plum); }
+}
+
+@media (forced-colors:active) {
+  #guide .stats-chart :is(.series,.cross,.calc-rule,.calc-ring) { stroke:CanvasText; }
+  #guide .stats-chart :is(.mark,.cross-dot) { fill:CanvasText; stroke:Canvas; }
+  #guide .stats-chart text { fill:CanvasText; }
+  #guide .stats-chart :is(.note,.end) { stroke:Canvas; }
+  #guide .moon-scale label:has(input:checked) { border:2px solid Highlight; }
+  #guide .stats-zoom-badge { border:1px solid CanvasText; }
+  #guide .stats-chart-readout[data-state=hint]::before { forced-color-adjust:none; background:CanvasText; }
+}

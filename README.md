@@ -2,6 +2,8 @@
 
 An unofficial walkthrough, interactive map and save tracker for **Shin Megami Tensei Persona** on PSP (US release, ULUS10432).
 
+This guide was made with AI assistance.
+
 **[Open the guide](https://neophoriac.github.io/smtpersonapsp-guide/)**
 
 > **Spoilers.** The guide and maps contain story spoilers. Read ahead with care.

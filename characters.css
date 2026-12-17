@@ -1,7 +1,6 @@
 #guide article[data-page=characters] {
-  container:cast / inline-size; max-width:65rem; overflow-wrap:anywhere; overflow-anchor:none;
+  container:cast / inline-size; max-width:var(--guide-wide); overflow-wrap:anywhere; overflow-anchor:none;
 }
-#guide [data-page=characters] .lead { max-width:65ch; }
 .cast-tools { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr)); gap:1rem; margin-block:1.75rem; }
 .cast-tools label { display:grid; gap:.3rem; font-size:1rem; font-weight:650; }
 .cast-tools input {

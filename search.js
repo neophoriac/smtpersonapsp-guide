@@ -354,6 +354,7 @@ var AtlasGuideHelpers = (() => {
     const lifetime = new AbortController();
     let items = [], heights = [], offsets = [0], mounted = /* @__PURE__ */ new Map();
     let frame, disposed = false, rebuild = false, remeasured = false, reset = false, columnCount = 1;
+    let resized = false, lastFocus, placed;
     const spacer = document.createElement("li");
     spacer.setAttribute("role", "presentation");
     spacer.setAttribute("aria-hidden", "true");
@@ -363,6 +364,18 @@ var AtlasGuideHelpers = (() => {
     list.style.position = "relative";
     spacer.style.gridColumn = "1 / -1";
     const estimate = () => Math.max(24, Number(estimateHeight()) || 64);
+    const paneHeight = () => scroller.clientHeight || estimate() * 6;
+    function changeColumns(count) {
+      columnCount = count;
+      heights = new Array(items.length);
+      for (const row of mounted.values()) row.style.width = `${100 / columnCount}%`;
+      for (const [index, row] of mounted) {
+        const height = row.getBoundingClientRect().height;
+        if (height > 0) heights[index] = height;
+      }
+      rebuild = true;
+      remeasured = false;
+    }
     function refreshOffsets() {
       offsets = new Array(items.length + 1);
       offsets[0] = 0;
@@ -399,7 +412,7 @@ var AtlasGuideHelpers = (() => {
       return index < items.length ? { index, offset: offsets[index], scrollTop } : void 0;
     }
     function schedule() {
-      if (!disposed && frame === void 0) frame = window.requestAnimationFrame(render);
+      if (!disposed && frame === void 0) frame = window.requestAnimationFrame(() => render());
     }
     const resize = new window.ResizeObserver((entries) => {
       if (disposed) return;
@@ -419,18 +432,44 @@ var AtlasGuideHelpers = (() => {
         schedule();
       }
     });
-    const viewportResize = new window.ResizeObserver(schedule);
-    function render() {
+    const viewportResize = new window.ResizeObserver(() => {
+      if (disposed) return;
+      resized = true;
+      schedule();
+    });
+    function focusWasVisible(target) {
+      if (!lastFocus || lastFocus.target !== target) return false;
+      const start = lastFocus.top - scroller.scrollTop;
+      return start >= -1 && start < lastFocus.pane;
+    }
+    function measureFocus(target, row, listTop) {
+      const index = Number(row.dataset.virtualIndex);
+      let top = listTop + offsets[index];
+      const box = target.getBoundingClientRect();
+      if (target !== row && box.height) {
+        top += box.top - row.getBoundingClientRect().top;
+      }
+      const height = box.height || heights[index] || estimate();
+      return { target, top, bottom: top + height, pane: paneHeight() };
+    }
+    function render(reveal) {
       if (frame !== void 0) window.cancelAnimationFrame(frame);
       frame = void 0;
       if (disposed) return;
+      const active = document.activeElement;
+      const focused = active?.closest?.("[data-virtual-index]");
+      const focusedIndex = focused?.parentElement === list ? Number(focused.dataset.virtualIndex) : void 0;
       const nextColumns = Math.max(1, Math.floor(Number(columns()) || 1));
-      if (nextColumns !== columnCount) {
-        columnCount = nextColumns;
-        heights = new Array(items.length);
-        rebuild = true;
-        remeasured = false;
-      }
+      const regroup = nextColumns !== columnCount;
+      const reflow = resized || remeasured || regroup;
+      if (placed && (placed.target !== active || Math.abs(scroller.scrollTop - placed.scrollTop) >= 1)) placed = void 0;
+      const follow = reflow && reveal === void 0 && focusWasVisible(active);
+      const sat = follow ? {
+        start: lastFocus.top - scroller.scrollTop,
+        whole: Boolean(placed) || lastFocus.bottom - scroller.scrollTop <= lastFocus.pane + 1
+      } : void 0;
+      resized = false;
+      if (regroup) changeColumns(nextColumns);
       if (rebuild) {
         const anchor = remeasured && !reset ? scrollAnchor() : void 0;
         refreshOffsets();
@@ -443,13 +482,24 @@ var AtlasGuideHelpers = (() => {
         reset = false;
       }
       const listTop = listOffset();
+      if (focusedIndex === void 0) lastFocus = void 0;
+      else if (reflow || lastFocus?.target !== active) {
+        lastFocus = measureFocus(active, focused, listTop);
+        if (follow) {
+          scroller.scrollTop = scrollToKeep(lastFocus, sat);
+          if (placed) placed.scrollTop = scroller.scrollTop;
+        }
+      }
+      if (reveal !== void 0) {
+        const end2 = Math.min(items.length, (Math.floor(reveal / columnCount) + 1) * columnCount);
+        scroller.scrollTop = scrollForBox(listTop + offsets[reveal], listTop + offsets[end2]);
+      }
       const top = Math.max(0, scroller.scrollTop - listTop);
-      const height = scroller.clientHeight || estimate() * 6;
+      const height = paneHeight();
       const start = Math.max(0, Math.floor(indexAt(top) / columnCount) * columnCount - overscan * columnCount);
       const end = Math.min(items.length, (Math.floor(indexAt(top + height) / columnCount) + 1 + overscan) * columnCount);
       const wanted = new Set(Array.from({ length: Math.max(0, end - start) }, (_, index) => start + index));
-      const focused = document.activeElement?.closest?.("[data-virtual-index]");
-      if (focused?.parentElement === list) wanted.add(Number(focused.dataset.virtualIndex));
+      if (focusedIndex !== void 0) wanted.add(focusedIndex);
       for (const [index, row] of mounted) if (!wanted.has(index)) {
         resize.unobserve(row);
         row.remove();
@@ -469,6 +519,7 @@ var AtlasGuideHelpers = (() => {
           row.style.position = "absolute";
           row.style.insetInlineStart = "0";
           row.style.top = "0";
+          row.style.width = `${100 / columnCount}%`;
           row.style.margin = "0";
           row.style.boxSizing = "border-box";
           const following = [...mounted].filter(([other]) => other > index).sort(([left], [right]) => left - right)[0]?.[1];
@@ -476,12 +527,12 @@ var AtlasGuideHelpers = (() => {
           list.insertBefore(row, following ?? null);
           resize.observe(row);
         }
-        row.style.width = `${100 / columnCount}%`;
         row.style.transform = `translate(${index % columnCount * 100}%, ${offsets[index]}px)`;
       }
     }
     function setItems(next, { resetScroll = false } = {}) {
       if (disposed) return;
+      lastFocus = placed = void 0;
       items = next;
       heights = new Array(items.length);
       rebuild = true;
@@ -494,16 +545,21 @@ var AtlasGuideHelpers = (() => {
       mounted.clear();
       render();
     }
+    function scrollForBox(top, bottom) {
+      const height = paneHeight();
+      if (bottom - top > height || top < scroller.scrollTop) return top;
+      return Math.max(scroller.scrollTop, bottom - height);
+    }
+    function scrollToKeep({ top, bottom }, { start, whole }) {
+      const pane = paneHeight(), height = bottom - top;
+      if (whole) return height > pane ? top : Math.min(top, Math.max(bottom - pane, top - start));
+      if (start < pane) return top - start;
+      return height > pane ? top : bottom - pane;
+    }
     function revealIndex(index) {
       if (disposed || !items.length) return false;
       index = Math.max(0, Math.min(items.length - 1, index));
-      if (rebuild) refreshOffsets();
-      const listTop = listOffset();
-      const top = listTop + offsets[index];
-      const bottom = listTop + offsets[Math.min(items.length, (Math.floor(index / columnCount) + 1) * columnCount)];
-      if (top < scroller.scrollTop) scroller.scrollTop = top;
-      else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
-      render();
+      render(index);
       return mounted.get(index);
     }
     function focusIndex(index, selector = "button, a, input, [tabindex]") {
@@ -511,6 +567,7 @@ var AtlasGuideHelpers = (() => {
       if (!row) return false;
       const target = row.matches(selector) ? row : row.querySelector(selector);
       target?.focus({ preventScroll: true });
+      if (target && document.activeElement === target) placed = { target, scrollTop: scroller.scrollTop };
       return Boolean(target);
     }
     function destroy() {
@@ -527,12 +584,17 @@ var AtlasGuideHelpers = (() => {
       mounted.clear();
       items = heights = [];
       offsets = [0];
+      lastFocus = placed = void 0;
     }
     try {
       if (signal?.aborted) destroy();
       else {
         list.replaceChildren(spacer);
         scroller.addEventListener("scroll", schedule, { passive: true, signal: lifetime.signal });
+        list.addEventListener("focusin", (event) => {
+          const row = event.target.closest("[data-virtual-index]");
+          if (row?.parentElement === list) lastFocus = measureFocus(event.target, row, listOffset());
+        }, { signal: lifetime.signal });
         list.addEventListener("focusout", schedule, { signal: lifetime.signal });
         signal?.addEventListener("abort", destroy, { once: true });
         viewportResize.observe(scroller);
@@ -1044,18 +1106,22 @@ function mountGuideSearch(root, signal, state) {
 
 // Persona wiring for the Kenzan guide search bundled above it (guide-search.js
 // with its worker client and index; see guide-search.cjs). This module owns
-// the search's lifetime: one mount on the persistent #guide element, which
-// app.js moves between world shells. The lifetime ends when the page is
-// discarded and is kept when the page enters the back/forward cache.
+// the search's lifetime: one mount on the persistent Guide element from
+// guide-root.js, which the Guide's view (guide-view.js) keeps in the document
+// only while an article is open. The lifetime ends when the page is discarded
+// and is kept when the page enters the back/forward cache.
 //
 // Results keep the guide's plain #article-key hashes, so app.js opens the
 // article as it does for any link, on the same page too. When it has focused
 // that article's heading, the section the result names comes into view with
 // its match marked and focused.
 import {revealStock} from './stores.js';
+import {peekShelved} from './page-shelf.js';
+import {revealTab} from './page-tabs.js';
+import {revealInventory} from './inventory.js';
+import {guide} from './guide-root.js';
 let guideView;
 {
-  const guide = document.getElementById('guide');
   const root = guide?.querySelector('[data-guide-search]');
   if (root) {
     const lifetime = new AbortController();
@@ -1067,6 +1133,7 @@ let guideView;
     // of the index, and a spoiler disclosure keeps only its summary.
     const skipped = '.back, .crumb, .on-map, .sr-only, .stock-count, .stock-badge, .stock-toggle, button:not(.stock-expand), ' +
       'dialog, label, noscript, script, select, style, svg, .side-progress, .side-state, .side-control, .side-tracker-list, ' +
+      '.inv-tools, .inv-empty, .inv-sources, .inv-notes, .inv-reach, .search-skip, ' +
       'template, textarea, [aria-hidden="true"], [role="status"]';
     const blocks = 'p, li, caption, summary, h1, h2, h3, h4, h5, h6, dt, dd, figcaption, blockquote';
     const fold = value => value.normalize('NFKD').replace(/\p{M}/gu, '').replace(/[‘’]/g, "'").toLowerCase();
@@ -1074,6 +1141,7 @@ let guideView;
     let chosen = '';
     let landing;
     let marked;
+    let watch;
 
     // The query outlives a reload or a return to this tab, like Kenzan's view
     // state. Without storage it lasts as long as the page.
@@ -1094,20 +1162,23 @@ let guideView;
       return !!spoiler && article.contains(spoiler) && element.closest('summary')?.parentElement !== spoiler;
     }
 
-    // Readable text nodes of scope in page order. With `from`, only those after
-    // it (and outside it). With `to`, only those before it.
+    // Readable text nodes in page order, each mapped to its uninterrupted run.
+    // A phrase may skip unindexed text, but a highlight must never paint it.
+    // With `from`, only nodes after it (and outside it). With `to`, only those before it.
     function readableNodes(article, scope, from, to) {
-      const nodes = [];
+      const nodes = new Map();
+      let run = 0;
       const walker = document.createTreeWalker(scope, NodeFilter.SHOW_TEXT);
       for (let node = walker.nextNode(); node; node = walker.nextNode()) {
         if (to && !(to.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_PRECEDING)) break;
         if (from && (from.contains(node) || !(from.compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING))) continue;
-        if (!excluded(node.parentElement, article)) nodes.push(node);
+        if (excluded(node.parentElement, article)) run++;
+        else nodes.set(node, run);
       }
       return nodes;
     }
     const readable = (element, article) =>
-      readableNodes(article, element).map(node => node.data).join('').replace(/\s+/g, ' ').trim();
+      [...readableNodes(article, element).keys()].map(node => node.data).join('').replace(/\s+/g, ' ').trim();
 
     // Folded text with each character's place in the page, the way the
     // presenter folds snippets. Separate blocks never run together.
@@ -1115,7 +1186,7 @@ let guideView;
       let text = '', block;
       const map = [];
       for (const node of nodes) {
-        const owner = node.parentElement.closest(blocks + ', td, th');
+        const owner = node.parentElement.closest(blocks + ', td, th, .inv-cell, .inv-shift');
         if (text && owner !== block && !text.endsWith(' ')) { text += ' '; map.push(undefined); }
         block = owner;
         for (const segment of node.data.matchAll(/\P{M}\p{M}*|\p{M}+/gu)) {
@@ -1136,35 +1207,93 @@ let guideView;
     const termsOf = query => [...new Set(fold(query).split(/\s+/)
       .map(word => word.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean))];
 
-    // The whole query where it appears as typed, else its longest word.
-    function firstMatch(text, terms) {
-      if (!terms.length) return -1;
-      const phrase = text.indexOf(terms.join(' '));
-      if (phrase >= 0) return phrase;
-      for (const term of [...terms].sort((left, right) => right.length - left.length)) {
-        const at = text.indexOf(term);
-        if (at >= 0) return at;
-      }
-      return -1;
+    // The query as a phrase of whole words, its words in order with no letter or digit either side
+    // (“Angel”, not “Archangel”; “3%”, not “33%”) and any punctuation typed at its ends (“100%”, not
+    // “100 yen”). First as typed, with the punctuation typed between the words (“Eager + Happy”, not
+    // “Eager, Happy”; “Mr. Zombie”), then with any spaces or punctuation between them (“Angel Michael”
+    // across a table's cells). Regular expressions for String.prototype.search and matchAll, which
+    // leave them as they were.
+    function phrasesOf(query) {
+      const folded = fold(query).trim();
+      const words = folded.split(/[^\p{L}\p{N}]+/u).filter(Boolean);
+      if (!words.length) return [];
+      const literal = part => part.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+      const edge = part => literal(part.replace(/\s+/g, ''));
+      const lead = edge(folded.match(/^[^\p{L}\p{N}]*/u)[0]), trail = edge(folded.match(/[^\p{L}\p{N}]*$/u)[0]);
+      const between = folded.slice(folded.search(/[\p{L}\p{N}]/u)).match(/[^\p{L}\p{N}]+(?=[\p{L}\p{N}])/gu) ?? [];
+      const typed = between.map(part => /^\s+$/.test(part) ? '\\s+' : '\\s*' + edge(part) + '\\s*');
+      const phrase = gaps => new RegExp('(?<![\\p{L}\\p{N}])' + lead +
+        words.map((word, index) => (index ? gaps[index - 1] : '') + word).join('') + trail + '(?![\\p{L}\\p{N}])', 'gu');
+      const exact = phrase(typed), loose = phrase(words.map(() => '[^\\p{L}\\p{N}]+'));
+      return exact.source === loose.source ? [exact] : [exact, loose];
     }
 
-    function rangesFor(nodes, terms) {
-      const {text, map} = foldNodes(nodes);
-      const ranges = [];
-      for (const term of terms) {
-        for (let at = text.indexOf(term); at >= 0; at = text.indexOf(term, at + term.length)) {
-          const first = map[at], last = map[at + term.length - 1];
-          if (!first || !last) continue;
-          const range = document.createRange();
-          range.setStart(first[0], first[1]);
-          range.setEnd(last[0], last[2]);
-          ranges.push(range);
+    // Search each possible landing separately. Cells in a row can form a phrase,
+    // but the last name in one row and the first in the next cannot. Prefer a
+    // whole phrase anywhere in the section before trying individual words.
+    function firstMatch(nodes, terms, phrases) {
+      if (!terms.length) return;
+      const groups = [];
+      let group;
+      for (const node of nodes.keys()) {
+        const element = node.parentElement;
+        const target = element.closest('tr') ?? element.closest(blocks) ?? element;
+        if (group?.target !== target) {
+          group = {target, nodes: []};
+          groups.push(group);
         }
+        group.nodes.push(node);
+      }
+      for (const entry of groups) entry.text = foldNodes(entry.nodes).text;
+      for (const phrase of phrases) {
+        const match = groups.find(entry => entry.text.search(phrase) >= 0);
+        if (match) return match.target;
+      }
+      const byLength = [...terms].sort((left, right) => right.length - left.length);
+      for (const term of [terms.join(' '), ...byLength]) {
+        const match = groups.find(entry => entry.text.includes(term));
+        if (match) return match.target;
+      }
+    }
+
+    // Keep a phrase together, including a wrapped name or adjacent table cells.
+    // Split only at omitted text such as the zero chances between two gifts.
+    function rangesFor(nodes, terms, phrases) {
+      const {text, map} = foldNodes(nodes.keys());
+      const ranges = [];
+      const append = (first, last) => {
+        const range = document.createRange();
+        range.setStart(first[0], first[1]);
+        range.setEnd(last[0], last[2]);
+        ranges.push(range);
+      };
+      const add = (at, end) => {
+        let first, last;
+        for (let i = at; i < end; i++) {
+          const point = map[i];
+          if (!point) continue;
+          if (last && nodes.get(last[0]) !== nodes.get(point[0])) {
+            append(first, last);
+            first = undefined;
+          }
+          first ??= point;
+          last = point;
+        }
+        if (first) append(first, last);
+      };
+      for (const phrase of phrases) {
+        for (const match of text.matchAll(phrase)) add(match.index, match.index + match[0].length);
+        if (ranges.length) return ranges;
+      }
+      for (const term of terms) {
+        for (let at = text.indexOf(term); at >= 0; at = text.indexOf(term, at + term.length)) add(at, at + term.length);
       }
       return ranges;
     }
 
     function unmark() {
+      watch?.disconnect();
+      watch = undefined;
       highlights?.delete('guide-search');
       if (!marked) return;
       const {target, added} = marked;
@@ -1183,8 +1312,109 @@ let guideView;
       const head = start.getBoundingClientRect();
       const withHeading = start !== target && box.bottom - head.top <= room * .75;
       const anchor = withHeading ? head : box;
-      const gap = withHeading || start === target ? 16 : Math.min(room * .2, 96);
-      guide.scrollTop += anchor.top - top - gap;
+      // The gap above shrinks to what the room leaves, so a landing that fits keeps its last line.
+      const spare = Math.max(0, room - (box.bottom - anchor.top));
+      const gap = Math.min(withHeading || start === target ? 16 : Math.min(room * .2, 96), spare);
+      let by = anchor.top - top - gap;
+      // Keep the first line of text and the first match together when they fit.
+      // If they are too far apart, the match takes priority over the start of the row.
+      const {line, mark} = box.height > room ? shown(target, room) : {};
+      if (line) {
+        const highest = top + Math.max(0, Math.min(room / 2, room - line.height - 8));
+        if (line.top - by > highest) by = line.top - highest;
+        const lowest = top + room - 8;
+        if (mark && mark.bottom - by > lowest) by = Math.min(mark.bottom - lowest, line.top - top);
+      }
+      guide.scrollTop += by;
+    }
+
+    // A stacked table hides its header row in narrow containers (guide.css). A match there lands on
+    // the table's caption, or the table, so the landing stays visible.
+    function visible(target) {
+      const head = target.closest('thead'), box = head?.getBoundingClientRect();
+      if (!box || (box.width > 1 && box.height > 1)) return target;
+      const table = head.closest('table');
+      return table.querySelector('caption') ?? table;
+    }
+
+    // Mark, reveal and focus the landing. Single letters would mark half the paragraph; keep them
+    // only when alone.
+    function place(target, start, article, terms, phrases) {
+      unmark();
+      const focusable = target.matches('a[href], button, input, select, summary, textarea, [tabindex]');
+      if (!focusable) target.tabIndex = -1;
+      target.setAttribute('data-guide-search-target', '');
+      const marks = rangesFor(readableNodes(article, target), terms.length > 1 ? terms.filter(term => term.length > 1) : terms, phrases);
+      marked = {target, added: !focusable, marks: marks.filter(range => target.contains(range.commonAncestorContainer))};
+      if (highlights && marks.length && typeof Highlight === 'function') highlights.set('guide-search', new Highlight(...marks));
+      reveal(target, start);
+      target.focus({preventScroll: true});
+      target.addEventListener('blur', () => { if (marked?.target === target) unmark(); }, {once: true, signal});
+      // While the landing keeps focus and the reader leaves the Guide alone, a resize (a narrower or
+      // shorter window, larger text: the article or the Guide changes size) keeps it in view, and a header row that hides when its table stacks hands
+      // the landing to the caption, so focus never sits on something the reader can't see. Leaving the
+      // landing (unmark), or a wheel, touch, click or key in the Guide, ends this, so it never undoes
+      // the reader's own scrolling.
+      if (typeof ResizeObserver === 'function') {
+        const follow = new AbortController();
+        const stop = () => {
+          observer.disconnect();
+          follow.abort();
+          if (watch === handle) watch = undefined;
+        };
+        const handle = {disconnect: stop};
+        const observer = new ResizeObserver(() => {
+          if (signal.aborted || marked?.target !== target || document.activeElement !== target) return stop();
+          const next = visible(target);
+          if (next !== target) place(next, next, article, terms, phrases);
+          else if (!inView(target)) reveal(target, target);
+        });
+        observer.observe(article);
+        observer.observe(guide);
+        for (const type of ['wheel', 'touchstart', 'pointerdown', 'keydown']) guide.addEventListener(type, stop, {passive: true, signal: follow.signal});
+        signal.addEventListener('abort', stop, {once: true, signal: follow.signal});
+        watch = handle;
+      }
+    }
+
+    // A tall landing keeps the same text in view on resize as on arrival.
+    function inView(target) {
+      const view = guide.getBoundingClientRect(), box = target.getBoundingClientRect();
+      const top = view.top + guide.clientTop + bar.offsetHeight, bottom = view.top + guide.clientTop + guide.clientHeight;
+      if (box.top >= top - 1 && box.bottom <= bottom + 1) return true;
+      if (box.height <= bottom - top) return false;
+      const {line, mark} = shown(target, bottom - top);
+      if (!line || line.top < top - 1 || line.bottom > bottom + 1 || line.top > top + (bottom - top) / 2) return false;
+      return !mark || mark.bottom - line.top > bottom - top || (mark.top >= top - 1 && mark.bottom <= bottom + 1);
+    }
+
+    // Pick the first match (highest, then leftmost), counting all its lines
+    // together. Use it as the starting line if only the match fits.
+    function shown(target, room) {
+      let mark;
+      for (const range of marked?.target === target ? marked.marks : []) {
+        const rects = [...range.getClientRects()].filter(rect => rect.width > 0 && rect.height > 0);
+        if (!rects.length) continue;
+        const box = {top: Math.min(...rects.map(rect => rect.top)), bottom: Math.max(...rects.map(rect => rect.bottom)), left: rects[0].left};
+        if (!mark || box.top < mark.top - 1 || (Math.abs(box.top - mark.top) <= 1 && box.left < mark.left)) mark = box;
+      }
+      const line = firstLine(target);
+      if (mark && line && mark.bottom - line.top > room && mark.bottom - mark.top <= room) {
+        return {line: {...mark, height: mark.bottom - mark.top}, mark};
+      }
+      return {line, mark};
+    }
+
+    // The box of the first line of text in an element: its first rendered, non-blank text.
+    function firstLine(element) {
+      const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+      const range = document.createRange();
+      for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+        if (!node.data.trim()) continue;
+        range.selectNodeContents(node);
+        const line = [...range.getClientRects()].find(rect => rect.width > 0 && rect.height > 0);
+        if (line) return line;
+      }
     }
 
     function land() {
@@ -1197,20 +1427,24 @@ let guideView;
       if (!h1) return;
       const name = readable(h1, article);
       const heading = title.startsWith(name + SECTION) ? title.slice(name.length + SECTION.length) : title===name?'':title;
-      const headings = [...article.querySelectorAll('h2')].filter(node => !excluded(node, article));
+      // A page with data-search-kind is one record from its title down, as
+      // guide-search.cjs indexes it, so its h2s do not end the search.
+      const headings = article.hasAttribute('data-search-kind') ? [] :
+        [...article.querySelectorAll('h2, [data-search-stop="true"]')].filter(node => !excluded(node, article));
       const start = (heading && headings.find(node => readable(node, article) === heading)) || h1;
       const end = start === h1 ? headings[0] : headings[headings.indexOf(start) + 1];
-      const terms = termsOf(query);
-      const {text, map} = foldNodes(readableNodes(article, article, start, end));
-      const at = firstMatch(text, terms);
-      let target = start;
-      if (at >= 0) {
-        const element = (map[at] ?? map.find(Boolean))[0].parentElement;
-        target = element.closest('tr') ?? element.closest(blocks) ?? element;
-      }
+      const terms = termsOf(query), phrases = phrasesOf(query);
+      // An exact section title starts at the heading, before any instructions
+      // that would be skipped by matching a word farther down the section.
+      const exactTitle = start !== h1 && fold(heading) === fold(query).trim().replace(/\s+/g, ' ');
+      const match = !exactTitle && firstMatch(readableNodes(article, article, start, end), terms, phrases);
+      // A match on a demon or Persona page's hidden tab opens that tab first, so it can be measured.
+      if (match) revealTab(match);
+      const target = match ? visible(match) : start;
       // Nothing more specific than the page app.js has already opened.
       if (target === h1 || !article.contains(target)) return;
       revealStock(target);
+      revealInventory(target);
       // A match inside a closed note opens it. A spoiler stays closed: only its
       // summary is searchable, and that shows while it is closed.
       let details = (target.matches('summary') ? target.parentElement : target).parentElement?.closest('details');
@@ -1218,17 +1452,7 @@ let guideView;
         if (!details.classList.contains('spoiler')) details.open = true;
         details = details.parentElement?.closest('details');
       }
-      unmark();
-      const focusable = target.matches('a[href], button, input, select, summary, textarea, [tabindex]');
-      if (!focusable) target.tabIndex = -1;
-      target.setAttribute('data-guide-search-target', '');
-      marked = {target, added: !focusable};
-      // Single letters would mark half the paragraph; keep them only when alone.
-      const marks = rangesFor(readableNodes(article, target), terms.length > 1 ? terms.filter(term => term.length > 1) : terms);
-      if (highlights && marks.length && typeof Highlight === 'function') highlights.set('guide-search', new Highlight(...marks));
-      reveal(target, start);
-      target.focus({preventScroll: true});
-      target.addEventListener('blur', () => { if (marked?.target === target) unmark(); }, {once: true, signal});
+      place(target, start, article, terms, phrases);
     }
 
     guideView = {
@@ -1240,7 +1464,8 @@ let guideView;
         landing = undefined;
         let key = hash.slice(1);
         try { key = decodeURIComponent(key); } catch {}
-        const article = [...guide.querySelectorAll('article[data-page]')].find(node => node.dataset.page === key);
+        // A shelved page is still in its template here; app.js places that same node as it routes.
+        const article = [...guide.querySelectorAll('article[data-page]')].find(node => node.dataset.page === key) ?? peekShelved(key);
         if (!article) return;
         // app.js focuses the article heading once it has routed. The timer
         // covers a route that ends without moving focus.
@@ -1259,6 +1484,35 @@ let guideView;
       if (landing && event.target === landing.article.querySelector('h1')) queueMicrotask(land);
     }, {signal});
     window.addEventListener('pagehide', event => { if (!event.persisted) lifetime.abort(); }, {signal});
+    // Reserve room for the bar and focus ring when the browser reveals article
+    // content (guide.css). The sticky controls themselves are already in view.
+    if (typeof ResizeObserver === 'function') {
+      const padding = new ResizeObserver(() => { guide.style.setProperty('--guide-bar-clearance', bar.offsetHeight + 8 + 'px'); });
+      padding.observe(bar);
+      signal.addEventListener('abort', () => {
+        padding.disconnect();
+        guide.style.removeProperty('--guide-bar-clearance');
+      }, {once: true});
+    }
+    // When a link stacks its name below a picture, native focus scrolling
+    // can show only the picture. Give the text priority if the link is taller
+    // than the usable space. Leave ordinary links and pointer clicks alone.
+    guide.addEventListener('focusin', ({target}) => {
+      if (!target.matches('article a[href]:focus-visible')) return;
+      const top = bar.getBoundingClientRect().bottom, bottom = guide.getBoundingClientRect().bottom;
+      if (target.getBoundingClientRect().height <= bottom - top) return;
+      const range = document.createRange(), walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
+      const lines = [];
+      while (walker.nextNode()) {
+        if (!walker.currentNode.data.trim()) continue;
+        range.selectNodeContents(walker.currentNode);
+        for (const rect of range.getClientRects()) if (rect.width && rect.height) lines.push(rect);
+      }
+      if (!lines.length) return;
+      const first = lines[0], last = lines.at(-1);
+      const end = last.bottom - first.top <= bottom - top ? last.bottom : first.bottom;
+      if (first.top < top || end > bottom) guide.scrollTop += first.top - top - Math.max(0, (bottom - top - (end - first.top)) / 2);
+    }, {signal});
     signal.addEventListener('abort', () => {
       clearTimeout(landing?.timer);
       landing = undefined;

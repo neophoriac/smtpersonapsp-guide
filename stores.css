@@ -42,6 +42,8 @@
   content:""; width:1rem; height:1rem; flex:none;
   background:var(--plum); mask:url("assets/icons/place.svg") center/contain no-repeat;
 }
+.store-locations a.guide-link::before { display:none; }
+.store-locations a.guide-link svg { flex:none; }
 .store-milestone .store-locations { padding-left:0; }
 .store-milestone .store-locations a::before { display:none; }
 .store-milestone h3 a { display:inline-block; padding:.55rem 0; }

@@ -19,7 +19,11 @@
     catch{apply(root.dataset.guideTheme);}
   }
   restore();
-  document.addEventListener('DOMContentLoaded',()=>{
+  // The button sits in the Guide's toolbar, which is out of the document
+  // while the map shows (guide-root.js). Find it when parsing ends:
+  // the document turns interactive before any module script runs. The
+  // reference stays valid while the Guide is out.
+  function connect(){
     button=document.querySelector('[data-guide-appearance]');
     if(!button)return;
     apply(root.dataset.guideTheme);
@@ -28,7 +32,9 @@
       apply(next);
       try{localStorage.setItem(key,next);}catch{/* Keep the choice for this page. */}
     },{signal});
-  },{once:true,signal});
+  }
+  if(document.readyState==='loading')document.addEventListener('readystatechange',connect,{once:true,signal});
+  else connect();
   window.addEventListener('storage',event=>{
     if(event.key===key||event.key===null)restore();
   },{signal});

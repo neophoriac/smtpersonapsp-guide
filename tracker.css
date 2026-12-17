@@ -50,7 +50,7 @@
 #guide [data-page=tracker] { max-width:54rem; overflow-wrap:anywhere; }
 #guide [data-page=tracker].receiving .save-connect { outline:3px dashed var(--plum); outline-offset:4px; }
 #guide [data-page=tracker] .lead { max-width:65ch; font-size:1.14rem; }
-.save-connect { background:var(--nav); padding:1rem 1.2rem; border-radius:14px; }
+.save-connect { background:var(--nav); border-radius:14px; }
 .save-connect details { margin-top:.7rem; }
 #guide .track-section { margin:2rem 0 0; }
 #guide .track-section h2 { font:400 1.75rem/1.26 var(--display-font); padding-bottom:.6rem; border-bottom:1px solid var(--hairline); margin-bottom:.85rem; }
@@ -140,11 +140,17 @@
   #guide .story-short { display:block; }
 }
 @container guide-topbar (width < 32rem) {
-  #guide .story-control { position:static; max-width:min(52%,100% - 10.25rem); }
+  /* Reserve space for both toolbar buttons and the search field. */
+  #guide .story-control { position:static; max-width:min(52%,100% - 206px); }
   #story-panel { inset-inline:var(--guide-page-gutter); top:calc(100% - .1rem); width:auto; }
-  #guide .story-chip { padding:.2rem .5rem; gap:.3rem; }
+  #guide .story-chip { padding:.2rem min(.5rem,10px); gap:min(.3rem,6px); }
   #guide .story-chip .story-short { white-space:normal; line-height:1.16; text-wrap:balance; }
-  /* Keep the full checkpoint in the accessible name and its panel. */
+  /* During search, fit the short label and its arrow or count to their
+     contents. Keep the full checkpoint in the accessible name and panel. */
+  #guide .guide-topbar:has(.guide-search:focus-within,.guide-search input:not(:placeholder-shown)) .story-control {
+    flex:none; max-width:none;
+  }
+  #guide .story-chip .reward-count { font-size:.94em; min-width:1.45em; height:1.45em; padding-inline:.18em; }
   #guide .guide-topbar:has(.guide-search:focus-within,.guide-search input:not(:placeholder-shown)) .story-prefix {
     display:block; font-weight:700; color:var(--plum);
   }
@@ -157,17 +163,22 @@
   /* Search budgets height from the input, but this popup now spans the bar. */
   #guide .guide-search-results[data-placement=below] { inset-block-start:calc(100% - .15rem); }
   #guide .guide-search-results[data-placement=above] { inset-block-end:calc(100% - .15rem); }
-  #guide .guide-search-input { padding-inline:.45rem; gap:.32rem; }
+  #guide .guide-search-input { padding-inline:min(.45rem,9px); gap:min(.32rem,6px); }
+  #guide .guide-search-clear { max-inline-size:44px; max-block-size:44px; padding:min(.3rem,8px); }
 }
 @container guide-topbar (width < 23rem) {
   #guide .guide-search-input:has(input:not(:placeholder-shown)) > svg { display:none; }
 }
+/* Leave room for enlarged query text and Clear on the smallest phones. */
+@container guide-topbar (width < 16rem) and (width < 360px) {
+  #guide .story-chip { padding-inline:5px; }
+  #guide .guide-topbar:has(.guide-search:focus-within,.guide-search input:not(:placeholder-shown)) .story-chip svg { display:none; }
+}
 @media (width <= 23rem) {
-  #guide .guide-topbar { --guide-page-gutter:.875rem; column-gap:.375rem; }
+  #guide .guide-topbar { --guide-page-gutter:min(.875rem,16px); column-gap:min(.375rem,8px); }
 }
 @media (width <= 48rem) {
   #story-panel { max-height:calc(100dvh - 9.5rem - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
-  #guide .save-connect { padding:.8rem 1rem; }
   #guide .save-actions .save-btn { flex:1 1 auto; }
 }
 @media (height < 30rem) {

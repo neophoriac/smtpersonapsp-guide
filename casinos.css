@@ -1,0 +1,23 @@
+/* Judgment 1999 pages. Tables reuse .stock-table and .stock-item from stores.css. */
+#guide .casino-links { padding-left:0; margin:-.5rem 0 1.5rem; }
+#guide article > h4 { margin:1.25rem 0 .4rem; font-size:1.05rem; line-height:1.3; text-wrap:balance; }
+#guide article > .stock-table { margin-block:.4rem 1rem; overflow-wrap:anywhere; }
+.casino-board :is(th,td):first-child { width:6.5rem; }
+.casino-board :is(th,td):last-child:not(:first-child) { width:36%; }
+.casino-where :is(th,td) { vertical-align:top; }
+.casino-where :is(th,td):first-child { width:14rem; }
+.casino-where :is(th,td):last-child:not(:first-child) { width:auto; text-align:left; font-variant-numeric:normal; }
+@container (width < 35rem) {
+  .casino-where :is(th,td):first-child { width:38%; }
+}
+.casino-sets { margin-block:.25rem 1rem; }
+.casino-sets dt { font-weight:650; color:var(--plum); }
+.casino-sets dd { margin:.15rem 0 .8rem; }
+/* The open map sidebar can leave as little room as a phone. Keep the
+   sprite and prize name together between the tries and bonus columns. */
+@container (width < 26rem) {
+  .casino-board :is(th,td) { padding-inline:.25rem; }
+  .casino-board :is(th,td):first-child { width:22%; }
+  .casino-board :is(th,td):last-child:not(:first-child) { width:34%; }
+  .casino-board .stock-item { --size:1.375rem; gap:.375rem; }
+}

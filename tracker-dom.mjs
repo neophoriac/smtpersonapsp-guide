@@ -11,7 +11,6 @@ export function link(text,hash){
 }
 export const mapLink=place=>link(place.label,'map='+place.world+'&pin='+place.id);
 
-// Keep the same data attributes, input semantics and progress values in all layouts.
 export function button(key,value,label,style='board-action'){
   const el=node('button',label,style);
   el.type='button';

@@ -44,8 +44,18 @@ export function routeScope(state,both=false){
     // object, party or story bits as evidence for the missing route.
     return archived.find(run=>run.history===owner)||(current||state.routeSlots?missing:state);
   }
+  // Evaluate alternatives against their own slot even with both lists open.
+  // A gallery unlock can belong to another run and never selects a branch.
+  const branch=owner=>{
+    const data=source(owner).data;
+    return committedRoute(data)===owner?data:null;
+  };
+  const sebecSlot=branch('sebec'),snowSlot=branch('snow');
+  const sebecFlag=n=>hasBit(sebecSlot?.flags,n);
+  const snowFlag=n=>hasBit(snowSlot?.flags,n);
+  const short=sebecFlag(0x54)&&!sebecFlag(0x53);
+  const passed=sebecFlag(0x53)&&!sebecFlag(0x54);
   const set=n=>hasBit(state.data?.flags,n);
-  const short=route==='sebec'&&set(0x54)&&!set(0x53);
   const lateCity=set(0x6e)||set(0x24d);
   const snow=route==='snow';
   // Room 339 takes the place of Toro's pair. In room 354 either chest
@@ -54,21 +64,22 @@ export function routeScope(state,both=false){
   const alternate=snow&&set(0x14f);
   const trap=snow&&set(0xd3)&&!set(0x163);
   const shardLimit=12-Number(alternate)-Number(trap);
-  const shardCount=Array.from({length:12},(_,i)=>set(0xad+i)).filter(Boolean).length;
-  const possible=shardCount+(set(0x92)&&!set(0x150)?2:0);
-  const failed=snow&&set(0x94)&&!set(0x95)&&possible<8;
-  const continuing=snow&&(set(0x95)||shardCount>=8);
+  const shardCount=Array.from({length:12},(_,i)=>snowFlag(0xad+i)).filter(Boolean).length;
+  const possible=shardCount+(snowFlag(0x92)&&!snowFlag(0x150)?2:0);
+  const failed=snowFlag(0x94)&&!snowFlag(0x95)&&possible<8;
+  const continuing=snowFlag(0x95)||shardCount>=8;
+  const branches={short,passed,spared:sebecFlag(0x46),fought:sebecFlag(0x63),failed,continuing};
   const noSpiegel=failed||shardLimit<12||snow&&set(0x95)&&!set(0x12f);
   const rival=set(0x28)||set(0x29)||set(0x2a);
   function reward(rule){
+    if(short&&(/^reward-12(1[6-9]|2[0-2])-/.test(rule.id)||rule.excluded?.any?.includes(0x54)))return false;
+    if(failed&&/^reward-(406|416|778|804)-/.test(rule.id))return false;
     if(!route)return true;
     if(matches(state.data,rule.excluded))return false;
     const id=rule.id;
     if(route==='sebec'){
-      if(short&&/^reward-12(1[6-9]|2[0-2])-/.test(id))return false;
       if(id==='reward-51-16-7'&&!set(0x29)&&(set(0x28)||set(0x2a)||set(0x35)))return false;
     }else{
-      if(failed&&/^reward-(406|416|778|804)-/.test(id))return false;
       if(noSpiegel&&/^reward-(406|804)-/.test(id))return false;
       if(toro&&id==='reward-339-7-6')return false;
       if(alternate&&id==='reward-219-11-3')return false;
@@ -79,36 +90,36 @@ export function routeScope(state,both=false){
   }
   function activity(a){
     if(!available(eventRoute(a)))return false;
-    if(short&&['mikage-ruins','alice','alaya-rewards'].includes(a.id))return false;
+    if(short&&(['mikage-ruins','alaya-rewards'].includes(a.id)||a.id==='alice'&&!both))return false;
     if(route==='sebec'&&a.id==='recruiting-reiji'&&!set(0x35)&&(rival||set(0x12)&&!set(0x13)))return false;
-    if(route==='sebec'&&a.id==='alternate-battles'&&set(0x53)&&set(0x46))return false;
+    if(a.id==='alternate-battles'&&passed&&branches.spared)return false;
     if(failed&&['ambrosia-exchanges','raiho-ride','masked-girl'].includes(a.id))return false;
     if(noSpiegel&&a.id==='spiegel-gear')return false;
     return true;
   }
   function step(id,key){
-    if(route==='sebec'){
-      if(id==='alternate-battles'&&((key==='bear'&&set(0x53))||(key==='hariti'&&set(0x46))))return false;
-      if(id==='alaya-rewards'&&key==='hariti'&&set(0x63))return false;
-    }
+    if(id==='alternate-battles'&&((key==='bear'&&passed)||(key==='hariti'&&branches.spared)))return false;
+    if(id==='alaya-rewards'&&key==='hariti'&&branches.fought)return false;
     if(failed&&id==='snow-gifts'&&key==='friend')return false;
     return true;
   }
   function movie(i){
     if(!available(movieRoute(i)))return false;
-    if(short&&i>10)return false;
+    if(short&&i>10&&i<20)return false;
     if(continuing&&i===39||failed&&i>=40)return false;
     if(snow&&i>=27&&i<=38&&i>26+shardLimit)return false;
     return true;
   }
   function box(entry){
     const bit=entry.bit;
+    if(bit>=297&&bit<=300&&(snowSlot?.evidence?.five||snowSlot?.evidence?.six))return false;
     return available(boxRoute(bit))&&!(short&&bit>=86&&bit<=107)&&!(failed&&bit>=354&&bit<=365);
   }
   function card(i){
+    if(both)return true;
     if(state.data?.spellCards?.[i])return true;
     if(short)return !shortMissing.has(i+1)&&(lateCity||!lateCityOnly.has(i+1));
     return !failed||!frozenMissing.has(i+1);
   }
-  return {current,route,both,runs,available,source,box,reward,activity,step,movie,card,shardLimit};
+  return {current,route,both,runs,available,source,box,reward,activity,step,movie,card,shardLimit,branches};
 }

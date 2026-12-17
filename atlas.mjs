@@ -89,6 +89,7 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
   const lifetime = new AbortController();
   let items = [], heights = [], offsets = [0], mounted = /* @__PURE__ */ new Map();
   let frame, disposed = false, rebuild = false, remeasured = false, reset = false, columnCount = 1;
+  let resized = false, lastFocus, placed;
   const spacer = document2.createElement("li");
   spacer.setAttribute("role", "presentation");
   spacer.setAttribute("aria-hidden", "true");
@@ -98,6 +99,18 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
   list.style.position = "relative";
   spacer.style.gridColumn = "1 / -1";
   const estimate = () => Math.max(24, Number(estimateHeight()) || 64);
+  const paneHeight = () => scroller.clientHeight || estimate() * 6;
+  function changeColumns(count3) {
+    columnCount = count3;
+    heights = new Array(items.length);
+    for (const row of mounted.values()) row.style.width = `${100 / columnCount}%`;
+    for (const [index, row] of mounted) {
+      const height = row.getBoundingClientRect().height;
+      if (height > 0) heights[index] = height;
+    }
+    rebuild = true;
+    remeasured = false;
+  }
   function refreshOffsets() {
     offsets = new Array(items.length + 1);
     offsets[0] = 0;
@@ -134,7 +147,7 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
     return index < items.length ? { index, offset: offsets[index], scrollTop } : void 0;
   }
   function schedule() {
-    if (!disposed && frame === void 0) frame = window2.requestAnimationFrame(render);
+    if (!disposed && frame === void 0) frame = window2.requestAnimationFrame(() => render());
   }
   const resize = new window2.ResizeObserver((entries) => {
     if (disposed) return;
@@ -154,23 +167,49 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
       schedule();
     }
   });
-  const viewportResize = new window2.ResizeObserver(schedule);
-  function render() {
+  const viewportResize = new window2.ResizeObserver(() => {
+    if (disposed) return;
+    resized = true;
+    schedule();
+  });
+  function focusWasVisible(target) {
+    if (!lastFocus || lastFocus.target !== target) return false;
+    const start = lastFocus.top - scroller.scrollTop;
+    return start >= -1 && start < lastFocus.pane;
+  }
+  function measureFocus(target, row, listTop) {
+    const index = Number(row.dataset.virtualIndex);
+    let top = listTop + offsets[index];
+    const box2 = target.getBoundingClientRect();
+    if (target !== row && box2.height) {
+      top += box2.top - row.getBoundingClientRect().top;
+    }
+    const height = box2.height || heights[index] || estimate();
+    return { target, top, bottom: top + height, pane: paneHeight() };
+  }
+  function render(reveal) {
     if (frame !== void 0) window2.cancelAnimationFrame(frame);
     frame = void 0;
     if (disposed) return;
+    const active = document2.activeElement;
+    const focused = active?.closest?.("[data-virtual-index]");
+    const focusedIndex = focused?.parentElement === list ? Number(focused.dataset.virtualIndex) : void 0;
     const nextColumns = Math.max(1, Math.floor(Number(columns()) || 1));
-    if (nextColumns !== columnCount) {
-      columnCount = nextColumns;
-      heights = new Array(items.length);
-      rebuild = true;
-      remeasured = false;
-    }
+    const regroup = nextColumns !== columnCount;
+    const reflow = resized || remeasured || regroup;
+    if (placed && (placed.target !== active || Math.abs(scroller.scrollTop - placed.scrollTop) >= 1)) placed = void 0;
+    const follow = reflow && reveal === void 0 && focusWasVisible(active);
+    const sat = follow ? {
+      start: lastFocus.top - scroller.scrollTop,
+      whole: Boolean(placed) || lastFocus.bottom - scroller.scrollTop <= lastFocus.pane + 1
+    } : void 0;
+    resized = false;
+    if (regroup) changeColumns(nextColumns);
     if (rebuild) {
       const anchor = remeasured && !reset ? scrollAnchor() : void 0;
       refreshOffsets();
-      const shift = anchor ? offsets[anchor.index] - anchor.offset : 0;
-      if (Math.abs(shift) >= 0.5) scroller.scrollTop = anchor.scrollTop + shift;
+      const shift2 = anchor ? offsets[anchor.index] - anchor.offset : 0;
+      if (Math.abs(shift2) >= 0.5) scroller.scrollTop = anchor.scrollTop + shift2;
     }
     remeasured = false;
     if (reset) {
@@ -178,13 +217,24 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
       reset = false;
     }
     const listTop = listOffset();
+    if (focusedIndex === void 0) lastFocus = void 0;
+    else if (reflow || lastFocus?.target !== active) {
+      lastFocus = measureFocus(active, focused, listTop);
+      if (follow) {
+        scroller.scrollTop = scrollToKeep(lastFocus, sat);
+        if (placed) placed.scrollTop = scroller.scrollTop;
+      }
+    }
+    if (reveal !== void 0) {
+      const end2 = Math.min(items.length, (Math.floor(reveal / columnCount) + 1) * columnCount);
+      scroller.scrollTop = scrollForBox(listTop + offsets[reveal], listTop + offsets[end2]);
+    }
     const top = Math.max(0, scroller.scrollTop - listTop);
-    const height = scroller.clientHeight || estimate() * 6;
+    const height = paneHeight();
     const start = Math.max(0, Math.floor(indexAt(top) / columnCount) * columnCount - overscan * columnCount);
     const end = Math.min(items.length, (Math.floor(indexAt(top + height) / columnCount) + 1 + overscan) * columnCount);
     const wanted = new Set(Array.from({ length: Math.max(0, end - start) }, (_, index) => start + index));
-    const focused = document2.activeElement?.closest?.("[data-virtual-index]");
-    if (focused?.parentElement === list) wanted.add(Number(focused.dataset.virtualIndex));
+    if (focusedIndex !== void 0) wanted.add(focusedIndex);
     for (const [index, row] of mounted) if (!wanted.has(index)) {
       resize.unobserve(row);
       row.remove();
@@ -204,6 +254,7 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
         row.style.position = "absolute";
         row.style.insetInlineStart = "0";
         row.style.top = "0";
+        row.style.width = `${100 / columnCount}%`;
         row.style.margin = "0";
         row.style.boxSizing = "border-box";
         const following = [...mounted].filter(([other]) => other > index).sort(([left], [right]) => left - right)[0]?.[1];
@@ -211,12 +262,12 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
         list.insertBefore(row, following ?? null);
         resize.observe(row);
       }
-      row.style.width = `${100 / columnCount}%`;
       row.style.transform = `translate(${index % columnCount * 100}%, ${offsets[index]}px)`;
     }
   }
   function setItems(next, { resetScroll = false } = {}) {
     if (disposed) return;
+    lastFocus = placed = void 0;
     items = next;
     heights = new Array(items.length);
     rebuild = true;
@@ -229,16 +280,21 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
     mounted.clear();
     render();
   }
+  function scrollForBox(top, bottom) {
+    const height = paneHeight();
+    if (bottom - top > height || top < scroller.scrollTop) return top;
+    return Math.max(scroller.scrollTop, bottom - height);
+  }
+  function scrollToKeep({ top, bottom }, { start, whole }) {
+    const pane = paneHeight(), height = bottom - top;
+    if (whole) return height > pane ? top : Math.min(top, Math.max(bottom - pane, top - start));
+    if (start < pane) return top - start;
+    return height > pane ? top : bottom - pane;
+  }
   function revealIndex(index) {
     if (disposed || !items.length) return false;
     index = Math.max(0, Math.min(items.length - 1, index));
-    if (rebuild) refreshOffsets();
-    const listTop = listOffset();
-    const top = listTop + offsets[index];
-    const bottom = listTop + offsets[Math.min(items.length, (Math.floor(index / columnCount) + 1) * columnCount)];
-    if (top < scroller.scrollTop) scroller.scrollTop = top;
-    else if (bottom > scroller.scrollTop + scroller.clientHeight) scroller.scrollTop = bottom - scroller.clientHeight;
-    render();
+    render(index);
     return mounted.get(index);
   }
   function focusIndex(index, selector = "button, a, input, [tabindex]") {
@@ -246,6 +302,7 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
     if (!row) return false;
     const target = row.matches(selector) ? row : row.querySelector(selector);
     target?.focus({ preventScroll: true });
+    if (target && document2.activeElement === target) placed = { target, scrollTop: scroller.scrollTop };
     return Boolean(target);
   }
   function destroy() {
@@ -262,12 +319,17 @@ function createWindowedList({ list, scroller = list, signal, renderRow, estimate
     mounted.clear();
     items = heights = [];
     offsets = [0];
+    lastFocus = placed = void 0;
   }
   try {
     if (signal?.aborted) destroy();
     else {
       list.replaceChildren(spacer);
       scroller.addEventListener("scroll", schedule, { passive: true, signal: lifetime.signal });
+      list.addEventListener("focusin", (event) => {
+        const row = event.target.closest("[data-virtual-index]");
+        if (row?.parentElement === list) lastFocus = measureFocus(event.target, row, listOffset());
+      }, { signal: lifetime.signal });
       list.addEventListener("focusout", schedule, { signal: lifetime.signal });
       signal?.addEventListener("abort", destroy, { once: true });
       viewportResize.observe(scroller);
@@ -1371,9 +1433,15 @@ var SelectionContent = class {
       headings.append(column);
     }
     const body = table.createTBody();
-    for (const { name, price, priceText, note } of section.items) {
+    for (const { name, price, priceText, note, anchor } of section.items) {
       const row = body.insertRow(), item = row.insertCell();
-      item.textContent = name;
+      const href = anchor && this.#guideHref(anchor);
+      if (href) {
+        const link = this.#document.createElement("a");
+        link.href = href;
+        link.textContent = name;
+        item.append(link);
+      } else item.textContent = name;
       if (note) {
         const condition = this.#document.createElement("small");
         condition.textContent = note;
@@ -1608,8 +1676,8 @@ var SelectionContent = class {
     for (const { place, tile } of entrances) {
       const button = this.#document.createElement("button");
       button.type = "button";
-      const area = tile?.shortLabel ?? tile?.label;
-      button.textContent = `View ${name}${area ? " in " + area : ""}${entrances.length > 1 ? " · " + place.name : ""}`;
+      const area2 = tile?.shortLabel ?? tile?.label;
+      button.textContent = `View ${name}${area2 ? " in " + area2 : ""}${entrances.length > 1 ? " · " + place.name : ""}`;
       if (!this.#listen(button, "click", () => this.#emit({ kind: "open-place", place }))) return;
       actions2.append(button);
     }
@@ -2077,8 +2145,8 @@ function findCollectibleSelection(places, collectibleTypes, id) {
   const place = places.find((item) => collectibleTypes.has(item.type) && (item.id === id || item.entries?.some((entry) => collectibleEntryKey(item, entry) === id) || item.pickup && collectibleEntryKey(item, item.pickup) === id));
   return { place, entry: place?.entries?.find((entry) => collectibleEntryKey(place, entry) === id) };
 }
-function findLocationSelection(locations, { aliases, location: location2, area, street }) {
-  return location2 ? locations.get(location2) ?? locations.get(aliases?.[location2]) : area ? locations.get("area:" + area) ?? locations.get("district:" + area) : street ? locations.get("street:" + street) : void 0;
+function findLocationSelection(locations, { aliases, location: location2, area: area2, street }) {
+  return location2 ? locations.get(location2) ?? locations.get(aliases?.[location2]) : area2 ? locations.get("area:" + area2) ?? locations.get("district:" + area2) : street ? locations.get("street:" + street) : void 0;
 }
 function selectionLinkTarget(selection, places) {
   if (selection.userPin !== void 0) return void 0;
@@ -3686,6 +3754,24 @@ var SelectionStore = class {
     this.#clearTargets();
     return true;
   }
+  /** What the getters would read after clearTargets(), without changing
+   * anything, so callers can prepare for a card closing. */
+  clearedTargetsView() {
+    if (this.#disposed) return void 0;
+    return Object.freeze({
+      questSelection: void 0,
+      route: void 0,
+      place: void 0,
+      location: void 0,
+      collectibleEntry: void 0,
+      cluster: void 0,
+      userPin: void 0,
+      focusPlace: false,
+      guided: false,
+      linkedRouteStep: this.#linkedStep,
+      spotlight: this.#spotlight
+    });
+  }
   clearSpotlight() {
     if (this.#disposed) return false;
     this.#spotlight = void 0;
@@ -4805,8 +4891,12 @@ var MobileSelectionSheet = class {
         { translate: translate(0), offset: 1 }
       ], { duration: 900 });
       this.#hintAnimation = animation;
+      this.#panel.setAttribute("data-sheet-hinting", "");
       animation.finished.then(() => {
-        if (this.#hintAnimation === animation) this.#hintAnimation = void 0;
+        if (this.#hintAnimation === animation) {
+          this.#hintAnimation = void 0;
+          this.#panel?.removeAttribute("data-sheet-hinting");
+        }
       }, () => {
       });
     }, 400);
@@ -4816,6 +4906,7 @@ var MobileSelectionSheet = class {
     this.#hintTimer = void 0;
     this.#hintAnimation?.cancel();
     this.#hintAnimation = void 0;
+    this.#panel?.removeAttribute("data-sheet-hinting");
     if (consume) this.#hintedKey = this.#key;
   }
   #makeInert(node) {
@@ -5024,24 +5115,24 @@ var HoverLabelPresenter = class {
 };
 
 // coordinates.js
-function areaPointToWorld(area, point) {
-  return { x: area.x + point.x * area.w, y: area.y + point.y * area.h };
+function areaPointToWorld(area2, point) {
+  return { x: area2.x + point.x * area2.w, y: area2.y + point.y * area2.h };
 }
 function worldToAreaPoint(world, areas) {
   const x = world?.x, y = world?.y;
   if (typeof x !== "number" || typeof y !== "number" || !Number.isFinite(x) || !Number.isFinite(y)) return void 0;
-  for (const area of areas) {
-    if (![area.x, area.y, area.w, area.h].every(Number.isFinite) || !(area.w > 0 && area.h > 0) || x < area.x || y < area.y || x > area.x + area.w || y > area.y + area.h) continue;
+  for (const area2 of areas) {
+    if (![area2.x, area2.y, area2.w, area2.h].every(Number.isFinite) || !(area2.w > 0 && area2.h > 0) || x < area2.x || y < area2.y || x > area2.x + area2.w || y > area2.y + area2.h) continue;
     return {
-      area: area.id,
-      x: Math.min(1, Math.max(0, (x - area.x) / area.w)),
-      y: Math.min(1, Math.max(0, (y - area.y) / area.h))
+      area: area2.id,
+      x: Math.min(1, Math.max(0, (x - area2.x) / area2.w)),
+      y: Math.min(1, Math.max(0, (y - area2.y) / area2.h))
     };
   }
   return void 0;
 }
-function areaLabelToWorld(area, point) {
-  return [Number((area.x + point[0] * area.w).toFixed(2)), Number((area.y + point[1] * area.h).toFixed(2))];
+function areaLabelToWorld(area2, point) {
+  return [Number((area2.x + point[0] * area2.w).toFixed(2)), Number((area2.y + point[1] * area2.h).toFixed(2))];
 }
 function worldToViewport(pose, point) {
   return { x: pose.x + point.x * pose.scale, y: pose.y + point.y * pose.scale };
@@ -5102,6 +5193,13 @@ function groupNearbyQuestMarkers(entries, scale, distance) {
 }
 
 // semantic-marker-model.js
+var placeHistoryLimit = 4;
+var noPlaceGroups = /* @__PURE__ */ new Map();
+function placeFocus({ selection, focus }) {
+  const quest = focus ? selection.questSelection?.quest : void 0;
+  const place = focus && selection.focusPlace ? selection.place : void 0;
+  return { place, focused: Boolean(quest || place) };
+}
 function semanticCommandKey(value) {
   function typed(item) {
     if (item === void 0) return ["undefined"];
@@ -5122,8 +5220,11 @@ var SemanticMarkerModel = class {
   #browserIndex;
   #placeIds = /* @__PURE__ */ new Set();
   #placeMembership;
-  #placeCache;
-  #placeGroups = /* @__PURE__ */ new Map();
+  // Recent complete place payloads, most recently used first; the first is the
+  // current one. Closing a focused card, selecting another place or zooming
+  // back often returns to one of them.
+  #placeHistory = [];
+  #sharedPoints;
   #clusterScale;
   #dynamicRecords = [];
   #questOverview;
@@ -5185,6 +5286,10 @@ var SemanticMarkerModel = class {
   }
   get placesDirty() {
     return this.#placesDirty;
+  }
+  /** Whether a focused quest or place card limits the place payload. */
+  focusesPlaces(input) {
+    return !this.#disposed && placeFocus(input).focused;
   }
   get expandedGroup() {
     return this.#expanded;
@@ -5277,11 +5382,35 @@ var SemanticMarkerModel = class {
     const band = this.#placeCache?.eligibility;
     return Boolean(band && scale >= band.min && scale < band.max);
   }
+  get #placeCache() {
+    return this.#placeHistory[0];
+  }
+  get #placeGroups() {
+    return this.#placeHistory[0]?.groups ?? noPlaceGroups;
+  }
+  // Selection changes a place payload only by keeping the selected place out
+  // of a coincident group. A place alone at its authored point in its artwork
+  // produces the same payload whether or not it is selected. Coincidence is
+  // whatever groupCoincidentMarkers joins, so both use one definition.
+  #isolationKey(selectedPlace) {
+    if (!selectedPlace) return void 0;
+    if (!this.#sharedPoints) {
+      const shared = /* @__PURE__ */ new Set();
+      const entries = this.#data.places.map((place) => ({ place, area: place.area, x: place.x, y: place.y }));
+      for (const group of groupCoincidentMarkers(entries)) {
+        if (group.length > 1) for (const { place } of group) shared.add(place);
+      }
+      this.#sharedPoints = shared;
+    }
+    return this.#sharedPoints.has(selectedPlace) ? selectedPlace : void 0;
+  }
+  #adoptPlaceCache(cache) {
+    this.#placeHistory = [cache, ...this.#placeHistory.filter((item) => item !== cache)].slice(0, placeHistoryLimit);
+  }
   #placeCandidates({ selection, filter, focus, layers }) {
     const { places, browseMode, collectibleTypes, settings, placeProgress } = this.#data;
-    const focusedQuest = focus ? selection.questSelection?.quest : void 0;
-    const focusedPlace = focus && selection.focusPlace ? selection.place : void 0;
-    const focused = Boolean(focusedQuest || focusedPlace), candidates = [], isCollected = this.#isCollected;
+    const { place: focusedPlace, focused } = placeFocus({ selection, focus });
+    const candidates = [], isCollected = this.#isCollected;
     for (const [index, place] of places.entries()) {
       if (focused && place !== focusedPlace) continue;
       if (!browseMode && filter.hideCompleted && place !== selection.place && collectibleTypes.has(place.type)) {
@@ -5299,93 +5428,132 @@ var SemanticMarkerModel = class {
     }
     return candidates;
   }
-  preparePlaces(input) {
-    if (this.#disposed) return void 0;
+  // What selects a place payload: ordered membership, isolation and the scale
+  // whose eligibility band it must fall in.
+  #placeRequest(input) {
     const candidates = this.#placeCandidates(input);
     if (this.#disposed) return void 0;
     const membership = candidates.map((item) => item.collected ? item.index + "c" : item.index).join(",");
+    const selectedPlace = input.selection.place;
+    return {
+      candidates,
+      membership,
+      selectedPlace,
+      isolated: this.#isolationKey(selectedPlace),
+      scale: this.#clusterScale ?? input.pose.scale
+    };
+  }
+  #retainedPlaces({ membership, isolated, scale }) {
+    const reusable = (cache) => cache.membership === membership && cache.isolated === isolated && scale >= cache.eligibility.min && scale < cache.eligibility.max;
+    return this.#placeCache && reusable(this.#placeCache) ? this.#placeCache : this.#placeHistory.find(reusable);
+  }
+  preparePlaces(input) {
+    if (this.#disposed) return void 0;
+    const request = this.#placeRequest(input);
+    if (!request) return void 0;
+    const { candidates, membership } = request;
     if (this.#placeMembership !== membership) {
       this.#placeIds = new Set(candidates.map((item) => "place:" + item.index));
       this.#placeMembership = membership;
     }
-    const scale = this.#clusterScale ?? input.pose.scale;
-    const selectedPlace = input.selection.place;
-    if (this.#placeCache?.membership !== membership || this.#placeCache.selectedPlace !== selectedPlace || !this.#samePlaceEligibility(scale)) {
-      const { byArea, placeTypes, layerIcons, placeProgress } = this.#data;
-      const records = candidates.map(({ index, place }) => {
-        const tile = byArea.get(place.area);
-        return {
-          id: "place:" + index,
-          kind: "place",
-          ...this.worldPoint(place),
-          layer: place.type,
-          name: place.name,
-          caption: place.caption ?? place.name,
-          text: place.symbol ?? placeTypes[place.type]?.symbol ?? "•",
-          shape: place.shape ?? "square",
-          size: place.size ?? "medium",
-          color: place.color ?? placeTypes[place.type]?.color ?? "#5b4932",
-          ...place.pinStyle && { pinStyle: place.pinStyle },
-          textColor: place.textColor ?? "#fff6e7",
-          iconURL: atlasPinIconUrl(place.icon ?? placeTypes[place.type]?.icon ?? layerIcons[place.type]),
-          minScale: this.canOffsetPin(place) ? 0 : (placeTypes[place.type]?.minExtent ?? 185) / Math.max(tile.w, tile.h)
-        };
-      });
-      if (this.#disposed) return void 0;
-      const eligibility = { min: 0, max: Infinity };
-      const entries = records.map((record, index) => {
-        const { place, index: placeIndex, collected } = candidates[index], selected = place === selectedPlace;
-        if (!selected && Number.isFinite(record.minScale)) {
-          if (record.minScale > scale) eligibility.max = Math.min(eligibility.max, record.minScale);
-          else eligibility.min = Math.max(eligibility.min, record.minScale);
-        }
-        return {
-          record,
-          collected,
-          area: place.area,
-          x: place.x,
-          y: place.y,
-          index: placeIndex,
-          place,
-          isolated: selected || record.minScale > scale
-        };
-      });
-      const groups = /* @__PURE__ */ new Map();
-      const payload = groupCoincidentMarkers(entries).map((members) => {
-        if (members.length === 1) {
-          const { record, collected } = members[0];
-          if (collected) {
-            delete record.pinStyle;
-            record.color = placeProgress.color ?? record.color;
-            record.iconURL = atlasPinIconUrl(placeProgress.icon);
-            record.text = "✓";
-            record.textColor = "#ffffff";
-          }
-          return record;
-        }
-        const first = members[0], id = "place-group:" + first.index;
-        const group = { kind: "places", area: first.area, entries: members.map(({ place, index }) => ({ place, index })) };
-        groups.set(id, group);
-        const text = String(members.length), size = text.length > 4 ? 56 : text.length > 2 ? 40 : 32;
-        const cluster = {
-          ...first.record,
-          id,
-          name: `${members.length} objects here`,
-          text,
-          caption: false,
-          shape: "teardrop",
-          size,
-          fontSize: Math.min(14, size * 0.54 / (text.length * 0.62)),
-          iconURL: void 0
-        };
-        delete cluster.pinStyle;
-        return cluster;
-      });
-      const key = semanticCommandKey(payload);
-      this.#placeGroups = groups;
-      this.#placeCache = { membership, selectedPlace, eligibility, payload, key };
+    const retained = this.#retainedPlaces(request);
+    if (retained) {
+      if (retained !== this.#placeCache) this.#adoptPlaceCache(retained);
+    } else {
+      const built = this.#buildPlaces(request);
+      if (!built) return void 0;
+      this.#adoptPlaceCache(built);
     }
     return this.#command("places", this.#placeCache.payload, this.#placeCache.key);
+  }
+  /** Prepare the place payload for a likely later input, such as the view
+   * after a focused card closes, and keep it among the retained payloads. It
+   * delivers nothing and leaves the current payload, membership, groups and
+   * dirtiness unchanged. It needs a current payload, and returns true only
+   * when it prepared a new one. */
+  retainPlaces(input) {
+    if (this.#disposed || !this.#placeCache) return false;
+    const request = this.#placeRequest(input);
+    if (!request || this.#retainedPlaces(request)) return false;
+    const built = this.#buildPlaces(request);
+    if (!built || !this.#placeCache) return false;
+    const [current, ...older] = this.#placeHistory;
+    this.#placeHistory = [current, built, ...older].slice(0, placeHistoryLimit);
+    return true;
+  }
+  #buildPlaces({ candidates, membership, selectedPlace, isolated, scale }) {
+    const { byArea, placeTypes, layerIcons, placeProgress } = this.#data;
+    const records = candidates.map(({ index, place }) => {
+      const tile = byArea.get(place.area);
+      return {
+        id: "place:" + index,
+        kind: "place",
+        ...this.worldPoint(place),
+        layer: place.type,
+        name: place.name,
+        caption: place.caption ?? place.name,
+        text: place.symbol ?? placeTypes[place.type]?.symbol ?? "•",
+        shape: place.shape ?? "square",
+        size: place.size ?? "medium",
+        color: place.color ?? placeTypes[place.type]?.color ?? "#5b4932",
+        ...place.pinStyle && { pinStyle: place.pinStyle },
+        textColor: place.textColor ?? "#fff6e7",
+        iconURL: atlasPinIconUrl(place.icon ?? placeTypes[place.type]?.icon ?? layerIcons[place.type]),
+        minScale: this.canOffsetPin(place) ? 0 : (placeTypes[place.type]?.minExtent ?? 185) / Math.max(tile.w, tile.h)
+      };
+    });
+    if (this.#disposed) return void 0;
+    const eligibility = { min: 0, max: Infinity };
+    const entries = records.map((record, index) => {
+      const { place, index: placeIndex, collected } = candidates[index], selected = place === selectedPlace;
+      if (!selected && Number.isFinite(record.minScale)) {
+        if (record.minScale > scale) eligibility.max = Math.min(eligibility.max, record.minScale);
+        else eligibility.min = Math.max(eligibility.min, record.minScale);
+      }
+      return {
+        record,
+        collected,
+        area: place.area,
+        x: place.x,
+        y: place.y,
+        index: placeIndex,
+        place,
+        isolated: selected || record.minScale > scale
+      };
+    });
+    const groups = /* @__PURE__ */ new Map();
+    const payload = groupCoincidentMarkers(entries).map((members) => {
+      if (members.length === 1) {
+        const { record, collected } = members[0];
+        if (collected) {
+          delete record.pinStyle;
+          record.color = placeProgress.color ?? record.color;
+          record.iconURL = atlasPinIconUrl(placeProgress.icon);
+          record.text = "✓";
+          record.textColor = "#ffffff";
+        }
+        return record;
+      }
+      const first = members[0], id = "place-group:" + first.index;
+      const group = { kind: "places", area: first.area, entries: members.map(({ place, index }) => ({ place, index })) };
+      groups.set(id, group);
+      const text = String(members.length), size = text.length > 4 ? 56 : text.length > 2 ? 40 : 32;
+      const cluster = {
+        ...first.record,
+        id,
+        name: `${members.length} objects here`,
+        text,
+        caption: false,
+        shape: "teardrop",
+        size,
+        fontSize: Math.min(14, size * 0.54 / (text.length * 0.62)),
+        iconURL: void 0
+      };
+      delete cluster.pinStyle;
+      return cluster;
+    });
+    const key = semanticCommandKey(payload);
+    return { membership, isolated, eligibility, payload, key, groups };
   }
   #pinGroups(focusedQuest, { selection, filter, layers, pose, coarse }) {
     const entries = [];
@@ -5634,7 +5802,9 @@ var SemanticMarkerModel = class {
   destroy() {
     if (this.#disposed) return;
     this.#disposed = true;
-    this.#data = this.#isCollected = this.#positions = this.#placeIndex = this.#browserIndex = this.#placeMembership = this.#placeCache = this.#placeGroups = void 0;
+    this.#data = this.#isCollected = this.#positions = this.#placeIndex = this.#browserIndex = this.#placeMembership = void 0;
+    this.#placeHistory = [];
+    this.#sharedPoints = void 0;
     this.#placeIds = this.#actions = this.#commands = this.#acknowledged = void 0;
     this.#dynamicRecords = [];
     this.#questOverview = this.#expanded = void 0;
@@ -5655,11 +5825,11 @@ function createArtworkNavigation({ tiles, places }) {
     if (!entries.some((entry) => entry.place === place)) entries.push({ place, tile: byArea[place.area] });
   }
   return Object.freeze({
-    entrances(area) {
-      return (inbound[area] ?? []).map(({ place, tile }) => ({ place, tile }));
+    entrances(area2) {
+      return (inbound[area2] ?? []).map(({ place, tile }) => ({ place, tile }));
     },
-    target(area) {
-      const tile = byArea[area];
+    target(area2) {
+      const tile = byArea[area2];
       return tile && { tile, key: "area:" + tile.id };
     }
   });
@@ -5935,6 +6105,8 @@ var ViewportLayout = class {
   #readTransientObstacles;
   #observedOverlays = /* @__PURE__ */ new Set();
   #compact;
+  // The breakpoint state last reported, so each crossing is reported once.
+  #appliedCompact;
   #signal;
   #width = 0;
   #height = 0;
@@ -6054,8 +6226,12 @@ var ViewportLayout = class {
     return !this.#disposed && !this.#signal?.aborted;
   }
   #abort = () => this.destroy();
+  // A standard-font change can cross the rem breakpoint without a MediaQueryList
+  // change event, but it still resizes the observed panels. The media query and
+  // both observers check the state, and each crossing is reported once.
   #compactChange = () => {
-    if (!this.#active()) return;
+    if (!this.#active() || this.#appliedCompact === this.#compact.matches) return;
+    this.#appliedCompact = this.#compact.matches;
     this.invalidatePanels();
     this.#callbacks.onCompactChange();
   };
@@ -6065,6 +6241,7 @@ var ViewportLayout = class {
       this.#signal?.throwIfAborted();
       this.#observing = true;
       this.#callbacks = callbacks;
+      this.#appliedCompact = this.#compact.matches;
       this.#hidden = !this.shown;
       const viewportObserver = new ResizeObserver((entries) => {
         if (!this.#active()) return;
@@ -6077,8 +6254,12 @@ var ViewportLayout = class {
           return;
         }
         try {
-          if (!hidden && (size.width !== this.#width || size.height !== this.#height)) {
-            this.#callbacks.onViewportSize(size);
+          try {
+            this.#compactChange();
+          } finally {
+            if (this.#active() && !hidden && (size.width !== this.#width || size.height !== this.#height)) {
+              this.#callbacks.onViewportSize(size);
+            }
           }
         } finally {
           if (appeared && this.#active()) this.#callbacks.onViewportShown?.();
@@ -6101,6 +6282,8 @@ var ViewportLayout = class {
         return false;
       }
       const panelObserver = new ResizeObserver(() => {
+        if (!this.#active()) return;
+        this.#compactChange();
         if (!this.#active()) return;
         this.invalidatePanels();
         this.#callbacks.onPanelsChange();
@@ -6155,8 +6338,8 @@ function atlasPinPopoverLayout({ pin, width, height, viewportWidth, viewportHeig
   const clamp4 = (value, min, max) => Math.max(min, Math.min(max, value));
   const x = clamp4(pin.x - width / 2, padding, Math.max(padding, viewportWidth - padding - width));
   const centeredY = clamp4(pin.y - height / 2, padding, Math.max(padding, viewportHeight - padding - height));
-  const overlaps2 = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
-  const fits = (box3) => box3.x >= padding && box3.y >= padding && box3.x + box3.width <= viewportWidth - padding && box3.y + box3.height <= viewportHeight - padding && !obstacles.some((obstacle) => overlaps2(box3, obstacle));
+  const overlaps3 = (a, b) => a.x < b.x + b.width && a.x + a.width > b.x && a.y < b.y + b.height && a.y + a.height > b.y;
+  const fits = (box3) => box3.x >= padding && box3.y >= padding && box3.x + box3.width <= viewportWidth - padding && box3.y + box3.height <= viewportHeight - padding && !obstacles.some((obstacle) => overlaps3(box3, obstacle));
   const box2 = (side2, bx, by, bh = height) => ({ side: side2, x: bx, y: by, width, height: bh });
   function detached() {
     let gaps = [[padding, viewportHeight - padding]];
@@ -7143,14 +7326,14 @@ function atlasCanvasDashPolyline(points, dash, gap, vertexLimit = 4096) {
   let vertices = 0;
   let visible = true, remaining = dash, line = [];
   for (let i = 1; i < points.length; i++) {
-    const a = points[i - 1], b = points[i], length = Math.hypot(b[0] - a[0], b[1] - a[1]);
-    if (!(length > 0)) continue;
+    const a = points[i - 1], b = points[i], length2 = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (!(length2 > 0)) continue;
     let distance = 0;
-    while (distance < length) {
-      const step = Math.min(remaining, length - distance);
+    while (distance < length2) {
+      const step = Math.min(remaining, length2 - distance);
       const nextDistance = distance + step;
       if (!(step > 0) || !(nextDistance > distance)) return fallback("precision");
-      const at = (value) => value >= length ? [...b] : [a[0] + (b[0] - a[0]) * value / length, a[1] + (b[1] - a[1]) * value / length];
+      const at = (value) => value >= length2 ? [...b] : [a[0] + (b[0] - a[0]) * value / length2, a[1] + (b[1] - a[1]) * value / length2];
       if (visible) {
         if (!line.length) {
           line.push(at(distance));
@@ -7320,13 +7503,13 @@ function imageDimensions(data) {
       if (marker === void 0 || marker === 0 || marker === 217 || marker === 218) return fail();
       if (marker === 1 || marker >= 208 && marker <= 215) continue;
       if (offset + 2 > bytes.length) return fail();
-      const length = view.getUint16(offset);
-      if (length < 2 || offset + length > bytes.length) return fail();
+      const length2 = view.getUint16(offset);
+      if (length2 < 2 || offset + length2 > bytes.length) return fail();
       if (marker >= 192 && marker <= 207 && ![196, 200, 204].includes(marker)) {
-        if (length < 8) return fail();
+        if (length2 < 8) return fail();
         return { format: "jpeg", width: view.getUint16(offset + 5), height: view.getUint16(offset + 3) };
       }
-      offset += length;
+      offset += length2;
     }
     return fail();
   }
@@ -7334,19 +7517,19 @@ function imageDimensions(data) {
     if (view.getUint32(4, true) + 8 !== bytes.length) return fail();
     let canvas, image, offset = 12;
     while (offset + 8 <= bytes.length) {
-      const name = tag(offset), length = view.getUint32(offset + 4, true), start = offset + 8;
-      const end = start + length, paddedEnd = end + (length & 1);
+      const name = tag(offset), length2 = view.getUint32(offset + 4, true), start = offset + 8;
+      const end = start + length2, paddedEnd = end + (length2 & 1);
       if (paddedEnd > bytes.length) return fail();
       if (name === "ANIM" || name === "ANMF") return fail();
       if (name === "VP8X") {
-        if (canvas || length !== 10 || bytes[start] & 2) return fail();
+        if (canvas || length2 !== 10 || bytes[start] & 2) return fail();
         const uint24 = (at) => bytes[at] | bytes[at + 1] << 8 | bytes[at + 2] << 16;
         canvas = { width: uint24(start + 4) + 1, height: uint24(start + 7) + 1 };
       } else if (name === "VP8 ") {
-        if (image || length < 10 || bytes[start] & 1 || bytes[start + 3] !== 157 || bytes[start + 4] !== 1 || bytes[start + 5] !== 42) return fail();
+        if (image || length2 < 10 || bytes[start] & 1 || bytes[start + 3] !== 157 || bytes[start + 4] !== 1 || bytes[start + 5] !== 42) return fail();
         image = { width: view.getUint16(start + 6, true) & 16383, height: view.getUint16(start + 8, true) & 16383 };
       } else if (name === "VP8L") {
-        if (image || length < 5 || bytes[start] !== 47) return fail();
+        if (image || length2 < 5 || bytes[start] !== 47) return fail();
         const packed = view.getUint32(start + 1, true);
         if (packed >>> 29) return fail();
         image = { width: (packed & 16383) + 1, height: (packed >>> 14 & 16383) + 1 };
@@ -7428,9 +7611,9 @@ function inspect(scene, { imageBase = typeof document === "object" ? document.ba
   const no = (reason) => ({ eligible: false, reason });
   const world = scene?.world, areas = scene?.tiles;
   if (!world || !Number.isFinite(world.width) || world.width <= 0 || world.width !== world.height || !Array.isArray(areas) || areas.length !== 1) return no("Artwork is not one full square world.");
-  const area = areas[0], source = area.pyramid;
-  if (area.x !== 0 || area.y !== 0 || area.w !== world.width || area.h !== world.height) return no("Artwork does not fill the world.");
-  if (scene.overviewImages?.length || scene.imageryTrials?.[area.id]) return no("Overview or imagery-trial selection needs the custom artwork pipeline.");
+  const area2 = areas[0], source = area2.pyramid;
+  if (area2.x !== 0 || area2.y !== 0 || area2.w !== world.width || area2.h !== world.height) return no("Artwork does not fill the world.");
+  if (scene.overviewImages?.length || scene.imageryTrials?.[area2.id]) return no("Overview or imagery-trial selection needs the custom artwork pipeline.");
   const edge = source?.tileSize;
   if (source?.opaque !== true || !Number.isSafeInteger(edge) || edge < 1 || edge > 1024 || (edge & edge - 1) !== 0 || !Array.isArray(source.levels) || !source.levels.length || source.levels.length > 23) return no("Artwork is not a supported opaque regular tile pyramid.");
   let base;
@@ -7481,14 +7664,14 @@ function inspect(scene, { imageBase = typeof document === "object" ? document.ba
   }
   const descriptor = {
     world: { width: world.width, height: world.height },
-    areaId: area.id,
+    areaId: area2.id,
     tileSize: edge,
     maxLevel: levels.length - 1,
     levels,
     imageBase: base.href,
     wholeViewCoverage: source.wholeViewCoverage
   };
-  if (area.sampling !== void 0) descriptor.sampling = area.sampling;
+  if (area2.sampling !== void 0) descriptor.sampling = area2.sampling;
   return { eligible: true, descriptor };
 }
 function tileURL(descriptor, index, x, y) {
@@ -7669,11 +7852,11 @@ var require_ucs2length = __commonJS({
     Object.defineProperty(exports, "__esModule", { value: true });
     function ucs2length(str) {
       const len = str.length;
-      let length = 0;
+      let length2 = 0;
       let pos = 0;
       let value;
       while (pos < len) {
-        length++;
+        length2++;
         value = str.charCodeAt(pos++);
         if (value >= 55296 && value <= 56319 && pos < len) {
           value = str.charCodeAt(pos);
@@ -7681,7 +7864,7 @@ var require_ucs2length = __commonJS({
             pos++;
         }
       }
-      return length;
+      return length2;
     }
     exports.default = ucs2length;
     ucs2length.code = 'require("ajv/dist/runtime/ucs2length").default';
@@ -15665,23 +15848,44 @@ function validate100(data, { instancePath = "", parentData, parentDataProperty, 
                                     var valid11 = true;
                                   }
                                   if (valid11) {
-                                    if (data16.storageNamespace !== void 0 && func0.call(data16, "storageNamespace")) {
-                                      let data19 = data16.storageNamespace;
+                                    if (data16.primaryColor !== void 0 && func0.call(data16, "primaryColor")) {
+                                      let data19 = data16.primaryColor;
                                       const _errs44 = errors;
-                                      if (errors === _errs44) {
+                                      const _errs45 = errors;
+                                      if (errors === _errs45) {
                                         if (typeof data19 === "string") {
-                                          if (!pattern39.test(data19)) {
-                                            validate100.errors = [{ instancePath: instancePath + "/config/storageNamespace", schemaPath: "#/properties/config/properties/storageNamespace/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' }];
+                                          if (!pattern0.test(data19)) {
+                                            validate100.errors = [{ instancePath: instancePath + "/config/primaryColor", schemaPath: "#/$defs/HexColorV1/pattern", keyword: "pattern", params: { pattern: "^#[0-9a-fA-F]{6}$" }, message: 'must match pattern "^#[0-9a-fA-F]{6}$"' }];
                                             return false;
                                           }
                                         } else {
-                                          validate100.errors = [{ instancePath: instancePath + "/config/storageNamespace", schemaPath: "#/properties/config/properties/storageNamespace/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                                          validate100.errors = [{ instancePath: instancePath + "/config/primaryColor", schemaPath: "#/$defs/HexColorV1/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                                           return false;
                                         }
                                       }
                                       var valid11 = _errs44 === errors;
                                     } else {
                                       var valid11 = true;
+                                    }
+                                    if (valid11) {
+                                      if (data16.storageNamespace !== void 0 && func0.call(data16, "storageNamespace")) {
+                                        let data20 = data16.storageNamespace;
+                                        const _errs47 = errors;
+                                        if (errors === _errs47) {
+                                          if (typeof data20 === "string") {
+                                            if (!pattern39.test(data20)) {
+                                              validate100.errors = [{ instancePath: instancePath + "/config/storageNamespace", schemaPath: "#/properties/config/properties/storageNamespace/pattern", keyword: "pattern", params: { pattern: "\\S" }, message: 'must match pattern "\\S"' }];
+                                              return false;
+                                            }
+                                          } else {
+                                            validate100.errors = [{ instancePath: instancePath + "/config/storageNamespace", schemaPath: "#/properties/config/properties/storageNamespace/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                                            return false;
+                                          }
+                                        }
+                                        var valid11 = _errs47 === errors;
+                                      } else {
+                                        var valid11 = true;
+                                      }
                                     }
                                   }
                                 }
@@ -15697,61 +15901,61 @@ function validate100(data, { instancePath = "", parentData, parentDataProperty, 
                         }
                         if (valid0) {
                           if (data.objectives !== void 0 && func0.call(data, "objectives")) {
-                            let data20 = data.objectives;
-                            const _errs46 = errors;
-                            if (errors === _errs46) {
-                              if (data20 && typeof data20 == "object" && !Array.isArray(data20)) {
+                            let data21 = data.objectives;
+                            const _errs49 = errors;
+                            if (errors === _errs49) {
+                              if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
                               } else {
                                 validate100.errors = [{ instancePath: instancePath + "/objectives", schemaPath: "#/properties/objectives/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                                 return false;
                               }
                             }
-                            var valid0 = _errs46 === errors;
+                            var valid0 = _errs49 === errors;
                           } else {
                             var valid0 = true;
                           }
                           if (valid0) {
                             if (data.placeTypes !== void 0 && func0.call(data, "placeTypes")) {
-                              let data21 = data.placeTypes;
-                              const _errs49 = errors;
-                              if (errors === _errs49) {
-                                if (data21 && typeof data21 == "object" && !Array.isArray(data21)) {
+                              let data22 = data.placeTypes;
+                              const _errs52 = errors;
+                              if (errors === _errs52) {
+                                if (data22 && typeof data22 == "object" && !Array.isArray(data22)) {
                                 } else {
                                   validate100.errors = [{ instancePath: instancePath + "/placeTypes", schemaPath: "#/properties/placeTypes/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                                   return false;
                                 }
                               }
-                              var valid0 = _errs49 === errors;
+                              var valid0 = _errs52 === errors;
                             } else {
                               var valid0 = true;
                             }
                             if (valid0) {
                               if (data.layerIcons !== void 0 && func0.call(data, "layerIcons")) {
-                                let data22 = data.layerIcons;
-                                const _errs52 = errors;
-                                if (errors === _errs52) {
-                                  if (data22 && typeof data22 == "object" && !Array.isArray(data22)) {
+                                let data23 = data.layerIcons;
+                                const _errs55 = errors;
+                                if (errors === _errs55) {
+                                  if (data23 && typeof data23 == "object" && !Array.isArray(data23)) {
                                   } else {
                                     validate100.errors = [{ instancePath: instancePath + "/layerIcons", schemaPath: "#/properties/layerIcons/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                                     return false;
                                   }
                                 }
-                                var valid0 = _errs52 === errors;
+                                var valid0 = _errs55 === errors;
                               } else {
                                 var valid0 = true;
                               }
                               if (valid0) {
                                 if (data.layerColors !== void 0 && func0.call(data, "layerColors")) {
-                                  let data23 = data.layerColors;
-                                  const _errs55 = errors;
-                                  if (errors === _errs55) {
-                                    if (data23 && typeof data23 == "object" && !Array.isArray(data23)) {
+                                  let data24 = data.layerColors;
+                                  const _errs58 = errors;
+                                  if (errors === _errs58) {
+                                    if (data24 && typeof data24 == "object" && !Array.isArray(data24)) {
                                     } else {
                                       validate100.errors = [{ instancePath: instancePath + "/layerColors", schemaPath: "#/properties/layerColors/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                                       return false;
                                     }
                                   }
-                                  var valid0 = _errs55 === errors;
+                                  var valid0 = _errs58 === errors;
                                 } else {
                                   var valid0 = true;
                                 }
@@ -15776,7 +15980,7 @@ function validate100(data, { instancePath = "", parentData, parentDataProperty, 
   validate100.errors = vErrors;
   return errors === 0;
 }
-var schema113 = { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "dx": { "type": "number" }, "dy": { "type": "number" }, "pinStyle": { "$ref": "#/$defs/PinStyleV1" }, "kind": { "type": ["string", "null"] }, "size": { "type": ["number", "string", "null"] }, "fontSize": { "type": ["number", "null"], "exclusiveMinimum": 0 }, "minScale": { "type": ["number", "null"] }, "lineWidth": { "type": ["number", "null"], "minimum": 0 }, "selected": { "type": ["boolean", "null"] }, "layer": { "type": ["string", "number", "null"] }, "shape": { "type": ["string", "null"] }, "color": { "type": ["string", "null"] }, "textColor": { "type": ["string", "null"] }, "iconURL": { "type": ["string", "null"] }, "lineColor": { "type": ["string", "null"] }, "text": { "type": ["string", "number", "boolean", "null"] }, "facts": { "type": "array", "items": { "$ref": "#/$defs/ReferenceFactV1" } }, "factSections": { "type": "array", "items": { "$ref": "#/$defs/FactSectionV1" } } }, "required": ["id", "x", "y"], "additionalProperties": true };
+var schema116 = { "type": "object", "properties": { "id": { "type": "string" }, "x": { "type": "number" }, "y": { "type": "number" }, "dx": { "type": "number" }, "dy": { "type": "number" }, "pinStyle": { "$ref": "#/$defs/PinStyleV1" }, "kind": { "type": ["string", "null"] }, "size": { "type": ["number", "string", "null"] }, "fontSize": { "type": ["number", "null"], "exclusiveMinimum": 0 }, "minScale": { "type": ["number", "null"] }, "lineWidth": { "type": ["number", "null"], "minimum": 0 }, "selected": { "type": ["boolean", "null"] }, "layer": { "type": ["string", "number", "null"] }, "shape": { "type": ["string", "null"] }, "color": { "type": ["string", "null"] }, "textColor": { "type": ["string", "null"] }, "iconURL": { "type": ["string", "null"] }, "lineColor": { "type": ["string", "null"] }, "text": { "type": ["string", "number", "boolean", "null"] }, "facts": { "type": "array", "items": { "$ref": "#/$defs/ReferenceFactV1" } }, "factSections": { "type": "array", "items": { "$ref": "#/$defs/FactSectionV1" } } }, "required": ["id", "x", "y"], "additionalProperties": true };
 function validate110(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -15861,7 +16065,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                       let data6 = data.kind;
                       const _errs13 = errors;
                       if (typeof data6 !== "string" && data6 !== null) {
-                        validate110.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/type", keyword: "type", params: { type: schema113.properties.kind.type }, message: "must be string,null" }];
+                        validate110.errors = [{ instancePath: instancePath + "/kind", schemaPath: "#/properties/kind/type", keyword: "type", params: { type: schema116.properties.kind.type }, message: "must be string,null" }];
                         return false;
                       }
                       var valid0 = _errs13 === errors;
@@ -15873,7 +16077,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                         let data7 = data.size;
                         const _errs15 = errors;
                         if (!(typeof data7 == "number" && isFinite(data7)) && typeof data7 !== "string" && data7 !== null) {
-                          validate110.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/type", keyword: "type", params: { type: schema113.properties.size.type }, message: "must be number,string,null" }];
+                          validate110.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/type", keyword: "type", params: { type: schema116.properties.size.type }, message: "must be number,string,null" }];
                           return false;
                         }
                         var valid0 = _errs15 === errors;
@@ -15885,7 +16089,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                           let data8 = data.fontSize;
                           const _errs17 = errors;
                           if (!(typeof data8 == "number" && isFinite(data8)) && data8 !== null) {
-                            validate110.errors = [{ instancePath: instancePath + "/fontSize", schemaPath: "#/properties/fontSize/type", keyword: "type", params: { type: schema113.properties.fontSize.type }, message: "must be number,null" }];
+                            validate110.errors = [{ instancePath: instancePath + "/fontSize", schemaPath: "#/properties/fontSize/type", keyword: "type", params: { type: schema116.properties.fontSize.type }, message: "must be number,null" }];
                             return false;
                           }
                           if (errors === _errs17) {
@@ -15905,7 +16109,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                             let data9 = data.minScale;
                             const _errs19 = errors;
                             if (!(typeof data9 == "number" && isFinite(data9)) && data9 !== null) {
-                              validate110.errors = [{ instancePath: instancePath + "/minScale", schemaPath: "#/properties/minScale/type", keyword: "type", params: { type: schema113.properties.minScale.type }, message: "must be number,null" }];
+                              validate110.errors = [{ instancePath: instancePath + "/minScale", schemaPath: "#/properties/minScale/type", keyword: "type", params: { type: schema116.properties.minScale.type }, message: "must be number,null" }];
                               return false;
                             }
                             var valid0 = _errs19 === errors;
@@ -15917,7 +16121,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                               let data10 = data.lineWidth;
                               const _errs21 = errors;
                               if (!(typeof data10 == "number" && isFinite(data10)) && data10 !== null) {
-                                validate110.errors = [{ instancePath: instancePath + "/lineWidth", schemaPath: "#/properties/lineWidth/type", keyword: "type", params: { type: schema113.properties.lineWidth.type }, message: "must be number,null" }];
+                                validate110.errors = [{ instancePath: instancePath + "/lineWidth", schemaPath: "#/properties/lineWidth/type", keyword: "type", params: { type: schema116.properties.lineWidth.type }, message: "must be number,null" }];
                                 return false;
                               }
                               if (errors === _errs21) {
@@ -15937,7 +16141,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                 let data11 = data.selected;
                                 const _errs23 = errors;
                                 if (typeof data11 !== "boolean" && data11 !== null) {
-                                  validate110.errors = [{ instancePath: instancePath + "/selected", schemaPath: "#/properties/selected/type", keyword: "type", params: { type: schema113.properties.selected.type }, message: "must be boolean,null" }];
+                                  validate110.errors = [{ instancePath: instancePath + "/selected", schemaPath: "#/properties/selected/type", keyword: "type", params: { type: schema116.properties.selected.type }, message: "must be boolean,null" }];
                                   return false;
                                 }
                                 var valid0 = _errs23 === errors;
@@ -15949,7 +16153,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                   let data12 = data.layer;
                                   const _errs25 = errors;
                                   if (typeof data12 !== "string" && !(typeof data12 == "number" && isFinite(data12)) && data12 !== null) {
-                                    validate110.errors = [{ instancePath: instancePath + "/layer", schemaPath: "#/properties/layer/type", keyword: "type", params: { type: schema113.properties.layer.type }, message: "must be string,number,null" }];
+                                    validate110.errors = [{ instancePath: instancePath + "/layer", schemaPath: "#/properties/layer/type", keyword: "type", params: { type: schema116.properties.layer.type }, message: "must be string,number,null" }];
                                     return false;
                                   }
                                   var valid0 = _errs25 === errors;
@@ -15961,7 +16165,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                     let data13 = data.shape;
                                     const _errs27 = errors;
                                     if (typeof data13 !== "string" && data13 !== null) {
-                                      validate110.errors = [{ instancePath: instancePath + "/shape", schemaPath: "#/properties/shape/type", keyword: "type", params: { type: schema113.properties.shape.type }, message: "must be string,null" }];
+                                      validate110.errors = [{ instancePath: instancePath + "/shape", schemaPath: "#/properties/shape/type", keyword: "type", params: { type: schema116.properties.shape.type }, message: "must be string,null" }];
                                       return false;
                                     }
                                     var valid0 = _errs27 === errors;
@@ -15973,7 +16177,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                       let data14 = data.color;
                                       const _errs29 = errors;
                                       if (typeof data14 !== "string" && data14 !== null) {
-                                        validate110.errors = [{ instancePath: instancePath + "/color", schemaPath: "#/properties/color/type", keyword: "type", params: { type: schema113.properties.color.type }, message: "must be string,null" }];
+                                        validate110.errors = [{ instancePath: instancePath + "/color", schemaPath: "#/properties/color/type", keyword: "type", params: { type: schema116.properties.color.type }, message: "must be string,null" }];
                                         return false;
                                       }
                                       var valid0 = _errs29 === errors;
@@ -15985,7 +16189,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                         let data15 = data.textColor;
                                         const _errs31 = errors;
                                         if (typeof data15 !== "string" && data15 !== null) {
-                                          validate110.errors = [{ instancePath: instancePath + "/textColor", schemaPath: "#/properties/textColor/type", keyword: "type", params: { type: schema113.properties.textColor.type }, message: "must be string,null" }];
+                                          validate110.errors = [{ instancePath: instancePath + "/textColor", schemaPath: "#/properties/textColor/type", keyword: "type", params: { type: schema116.properties.textColor.type }, message: "must be string,null" }];
                                           return false;
                                         }
                                         var valid0 = _errs31 === errors;
@@ -15997,7 +16201,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                           let data16 = data.iconURL;
                                           const _errs33 = errors;
                                           if (typeof data16 !== "string" && data16 !== null) {
-                                            validate110.errors = [{ instancePath: instancePath + "/iconURL", schemaPath: "#/properties/iconURL/type", keyword: "type", params: { type: schema113.properties.iconURL.type }, message: "must be string,null" }];
+                                            validate110.errors = [{ instancePath: instancePath + "/iconURL", schemaPath: "#/properties/iconURL/type", keyword: "type", params: { type: schema116.properties.iconURL.type }, message: "must be string,null" }];
                                             return false;
                                           }
                                           var valid0 = _errs33 === errors;
@@ -16009,7 +16213,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                             let data17 = data.lineColor;
                                             const _errs35 = errors;
                                             if (typeof data17 !== "string" && data17 !== null) {
-                                              validate110.errors = [{ instancePath: instancePath + "/lineColor", schemaPath: "#/properties/lineColor/type", keyword: "type", params: { type: schema113.properties.lineColor.type }, message: "must be string,null" }];
+                                              validate110.errors = [{ instancePath: instancePath + "/lineColor", schemaPath: "#/properties/lineColor/type", keyword: "type", params: { type: schema116.properties.lineColor.type }, message: "must be string,null" }];
                                               return false;
                                             }
                                             var valid0 = _errs35 === errors;
@@ -16021,7 +16225,7 @@ function validate110(data, { instancePath = "", parentData, parentDataProperty, 
                                               let data18 = data.text;
                                               const _errs37 = errors;
                                               if (typeof data18 !== "string" && !(typeof data18 == "number" && isFinite(data18)) && typeof data18 !== "boolean" && data18 !== null) {
-                                                validate110.errors = [{ instancePath: instancePath + "/text", schemaPath: "#/properties/text/type", keyword: "type", params: { type: schema113.properties.text.type }, message: "must be string,number,boolean,null" }];
+                                                validate110.errors = [{ instancePath: instancePath + "/text", schemaPath: "#/properties/text/type", keyword: "type", params: { type: schema116.properties.text.type }, message: "must be string,number,boolean,null" }];
                                                 return false;
                                               }
                                               var valid0 = _errs37 === errors;
@@ -16437,7 +16641,7 @@ function validate118(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 var LayerStateV1 = validate119;
-var schema120 = { "type": "object", "properties": { "ids": { "type": ["array", "null"], "items": { "type": ["string", "number"] } }, "options": { "type": "object", "properties": { "locationIds": { "type": ["array", "null"], "items": { "type": ["string", "number"] } }, "labelsVisible": { "type": ["boolean", "null"] }, "areaNames": { "type": ["boolean", "null"] }, "routes": { "type": ["boolean", "null"] }, "selectedLocation": { "anyOf": [{ "type": ["string", "number", "null"] }, { "type": "object", "properties": { "key": { "type": ["string", "number"] } }, "required": ["key"], "additionalProperties": true }] } }, "additionalProperties": true } }, "additionalProperties": true };
+var schema123 = { "type": "object", "properties": { "ids": { "type": ["array", "null"], "items": { "type": ["string", "number"] } }, "options": { "type": "object", "properties": { "locationIds": { "type": ["array", "null"], "items": { "type": ["string", "number"] } }, "labelsVisible": { "type": ["boolean", "null"] }, "areaNames": { "type": ["boolean", "null"] }, "routes": { "type": ["boolean", "null"] }, "selectedLocation": { "anyOf": [{ "type": ["string", "number", "null"] }, { "type": "object", "properties": { "key": { "type": ["string", "number"] } }, "required": ["key"], "additionalProperties": true }] } }, "additionalProperties": true } }, "additionalProperties": true };
 function validate119(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -16447,7 +16651,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
         let data0 = data.ids;
         const _errs2 = errors;
         if (!Array.isArray(data0) && data0 !== null) {
-          validate119.errors = [{ instancePath: instancePath + "/ids", schemaPath: "#/properties/ids/type", keyword: "type", params: { type: schema120.properties.ids.type }, message: "must be array,null" }];
+          validate119.errors = [{ instancePath: instancePath + "/ids", schemaPath: "#/properties/ids/type", keyword: "type", params: { type: schema123.properties.ids.type }, message: "must be array,null" }];
           return false;
         }
         if (errors === _errs2) {
@@ -16458,7 +16662,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
               let data1 = data0[i0];
               const _errs4 = errors;
               if (typeof data1 !== "string" && !(typeof data1 == "number" && isFinite(data1))) {
-                validate119.errors = [{ instancePath: instancePath + "/ids/" + i0, schemaPath: "#/properties/ids/items/type", keyword: "type", params: { type: schema120.properties.ids.items.type }, message: "must be string,number" }];
+                validate119.errors = [{ instancePath: instancePath + "/ids/" + i0, schemaPath: "#/properties/ids/items/type", keyword: "type", params: { type: schema123.properties.ids.items.type }, message: "must be string,number" }];
                 return false;
               }
               var valid1 = _errs4 === errors;
@@ -16482,7 +16686,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                 let data3 = data2.locationIds;
                 const _errs9 = errors;
                 if (!Array.isArray(data3) && data3 !== null) {
-                  validate119.errors = [{ instancePath: instancePath + "/options/locationIds", schemaPath: "#/properties/options/properties/locationIds/type", keyword: "type", params: { type: schema120.properties.options.properties.locationIds.type }, message: "must be array,null" }];
+                  validate119.errors = [{ instancePath: instancePath + "/options/locationIds", schemaPath: "#/properties/options/properties/locationIds/type", keyword: "type", params: { type: schema123.properties.options.properties.locationIds.type }, message: "must be array,null" }];
                   return false;
                 }
                 if (errors === _errs9) {
@@ -16493,7 +16697,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                       let data4 = data3[i1];
                       const _errs11 = errors;
                       if (typeof data4 !== "string" && !(typeof data4 == "number" && isFinite(data4))) {
-                        validate119.errors = [{ instancePath: instancePath + "/options/locationIds/" + i1, schemaPath: "#/properties/options/properties/locationIds/items/type", keyword: "type", params: { type: schema120.properties.options.properties.locationIds.items.type }, message: "must be string,number" }];
+                        validate119.errors = [{ instancePath: instancePath + "/options/locationIds/" + i1, schemaPath: "#/properties/options/properties/locationIds/items/type", keyword: "type", params: { type: schema123.properties.options.properties.locationIds.items.type }, message: "must be string,number" }];
                         return false;
                       }
                       var valid3 = _errs11 === errors;
@@ -16512,7 +16716,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                   let data5 = data2.labelsVisible;
                   const _errs13 = errors;
                   if (typeof data5 !== "boolean" && data5 !== null) {
-                    validate119.errors = [{ instancePath: instancePath + "/options/labelsVisible", schemaPath: "#/properties/options/properties/labelsVisible/type", keyword: "type", params: { type: schema120.properties.options.properties.labelsVisible.type }, message: "must be boolean,null" }];
+                    validate119.errors = [{ instancePath: instancePath + "/options/labelsVisible", schemaPath: "#/properties/options/properties/labelsVisible/type", keyword: "type", params: { type: schema123.properties.options.properties.labelsVisible.type }, message: "must be boolean,null" }];
                     return false;
                   }
                   var valid2 = _errs13 === errors;
@@ -16524,7 +16728,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                     let data6 = data2.areaNames;
                     const _errs15 = errors;
                     if (typeof data6 !== "boolean" && data6 !== null) {
-                      validate119.errors = [{ instancePath: instancePath + "/options/areaNames", schemaPath: "#/properties/options/properties/areaNames/type", keyword: "type", params: { type: schema120.properties.options.properties.areaNames.type }, message: "must be boolean,null" }];
+                      validate119.errors = [{ instancePath: instancePath + "/options/areaNames", schemaPath: "#/properties/options/properties/areaNames/type", keyword: "type", params: { type: schema123.properties.options.properties.areaNames.type }, message: "must be boolean,null" }];
                       return false;
                     }
                     var valid2 = _errs15 === errors;
@@ -16536,7 +16740,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                       let data7 = data2.routes;
                       const _errs17 = errors;
                       if (typeof data7 !== "boolean" && data7 !== null) {
-                        validate119.errors = [{ instancePath: instancePath + "/options/routes", schemaPath: "#/properties/options/properties/routes/type", keyword: "type", params: { type: schema120.properties.options.properties.routes.type }, message: "must be boolean,null" }];
+                        validate119.errors = [{ instancePath: instancePath + "/options/routes", schemaPath: "#/properties/options/properties/routes/type", keyword: "type", params: { type: schema123.properties.options.properties.routes.type }, message: "must be boolean,null" }];
                         return false;
                       }
                       var valid2 = _errs17 === errors;
@@ -16551,7 +16755,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                         let valid4 = false;
                         const _errs21 = errors;
                         if (typeof data8 !== "string" && !(typeof data8 == "number" && isFinite(data8)) && data8 !== null) {
-                          const err0 = { instancePath: instancePath + "/options/selectedLocation", schemaPath: "#/properties/options/properties/selectedLocation/anyOf/0/type", keyword: "type", params: { type: schema120.properties.options.properties.selectedLocation.anyOf[0].type }, message: "must be string,number,null" };
+                          const err0 = { instancePath: instancePath + "/options/selectedLocation", schemaPath: "#/properties/options/properties/selectedLocation/anyOf/0/type", keyword: "type", params: { type: schema123.properties.options.properties.selectedLocation.anyOf[0].type }, message: "must be string,number,null" };
                           if (vErrors === null) {
                             vErrors = [err0];
                           } else {
@@ -16578,7 +16782,7 @@ function validate119(data, { instancePath = "", parentData, parentDataProperty, 
                                 if (data8.key !== void 0 && func0.call(data8, "key")) {
                                   let data9 = data8.key;
                                   if (typeof data9 !== "string" && !(typeof data9 == "number" && isFinite(data9))) {
-                                    const err2 = { instancePath: instancePath + "/options/selectedLocation/key", schemaPath: "#/properties/options/properties/selectedLocation/anyOf/1/properties/key/type", keyword: "type", params: { type: schema120.properties.options.properties.selectedLocation.anyOf[1].properties.key.type }, message: "must be string,number" };
+                                    const err2 = { instancePath: instancePath + "/options/selectedLocation/key", schemaPath: "#/properties/options/properties/selectedLocation/anyOf/1/properties/key/type", keyword: "type", params: { type: schema123.properties.options.properties.selectedLocation.anyOf[1].properties.key.type }, message: "must be string,number" };
                                     if (vErrors === null) {
                                       vErrors = [err2];
                                     } else {
@@ -16770,7 +16974,7 @@ function validate122(data, { instancePath = "", parentData, parentDataProperty, 
   validate122.errors = vErrors;
   return errors === 0;
 }
-var pattern50 = new RegExp("^[a-f0-9]{64}$", "u");
+var pattern53 = new RegExp("^[a-f0-9]{64}$", "u");
 function validate134(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -17616,7 +17820,7 @@ function validate135(data, { instancePath = "", parentData, parentDataProperty, 
   validate135.errors = vErrors;
   return errors === 0;
 }
-var schema149 = { "type": "object", "properties": { "coordinates": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "threshold": { "type": "number", "minimum": -2, "maximum": 24 }, "connectorCoordinates": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "minItems": 2, "maxItems": 2 }, "style": { "type": "object", "properties": { "width": { "type": "number", "minimum": 8, "maximum": 128 }, "height": { "type": "number", "minimum": 8, "maximum": 184.88888888888889 }, "padding": { "enum": [6, 8] }, "fontSize": { "type": "number", "exclusiveMinimum": 0 }, "fontWeight": { "type": "number", "exclusiveMinimum": 0 }, "shape": { "type": "string" }, "text": { "type": "string" }, "color": { "type": "string" }, "textColor": { "type": "string" }, "iconURL": { "type": "string" }, "variant": { "type": "string" }, "pinStyle": { "$ref": "#/$defs/PinStyleV1" } }, "if": { "properties": { "pinStyle": {} }, "required": ["pinStyle"] }, "else": { "properties": { "padding": { "const": 6 } } }, "required": ["width", "height", "padding", "fontSize", "fontWeight", "shape", "text", "color", "textColor", "iconURL", "variant"], "additionalProperties": true } }, "required": ["coordinates", "offset", "threshold", "style"], "additionalProperties": true };
+var schema152 = { "type": "object", "properties": { "coordinates": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "offset": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "threshold": { "type": "number", "minimum": -2, "maximum": 24 }, "connectorCoordinates": { "type": "array", "items": { "type": "array", "items": { "type": "number" }, "minItems": 2, "maxItems": 2 }, "minItems": 2, "maxItems": 2 }, "style": { "type": "object", "properties": { "width": { "type": "number", "minimum": 8, "maximum": 128 }, "height": { "type": "number", "minimum": 8, "maximum": 184.88888888888889 }, "padding": { "enum": [6, 8] }, "fontSize": { "type": "number", "exclusiveMinimum": 0 }, "fontWeight": { "type": "number", "exclusiveMinimum": 0 }, "shape": { "type": "string" }, "text": { "type": "string" }, "color": { "type": "string" }, "textColor": { "type": "string" }, "iconURL": { "type": "string" }, "variant": { "type": "string" }, "pinStyle": { "$ref": "#/$defs/PinStyleV1" } }, "if": { "properties": { "pinStyle": {} }, "required": ["pinStyle"] }, "else": { "properties": { "padding": { "const": 6 } } }, "required": ["width", "height", "padding", "fontSize", "fontWeight", "shape", "text", "color", "textColor", "iconURL", "variant"], "additionalProperties": true } }, "required": ["coordinates", "offset", "threshold", "style"], "additionalProperties": true };
 function validate137(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -17905,7 +18109,7 @@ function validate137(data, { instancePath = "", parentData, parentDataProperty, 
                               let data12 = data8.padding;
                               const _errs29 = errors;
                               if (!(data12 === 6 || data12 === 8)) {
-                                validate137.errors = [{ instancePath: instancePath + "/style/padding", schemaPath: "#/properties/style/properties/padding/enum", keyword: "enum", params: { allowedValues: schema149.properties.style.properties.padding.enum }, message: "must be equal to one of the allowed values" }];
+                                validate137.errors = [{ instancePath: instancePath + "/style/padding", schemaPath: "#/properties/style/properties/padding/enum", keyword: "enum", params: { allowedValues: schema152.properties.style.properties.padding.enum }, message: "must be equal to one of the allowed values" }];
                                 return false;
                               }
                               var valid7 = _errs29 === errors;
@@ -18089,7 +18293,7 @@ function validate139(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 var CameraCommandOptionsV1 = validate141;
-var schema151 = { "type": "object", "properties": { "animate": { "type": ["boolean", "null"] }, "duration": { "type": ["number", "null"], "minimum": 0 }, "motion": { "type": ["object", "null"], "properties": { "moving": { "type": ["boolean", "null"] }, "zooming": { "type": ["boolean", "null"] } }, "additionalProperties": true } }, "additionalProperties": true };
+var schema154 = { "type": "object", "properties": { "animate": { "type": ["boolean", "null"] }, "duration": { "type": ["number", "null"], "minimum": 0 }, "motion": { "type": ["object", "null"], "properties": { "moving": { "type": ["boolean", "null"] }, "zooming": { "type": ["boolean", "null"] } }, "additionalProperties": true } }, "additionalProperties": true };
 function validate141(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -18099,7 +18303,7 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
         let data0 = data.animate;
         const _errs2 = errors;
         if (typeof data0 !== "boolean" && data0 !== null) {
-          validate141.errors = [{ instancePath: instancePath + "/animate", schemaPath: "#/properties/animate/type", keyword: "type", params: { type: schema151.properties.animate.type }, message: "must be boolean,null" }];
+          validate141.errors = [{ instancePath: instancePath + "/animate", schemaPath: "#/properties/animate/type", keyword: "type", params: { type: schema154.properties.animate.type }, message: "must be boolean,null" }];
           return false;
         }
         var valid0 = _errs2 === errors;
@@ -18111,7 +18315,7 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
           let data1 = data.duration;
           const _errs4 = errors;
           if (!(typeof data1 == "number" && isFinite(data1)) && data1 !== null) {
-            validate141.errors = [{ instancePath: instancePath + "/duration", schemaPath: "#/properties/duration/type", keyword: "type", params: { type: schema151.properties.duration.type }, message: "must be number,null" }];
+            validate141.errors = [{ instancePath: instancePath + "/duration", schemaPath: "#/properties/duration/type", keyword: "type", params: { type: schema154.properties.duration.type }, message: "must be number,null" }];
             return false;
           }
           if (errors === _errs4) {
@@ -18131,7 +18335,7 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
             let data2 = data.motion;
             const _errs6 = errors;
             if (!(data2 && typeof data2 == "object" && !Array.isArray(data2)) && data2 !== null) {
-              validate141.errors = [{ instancePath: instancePath + "/motion", schemaPath: "#/properties/motion/type", keyword: "type", params: { type: schema151.properties.motion.type }, message: "must be object,null" }];
+              validate141.errors = [{ instancePath: instancePath + "/motion", schemaPath: "#/properties/motion/type", keyword: "type", params: { type: schema154.properties.motion.type }, message: "must be object,null" }];
               return false;
             }
             if (errors === _errs6) {
@@ -18140,7 +18344,7 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
                   let data3 = data2.moving;
                   const _errs9 = errors;
                   if (typeof data3 !== "boolean" && data3 !== null) {
-                    validate141.errors = [{ instancePath: instancePath + "/motion/moving", schemaPath: "#/properties/motion/properties/moving/type", keyword: "type", params: { type: schema151.properties.motion.properties.moving.type }, message: "must be boolean,null" }];
+                    validate141.errors = [{ instancePath: instancePath + "/motion/moving", schemaPath: "#/properties/motion/properties/moving/type", keyword: "type", params: { type: schema154.properties.motion.properties.moving.type }, message: "must be boolean,null" }];
                     return false;
                   }
                   var valid1 = _errs9 === errors;
@@ -18152,7 +18356,7 @@ function validate141(data, { instancePath = "", parentData, parentDataProperty, 
                     let data4 = data2.zooming;
                     const _errs11 = errors;
                     if (typeof data4 !== "boolean" && data4 !== null) {
-                      validate141.errors = [{ instancePath: instancePath + "/motion/zooming", schemaPath: "#/properties/motion/properties/zooming/type", keyword: "type", params: { type: schema151.properties.motion.properties.zooming.type }, message: "must be boolean,null" }];
+                      validate141.errors = [{ instancePath: instancePath + "/motion/zooming", schemaPath: "#/properties/motion/properties/zooming/type", keyword: "type", params: { type: schema154.properties.motion.properties.zooming.type }, message: "must be boolean,null" }];
                       return false;
                     }
                     var valid1 = _errs11 === errors;
@@ -18760,7 +18964,7 @@ function validate153(data, { instancePath = "", parentData, parentDataProperty, 
   validate153.errors = vErrors;
   return errors === 0;
 }
-var pattern85 = new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$", "u");
+var pattern88 = new RegExp("^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$", "u");
 function validate164(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -18956,8 +19160,8 @@ function validate165(data, { instancePath = "", parentData, parentDataProperty, 
   return errors === 0;
 }
 var UserPinV1 = validate167;
-var schema179 = { "type": "object", "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }, "title": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" }, "color": { "$ref": "#/$defs/HexColorV1" }, "area": { "type": ["string", "number"], "maxLength": 256 }, "x": { "type": "number", "minimum": 0, "maximum": 1 }, "y": { "type": "number", "minimum": 0, "maximum": 1 }, "note": { "$ref": "#/$defs/UserPinNoteV1" }, "created": { "$ref": "#/$defs/UserPinTimeV1" }, "updated": { "$ref": "#/$defs/UserPinTimeV1" } }, "required": ["id", "title", "color", "area", "x", "y", "note", "created", "updated"], "additionalProperties": false };
-var pattern88 = new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "u");
+var schema182 = { "type": "object", "properties": { "id": { "type": "string", "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }, "title": { "type": "string", "minLength": 1, "maxLength": 120, "pattern": "\\S" }, "color": { "$ref": "#/$defs/HexColorV1" }, "area": { "type": ["string", "number"], "maxLength": 256 }, "x": { "type": "number", "minimum": 0, "maximum": 1 }, "y": { "type": "number", "minimum": 0, "maximum": 1 }, "note": { "$ref": "#/$defs/UserPinNoteV1" }, "created": { "$ref": "#/$defs/UserPinTimeV1" }, "updated": { "$ref": "#/$defs/UserPinTimeV1" } }, "required": ["id", "title", "color", "area", "x", "y", "note", "created", "updated"], "additionalProperties": false };
+var pattern91 = new RegExp("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", "u");
 function validate167(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
   let vErrors = null;
   let errors = 0;
@@ -18970,7 +19174,7 @@ function validate167(data, { instancePath = "", parentData, parentDataProperty, 
       } else {
         const _errs1 = errors;
         for (const key0 of Object.keys(data)) {
-          if (!func0.call(schema179.properties, key0)) {
+          if (!func0.call(schema182.properties, key0)) {
             validate167.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
             return false;
             break;
@@ -18982,7 +19186,7 @@ function validate167(data, { instancePath = "", parentData, parentDataProperty, 
             const _errs2 = errors;
             if (errors === _errs2) {
               if (typeof data0 === "string") {
-                if (!pattern88.test(data0)) {
+                if (!pattern91.test(data0)) {
                   validate167.errors = [{ instancePath: instancePath + "/id", schemaPath: "#/properties/id/pattern", keyword: "pattern", params: { pattern: "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$" }, message: 'must match pattern "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$"' }];
                   return false;
                 }
@@ -19049,7 +19253,7 @@ function validate167(data, { instancePath = "", parentData, parentDataProperty, 
                   let data3 = data.area;
                   const _errs9 = errors;
                   if (typeof data3 !== "string" && !(typeof data3 == "number" && isFinite(data3))) {
-                    validate167.errors = [{ instancePath: instancePath + "/area", schemaPath: "#/properties/area/type", keyword: "type", params: { type: schema179.properties.area.type }, message: "must be string,number" }];
+                    validate167.errors = [{ instancePath: instancePath + "/area", schemaPath: "#/properties/area/type", keyword: "type", params: { type: schema182.properties.area.type }, message: "must be string,number" }];
                     return false;
                   }
                   if (errors === _errs9) {
@@ -19130,7 +19334,7 @@ function validate167(data, { instancePath = "", parentData, parentDataProperty, 
                           const _errs17 = errors;
                           if (errors === _errs17) {
                             if (typeof data7 === "string") {
-                              if (!pattern85.test(data7)) {
+                              if (!pattern88.test(data7)) {
                                 validate167.errors = [{ instancePath: instancePath + "/created", schemaPath: "#/$defs/UserPinTimeV1/pattern", keyword: "pattern", params: { pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$" }, message: 'must match pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$"' }];
                                 return false;
                               }
@@ -19150,7 +19354,7 @@ function validate167(data, { instancePath = "", parentData, parentDataProperty, 
                             const _errs20 = errors;
                             if (errors === _errs20) {
                               if (typeof data8 === "string") {
-                                if (!pattern85.test(data8)) {
+                                if (!pattern88.test(data8)) {
                                   validate167.errors = [{ instancePath: instancePath + "/updated", schemaPath: "#/$defs/UserPinTimeV1/pattern", keyword: "pattern", params: { pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$" }, message: 'must match pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$"' }];
                                   return false;
                                 }
@@ -19229,7 +19433,7 @@ function validate169(data, { instancePath = "", parentData, parentDataProperty, 
                 const _errs5 = errors;
                 if (errors === _errs5) {
                   if (typeof data2 === "string") {
-                    if (!pattern85.test(data2)) {
+                    if (!pattern88.test(data2)) {
                       validate169.errors = [{ instancePath: instancePath + "/exported", schemaPath: "#/$defs/UserPinTimeV1/pattern", keyword: "pattern", params: { pattern: "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$" }, message: 'must match pattern "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.[0-9]{3})?Z$"' }];
                       return false;
                     }
@@ -19502,6 +19706,17 @@ function validate172(data, { instancePath = "", parentData, parentDataProperty, 
   validate172.errors = vErrors;
   return errors === 0;
 }
+var GlassOptionV1 = validate173;
+function validate173(data, { instancePath = "", parentData, parentDataProperty, rootData = data } = {}) {
+  let vErrors = null;
+  let errors = 0;
+  if (typeof data !== "boolean") {
+    validate173.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "boolean" }, message: "must be boolean" }];
+    return false;
+  }
+  validate173.errors = vErrors;
+  return errors === 0;
+}
 
 // validation/errors.js
 var validationLimits = Object.freeze({ issues: 16, path: 512, message: 200, code: 64, contract: 80 });
@@ -19748,13 +19963,13 @@ function createAtlasTileStreamTransport(options = {}) {
           return;
         }
         if (!accepted || !(event.data instanceof ArrayBuffer) || event.data.byteLength < 10 || event.data.byteLength > maximumBytes + 10) throw resourceError("Invalid Atlas tile frame.");
-        const frame = new DataView(event.data), id = frame.getUint32(0), status = frame.getUint16(4), length = frame.getUint32(6);
+        const frame = new DataView(event.data), id = frame.getUint32(0), status = frame.getUint16(4), length2 = frame.getUint32(6);
         const job = pending.get(id);
-        if (!job || status < 100 || status > 599 || length !== event.data.byteLength - 10 || (status === 200 ? !length || length > maximumBytes : length > 512)) {
+        if (!job || status < 100 || status > 599 || length2 !== event.data.byteLength - 10 || (status === 200 ? !length2 || length2 > maximumBytes : length2 > 512)) {
           throw resourceError("Invalid Atlas tile response.");
         }
         pending.delete(id);
-        stats.receivedBytes += length;
+        stats.receivedBytes += length2;
         if (!job.settled) {
           if (job.signal?.aborted) settle(job, abortError2());
           else if (status === 200) {
@@ -21229,6 +21444,12 @@ function cacheBudget(width, height, ratio = 1) {
 function samplingBudget(width, height, ratio = 1) {
   return Math.min(128 * 1024 * 1024, Math.max(24 * 1024 * 1024, Math.ceil(width * height * ratio * ratio * 12)));
 }
+var maximumImageBytes = 32 * 1024 * 1024;
+function decodeSize(width, height, maximumEdge) {
+  if (!(width > 0 && height > 0)) return null;
+  const factor = Math.min(1, Math.sqrt(maximumImageBytes / (width * height * 4)), maximumEdge / Math.max(width, height));
+  return factor < 1 ? { width: Math.max(1, Math.floor(width * factor)), height: Math.max(1, Math.floor(height * factor)) } : null;
+}
 function admissionVictims(residents, incoming, bytes, usedBytes, budgetBytes) {
   if (![bytes, usedBytes, budgetBytes].every(Number.isFinite) || bytes < 0 || usedBytes < 0 || budgetBytes < 0 || bytes > budgetBytes) return null;
   const needed = usedBytes + bytes - budgetBytes;
@@ -21526,28 +21747,22 @@ var ArtworkResidency = class {
       if (!response.ok) throw new Error("HTTP " + response.status);
       const blob = await response.blob();
       const decodeOptions = { premultiplyAlpha: "premultiply" };
-      const maximumBytes = Math.min(this.#samplingBudget * 0.65, 32 * 1024 * 1024);
-      const nativePixels = resource.width * resource.height;
       const maximumEdge = this.#maximumTextureEdge;
-      if (nativePixels > 0 && (nativePixels * 4 > maximumBytes || Math.max(resource.width, resource.height) > maximumEdge)) {
-        const factor = Math.min(1, Math.sqrt(maximumBytes / (nativePixels * 4)), maximumEdge / Math.max(resource.width, resource.height));
-        decodeOptions.resizeWidth = Math.max(1, Math.floor(resource.width * factor));
-        decodeOptions.resizeHeight = Math.max(1, Math.floor(resource.height * factor));
+      const declared = decodeSize(resource.width, resource.height, maximumEdge);
+      if (declared) {
+        decodeOptions.resizeWidth = declared.width;
+        decodeOptions.resizeHeight = declared.height;
         decodeOptions.resizeQuality = "high";
         resource.downsampled = true;
       }
       let bitmap = await decodeArtworkBitmap(blob, decodeOptions, controller.signal);
-      const actualFactor = Math.min(
-        1,
-        Math.sqrt(maximumBytes / (bitmap.width * bitmap.height * 4)),
-        maximumEdge / Math.max(bitmap.width, bitmap.height)
-      );
-      if (actualFactor < 1) {
+      const actual = decodeSize(bitmap.width, bitmap.height, maximumEdge);
+      if (actual) {
         const original = bitmap;
         try {
           bitmap = await createImageBitmap(original, {
-            resizeWidth: Math.max(1, Math.floor(original.width * actualFactor)),
-            resizeHeight: Math.max(1, Math.floor(original.height * actualFactor)),
+            resizeWidth: actual.width,
+            resizeHeight: actual.height,
             resizeQuality: "high",
             premultiplyAlpha: "premultiply"
           });
@@ -21556,7 +21771,7 @@ var ArtworkResidency = class {
         }
         resource.downsampled = true;
       }
-      if (bitmap.width > maximumEdge || bitmap.height > maximumEdge || bitmap.width * bitmap.height * 4 > maximumBytes) {
+      if (bitmap.width > maximumEdge || bitmap.height > maximumEdge || bitmap.width * bitmap.height * 4 > maximumImageBytes) {
         bitmap.close();
         throw new Error("Decoded artwork exceeds the texture allocation limit.");
       }
@@ -21975,8 +22190,8 @@ function checkArtworkMode(value, issues) {
     issues.add("artwork-trial", "/imageryTrials", "Imagery trials apply to conventional map tiles.");
   }
   for (let i = 0; i < (value.tiles ?? []).length && !issues.full; i++) {
-    const area = value.tiles[i];
-    if (area.sources !== void 0 || area.source !== void 0 || area.pyramid != null) {
+    const area2 = value.tiles[i];
+    if (area2.sources !== void 0 || area2.source !== void 0 || area2.pyramid != null) {
       issues.add("coordinate-area-artwork", "/tiles/" + i, "Coordinate areas cannot supply separate imagery when artwork is explicit.");
     }
   }
@@ -22134,7 +22349,7 @@ function checkPayload(value, issues) {
   if (value.world.width !== value.scene.world.width || value.world.height !== value.scene.world.height) {
     issues.add("model-scene-world", "/scene/world", "Model and scene must describe the same world.");
   }
-  const sceneAreas = new Map(value.scene.tiles.map((area) => [area.id, area]));
+  const sceneAreas = new Map(value.scene.tiles.map((area2) => [area2.id, area2]));
   if (value.mapLocations !== void 0 && value.scene.locations !== void 0) {
     const locations = new Map(value.scene.locations.map((item) => [item.key ?? item.id, item]));
     if (value.mapLocations.length !== value.scene.locations.length) issues.add("model-scene-locations", "/mapLocations", "Model and scene logical locations must agree.");
@@ -22147,8 +22362,8 @@ function checkPayload(value, issues) {
   }
   if (value.tiles.length !== value.scene.tiles.length) issues.add("model-scene-areas", "/scene/tiles", "Model and scene artwork identities must agree.");
   for (let i = 0; i < value.tiles.length && !issues.full; i++) {
-    const area = value.tiles[i], match = sceneAreas.get(area.id);
-    if (!match || ["x", "y", "w", "h", "width", "height"].some((key) => match[key] !== area[key])) {
+    const area2 = value.tiles[i], match = sceneAreas.get(area2.id);
+    if (!match || ["x", "y", "w", "h", "width", "height"].some((key) => match[key] !== area2[key])) {
       issues.add("model-scene-area", "/tiles/" + i, "Model and scene artwork coordinates and dimensions must agree.");
     }
   }
@@ -22276,8 +22491,8 @@ function visiblePyramidTiles(level, bounds, camera, width, height, margin) {
   }
   return visible;
 }
-function clearPyramidRaster(area) {
-  const { pyramid } = area;
+function clearPyramidRaster(area2) {
+  const { pyramid } = area2;
   if (!pyramid.raster) return;
   const { canvas } = pyramid.raster;
   canvas.remove();
@@ -22286,7 +22501,7 @@ function clearPyramidRaster(area) {
   pyramid.painted.clear();
   pyramid.paintedLevel = void 0;
   pyramid.base = void 0;
-  area.element.removeAttribute("data-pyramid-composited");
+  area2.element.removeAttribute("data-pyramid-composited");
 }
 function pyramidRasterBounds(level, candidates) {
   let left = level.width, top = level.height, right = 0, bottom = 0;
@@ -22299,10 +22514,10 @@ function pyramidRasterBounds(level, candidates) {
   const x = Math.max(0, left - 2), y = Math.max(0, top - 2);
   return { x, y, w: Math.min(level.width, right + 2) - x, h: Math.min(level.height, bottom + 2) - y };
 }
-function paintPyramidTiles(area, level, ready, ownerDocument, candidates) {
-  const { pyramid, image } = area;
+function paintPyramidTiles(area2, level, ready, ownerDocument, candidates) {
+  const { pyramid, image } = area2;
   if (!ready.length) {
-    clearPyramidRaster(area);
+    clearPyramidRaster(area2);
     return true;
   }
   const base = image.naturalWidth ? image : void 0;
@@ -22320,7 +22535,7 @@ function paintPyramidTiles(area, level, ready, ownerDocument, candidates) {
     const context2 = canvas2.getContext("2d");
     if (!context2) return false;
     pyramid.raster = { canvas: canvas2, context: context2 };
-    area.element.append(canvas2);
+    area2.element.append(canvas2);
   }
   const { canvas, context } = pyramid.raster;
   const next = new Set(ready);
@@ -22356,7 +22571,7 @@ function paintPyramidTiles(area, level, ready, ownerDocument, candidates) {
     context.clearRect(tile.x, tile.y, tile.w, tile.h);
     context.drawImage(tile.image, tile.x, tile.y);
   }
-  area.element.toggleAttribute("data-pyramid-composited", !cropped);
+  area2.element.toggleAttribute("data-pyramid-composited", !cropped);
   pyramid.paintedLevel = level;
   pyramid.base = base;
   pyramid.painted = next;
@@ -22434,7 +22649,7 @@ var ArtworkPlanner = class {
   #syncArtwork() {
     const artwork = this.#readArtwork();
     if (artwork === this.#lastArtwork) return;
-    const previous = new Map(this.#areas.map((area) => [area.id, area]));
+    const previous = new Map(this.#areas.map((area2) => [area2.id, area2]));
     this.#areas = artwork.map((item) => {
       const old = previous.get(item.id);
       const samePyramid = old && old.authoredPyramid === item.pyramid;
@@ -22462,12 +22677,12 @@ var ArtworkPlanner = class {
     if (sampling !== void 0) material.sampling = sampling;
     return material;
   }
-  #worldRectangle(area, level, tile) {
+  #worldRectangle(area2, level, tile) {
     return {
-      x: area.x + tile.x / level.width * area.w,
-      y: area.y + tile.y / level.height * area.h,
-      w: tile.w / level.width * area.w,
-      h: tile.h / level.height * area.h
+      x: area2.x + tile.x / level.width * area2.w,
+      y: area2.y + tile.y / level.height * area2.h,
+      w: tile.w / level.width * area2.w,
+      h: tile.h / level.height * area2.h
     };
   }
   #viewportRectangle(camera, width, height, margin = 0) {
@@ -22504,50 +22719,50 @@ var ArtworkPlanner = class {
     }
     const areaMaterials = [];
     const placements = this.#readArtwork ? [] : void 0;
-    for (const area of this.#areas) {
-      const local = area.placement?.viewport(worldCamera, viewportWidth, viewportHeight);
+    for (const area2 of this.#areas) {
+      const local = area2.placement?.viewport(worldCamera, viewportWidth, viewportHeight);
       const camera = local?.camera ?? worldCamera, width = local?.width ?? viewportWidth, height = local?.height ?? viewportHeight;
       const view = local ? this.#viewportRectangle(camera, width, height, 96) : worldView;
-      if (!intersects(area.bounds, view)) continue;
-      const centerX = camera.x + (area.x + area.w / 2) * camera.scale - width / 2;
-      const centerY = camera.y + (area.y + area.h / 2) * camera.scale - height / 2;
+      if (!intersects(area2.bounds, view)) continue;
+      const centerX = camera.x + (area2.x + area2.w / 2) * camera.scale - width / 2;
+      const centerY = camera.y + (area2.y + area2.h / 2) * camera.scale - height / 2;
       const distance = centerX * centerX + centerY * centerY;
       if (overviewDensity && camera.scale * ratio <= overviewDensity * 1.25) continue;
-      const fallbackSource = area.pyramid?.fallback ?? area.sources?.preview ?? area.sources?.medium ?? area.sources?.detail ?? area.source;
-      const first = area.pyramid?.levels[0];
-      const fallbackDimensions = first?.whole === fallbackSource ? first : area.placement && fallbackSource === area.sources?.detail ? area : void 0;
-      const fallback = this.#material(fallbackSource, area.bounds, fallbackDimensions, 1, distance, area.sampling);
+      const fallbackSource = area2.pyramid?.fallback ?? area2.sources?.preview ?? area2.sources?.medium ?? area2.sources?.detail ?? area2.source;
+      const first = area2.pyramid?.levels[0];
+      const fallbackDimensions = first?.whole === fallbackSource ? first : area2.placement && fallbackSource === area2.sources?.detail ? area2 : void 0;
+      const fallback = this.#material(fallbackSource, area2.bounds, fallbackDimensions, 1, distance, area2.sampling);
       if (fallback.resource) this.#residency.markSafetyFallback(fallback.resource);
       const materials = [];
       areaMaterials.push(materials);
-      placements?.push(area.placement);
+      placements?.push(area2.placement);
       if (fallback.resource?.texture) materials.push(fallback);
-      if (area.pyramid) {
-        const level = chooseLevel(area.pyramid, area.bounds, camera, viewportWidth, viewportHeight, ratio);
+      if (area2.pyramid) {
+        const level = chooseLevel(area2.pyramid, area2.bounds, camera, viewportWidth, viewportHeight, ratio);
         if (!level) continue;
-        const descriptors = level.whole ? [this.#material(level.whole, area.bounds, level, 2, distance, area.sampling)] : visiblePyramidTiles(level, area.bounds, camera, width, height, area.pyramid.preloadMargin).map(({ tile, onScreen, distance: cellDistance }) => this.#material(
+        const descriptors = level.whole ? [this.#material(level.whole, area2.bounds, level, 2, distance, area2.sampling)] : visiblePyramidTiles(level, area2.bounds, camera, width, height, area2.pyramid.preloadMargin).map(({ tile, onScreen, distance: cellDistance }) => this.#material(
           tile.source,
-          this.#worldRectangle(area, level, tile),
+          this.#worldRectangle(area2, level, tile),
           { width: tile.w, height: tile.h },
           onScreen ? 2 : 3,
           cellDistance,
-          area.sampling
+          area2.sampling
         ));
-        if (area.level !== level) {
-          area.previous = [...new Map([...area.previous, ...area.descriptors].filter((item) => item.resource?.texture).map((item) => [item.resource.url, item])).values()];
-          area.level = level;
+        if (area2.level !== level) {
+          area2.previous = [...new Map([...area2.previous, ...area2.descriptors].filter((item) => item.resource?.texture).map((item) => [item.resource.url, item])).values()];
+          area2.level = level;
         }
-        area.descriptors = descriptors;
+        area2.descriptors = descriptors;
         const viewport = this.#viewportRectangle(camera, width, height);
         const visibleTargets = descriptors.filter((item) => intersects(item.rectangle, viewport));
         const visibleReady = visibleTargets.every((item) => item.resource?.texture);
-        if (visibleReady) area.previous = [];
+        if (visibleReady) area2.previous = [];
         if (!fallback.resource?.texture && !overview?.resource.texture) {
           for (const item of visibleTargets) if (item.resource?.texture) this.#residency.protectCoverage(item.resource);
         }
-        if (fallback.resource?.texture && !overview?.resource.texture && intersects(area.bounds, viewport) && (!visibleReady || visibleTargets.every((item) => item.resource === fallback.resource))) this.#residency.protectCoverage(fallback.resource);
-        area.previous = area.previous.filter((item) => item.resource?.texture && intersects(item.rectangle, view));
-        for (const previous of area.previous) {
+        if (fallback.resource?.texture && !overview?.resource.texture && intersects(area2.bounds, viewport) && (!visibleReady || visibleTargets.every((item) => item.resource === fallback.resource))) this.#residency.protectCoverage(fallback.resource);
+        area2.previous = area2.previous.filter((item) => item.resource?.texture && intersects(item.rectangle, view));
+        for (const previous of area2.previous) {
           if (previous.resource?.texture && intersects(previous.rectangle, view)) {
             this.#residency.retainPrevious(previous.resource);
             if (!fallback.resource?.texture && !overview?.resource.texture) this.#residency.protectCoverage(previous.resource);
@@ -22557,11 +22772,11 @@ var ArtworkPlanner = class {
         const ready = descriptors.filter((item) => item.resource?.texture && item.resource !== fallback.resource);
         materials.push(...ready);
       } else {
-        const pixels = Math.max(area.w, area.h) * camera.scale * ratio;
-        const source = pixels >= 512 ? area.sources?.detail ?? area.source : pixels >= 208 ? area.sources?.medium ?? area.sources?.detail ?? area.source : area.sources?.preview ?? area.sources?.medium ?? area.sources?.detail ?? area.source;
-        const detail = this.#material(source, area.bounds, source === area.sources?.detail || source === area.source ? { width: area.width, height: area.height } : void 0, 2, distance, area.sampling);
-        if (detail.resource?.texture && !fallback.resource?.texture && !overview?.resource.texture && intersects(area.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(detail.resource);
-        if (fallback.resource?.texture && !overview?.resource.texture && (!detail.resource?.texture || detail.resource === fallback.resource) && intersects(area.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(fallback.resource);
+        const pixels = Math.max(area2.w, area2.h) * camera.scale * ratio;
+        const source = pixels >= 512 ? area2.sources?.detail ?? area2.source : pixels >= 208 ? area2.sources?.medium ?? area2.sources?.detail ?? area2.source : area2.sources?.preview ?? area2.sources?.medium ?? area2.sources?.detail ?? area2.source;
+        const detail = this.#material(source, area2.bounds, source === area2.sources?.detail || source === area2.source ? { width: area2.width, height: area2.height } : void 0, 2, distance, area2.sampling);
+        if (detail.resource?.texture && !fallback.resource?.texture && !overview?.resource.texture && intersects(area2.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(detail.resource);
+        if (fallback.resource?.texture && !overview?.resource.texture && (!detail.resource?.texture || detail.resource === fallback.resource) && intersects(area2.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(fallback.resource);
         if (detail.resource?.texture && detail.resource !== fallback.resource) materials.push(detail);
       }
     }
@@ -22902,22 +23117,11 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
     mesh.initialize();
   }
   function lose() {
-    if (disposed || contextLost) return;
-    contextLost = true;
-    generation++;
+    if (disposed) return;
     counters.contextLosses++;
-    residency.loseResources();
-    mesh.loseResources();
+    contextLost = Boolean(gl?.isContextLost());
     announce({ type: "context-lost" });
-  }
-  function restore() {
-    if (disposed || !contextLost || !gl || gl.isContextLost()) return;
-    contextLost = false;
-    generation++;
-    counters.contextRestores++;
-    initializeGL();
-    announce({ type: "context-restored" });
-    repaint();
+    cleanup();
   }
   function cleanup() {
     if (disposed) return;
@@ -22928,7 +23132,7 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
     residency.finishCleanup();
     mesh.finishCleanup();
     map?.off("webglcontextlost", lose);
-    map?.off("webglcontextrestored", restore);
+    map?.off("webglcontextrestored", cleanup);
     map?.off("remove", cleanup);
     signal?.removeEventListener("abort", cleanup);
     map = void 0;
@@ -22946,7 +23150,7 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
       contextLost = gl.isContextLost();
       if (!contextLost) initializeGL();
       map.on("webglcontextlost", lose);
-      map.on("webglcontextrestored", restore);
+      map.on("webglcontextrestored", cleanup);
       map.on("remove", cleanup);
       signal?.addEventListener("abort", cleanup, { once: true });
       if (signal?.aborted) cleanup();
@@ -23019,6 +23223,825 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
   };
   return layer;
 }
+
+// glass-blur-plan.js
+var GLASS_MAX_RADIUS = 12;
+var GLASS_TEXTURE_BUCKET = 64;
+var GLASS_BUDGET_BYTES = 64 * 1024 * 1024;
+function blurPlan(blur) {
+  const sigma = Number.isFinite(blur) && blur > 0 ? blur : 0;
+  let levels = 0;
+  while (levels < 6 && Math.pow(4, levels + 1) * (1 / 12 + 1 / 3) <= 0.75 * sigma * sigma) levels++;
+  const step = 1 << levels, spent = levels ? (Math.pow(4, levels) - 1) / 12 + Math.pow(4, levels) / 3 : 0;
+  const rest = Math.sqrt(Math.max(0, sigma * sigma - spent)) / step;
+  const radius = rest < 0.3 ? 0 : Math.min(GLASS_MAX_RADIUS, Math.ceil(3 * rest)), weights = Array.from({ length: 2 * GLASS_MAX_RADIUS + 1 }, () => 0);
+  if (radius) {
+    let sum = 0;
+    for (let i = -radius; i <= radius; i++) sum += weights[i + GLASS_MAX_RADIUS] = Math.exp(-i * i / (2 * rest * rest));
+    for (let i = -radius; i <= radius; i++) weights[i + GLASS_MAX_RADIUS] /= sum;
+  }
+  return Object.freeze({
+    levels,
+    step,
+    radius,
+    weights: Object.freeze(weights),
+    margin: Math.max(1, Math.ceil(3 * sigma)),
+    separate: levels === 0 && radius > 0
+  });
+}
+var roundUp = (value, unit) => Math.ceil(value / unit) * unit;
+function chainBytes(bucket, plan) {
+  const low = (bucket.w >> plan.levels) * (bucket.h >> plan.levels);
+  let texels = (plan.radius ? low : 0) + (plan.separate ? low : 0);
+  for (let k = 0; k <= plan.levels; k++) texels += (bucket.w >> k) * (bucket.h >> k);
+  return texels * 4;
+}
+var finite2 = (...values) => values.every((value) => Number.isFinite(value));
+function plannable({ box: box2, clip: clip2, blur }, { ratio, width, height }) {
+  return finite2(box2?.x, box2?.y, box2?.w, box2?.h, blur, ratio, width, height, 3 * blur * ratio) && ratio > 0 && blur >= 0 && (!clip2 || finite2(clip2.x, clip2.y, clip2.w, clip2.h));
+}
+function surfaceRegion(surface, canvas) {
+  if (!plannable(surface, canvas)) return null;
+  const { box: box2, clip: clip2, blur } = surface, { ratio, width, height } = canvas;
+  const w = Math.round(box2.w * ratio), h = Math.round(box2.h * ratio), x = Math.round(box2.x * ratio);
+  const y = height - Math.round(box2.y * ratio) - h;
+  if (!(w >= 2 && h >= 2) || x + w <= 0 || y + h <= 0 || x >= width || y >= height) return null;
+  let sx0 = Math.max(0, x - 1), sy0 = Math.max(0, y - 1), sx1 = Math.min(width, x + w + 1), sy1 = Math.min(height, y + h + 1);
+  if (clip2) {
+    const cx = Math.round(clip2.x * ratio), cw = Math.round(clip2.w * ratio), ch = Math.round(clip2.h * ratio);
+    const cy = height - Math.round(clip2.y * ratio) - ch;
+    sx0 = Math.max(sx0, cx);
+    sy0 = Math.max(sy0, cy);
+    sx1 = Math.min(sx1, cx + cw);
+    sy1 = Math.min(sy1, cy + ch);
+  }
+  if (sx1 <= sx0 || sy1 <= sy0) return null;
+  const plan = blurPlan(blur * ratio), margin = plan.margin;
+  const rw = roundUp(w + 2 * margin, plan.step), rh = roundUp(h + 2 * margin, plan.step);
+  const rx = x - margin - Math.floor((rw - w - 2 * margin) / 2), ry = y - margin - Math.floor((rh - h - 2 * margin) / 2);
+  const bucket = { w: roundUp(rw, GLASS_TEXTURE_BUCKET), h: roundUp(rh, GLASS_TEXTURE_BUCKET) };
+  const valid = { x0: Math.max(0, rx) - rx, y0: Math.max(0, ry) - ry, x1: Math.min(width, rx + rw) - rx, y1: Math.min(height, ry + rh) - ry };
+  if (valid.x1 - valid.x0 < 2 || valid.y1 - valid.y0 < 2) return null;
+  return Object.freeze({
+    rect: Object.freeze({ x, y, w, h }),
+    scissor: Object.freeze({ x: sx0, y: sy0, w: sx1 - sx0, h: sy1 - sy0 }),
+    region: Object.freeze({ x: rx, y: ry, w: rw, h: rh }),
+    valid: Object.freeze(valid),
+    plan,
+    bucket: Object.freeze(bucket),
+    bytes: chainBytes(bucket, plan)
+  });
+}
+function planRegions(surfaces, canvas, { maxTexture, budgetBytes = GLASS_BUDGET_BYTES }) {
+  const limits = Number.isInteger(maxTexture) && maxTexture > 0 && budgetBytes >= 0;
+  let used = 0;
+  return Object.freeze(surfaces.map((surface) => {
+    if (!limits || !plannable(surface, canvas)) return Object.freeze({ id: surface.id, refused: "invalid" });
+    const region = surfaceRegion(surface, canvas);
+    let refused = region ? "" : "outside";
+    if (region && (region.bucket.w > maxTexture || region.bucket.h > maxTexture)) refused = "texture";
+    else if (region && used + region.bytes > budgetBytes) refused = "budget";
+    if (refused) return Object.freeze({ id: surface.id, refused });
+    used += region.bytes;
+    return Object.freeze({ id: surface.id, region });
+  }));
+}
+
+// glass-optics.js
+var ATLAS_GLASS_OPTICS = Object.freeze({
+  n: 1.5,
+  // refractive index
+  bezel: 32,
+  // widest bevel, CSS px
+  thickness: 20,
+  // bevel height, CSS px
+  clarity: 1,
+  // share of the bevel that shows the sharp, bent map
+  clearRim: 0,
+  // how much the tint thins across the bevel
+  edgeLift: 0.5,
+  // how far dimming tone steps move back toward 1 on the clear edge
+  rim: 0.7,
+  // fixed rim light strength
+  light: 0.9,
+  // pointer light strength
+  lightAngle: -125
+  // rim light direction in degrees, screen y down
+});
+var GLASS_RIM_SHAPE = Object.freeze({ farSide: 0.45, power: 1.6 });
+var GLASS_SLOPE_FLOOR = 1e-6;
+function bevelFor({ corner, w, h }, optics = ATLAS_GLASS_OPTICS) {
+  const bevel = Math.max(2, Math.min(optics.bezel, corner, w / 2 - 1, h / 2 - 1));
+  return { bevel, thickness: Math.min(optics.thickness, bevel * 1.4) };
+}
+function bevelForShape({ radii, w, h }, optics = ATLAS_GLASS_OPTICS) {
+  const half = Math.max(0, Math.min(w, h) / 2), clamped = radii.map((radius) => Math.min(Math.max(0, radius), half));
+  return { radii: clamped, ...bevelFor({ corner: Math.max(...clamped), w, h }, optics) };
+}
+function squircle(x) {
+  return Math.pow(1 - Math.pow(1 - x, 4), 0.25);
+}
+function squircleSlope(x) {
+  const r = 1 - x;
+  return Math.pow(Math.max(1 - r * r * r * r, GLASS_SLOPE_FLOOR), -0.75) * r * r * r;
+}
+function snellSample(x, { bevel, thickness }, n = ATLAS_GLASS_OPTICS.n) {
+  const t1 = Math.atan(thickness / bevel * squircleSlope(x)), t2 = Math.asin(Math.sin(t1) / n);
+  return { t1, shift: thickness * squircle(x) * Math.tan(t1 - t2), steep: 1 - Math.cos(t1) };
+}
+function lightDirection(angle = ATLAS_GLASS_OPTICS.lightAngle) {
+  const radians = angle * Math.PI / 180;
+  return { x: Math.cos(radians), y: Math.sin(radians) };
+}
+function rimAlpha(facing, steep, rim = ATLAS_GLASS_OPTICS.rim) {
+  const lit = Math.max(0, facing) + GLASS_RIM_SHAPE.farSide * Math.max(0, -facing);
+  return Math.min(1, rim * lit * Math.pow(steep, GLASS_RIM_SHAPE.power));
+}
+function bevelAlpha(steep) {
+  return Math.min(1, Math.pow(steep, 0.7));
+}
+
+// glass-shaders.js
+var float = (value) => {
+  const text = String(value);
+  return /[.e]/.test(text) ? text : text + ".0";
+};
+var GLASS_VERTEX = `#version 300 es
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+var GLASS_DOWNSAMPLE = `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform vec4 u_valid;
+out vec4 color;
+void main() {
+  vec2 size = vec2(textureSize(u_src, 0));
+  vec2 p = clamp(gl_FragCoord.xy * 2.0, u_valid.xy + 1.0, u_valid.zw - 1.0);
+  color = texture(u_src, p / size);
+}`;
+var GLASS_GAUSSIAN = `#version 300 es
+precision highp float;
+uniform sampler2D u_src;
+uniform ivec2 u_dir;
+uniform ivec4 u_valid;
+uniform int u_radius;
+uniform float u_weights[${2 * GLASS_MAX_RADIUS + 1}];
+out vec4 color;
+void main() {
+  ivec2 p = ivec2(gl_FragCoord.xy);
+  vec4 sum = vec4(0.0);
+  for (int i = -${GLASS_MAX_RADIUS}; i <= ${GLASS_MAX_RADIUS}; i++) {
+    if (i < -u_radius || i > u_radius) continue;
+    sum += texelFetch(u_src, clamp(p + u_dir * i, u_valid.xy, u_valid.zw - 1), 0) * u_weights[i + ${GLASS_MAX_RADIUS}];
+  }
+  color = sum;
+}`;
+var GLASS_FINAL = `#version 300 es
+precision highp float;
+uniform sampler2D u_blur;
+uniform sampler2D u_original;
+uniform int u_smooth;
+uniform float u_step;
+uniform vec2 u_origin;
+uniform vec4 u_valid;
+uniform vec4 u_rect;
+uniform vec4 u_radii;
+uniform float u_opacity;
+uniform mat3 u_tone;
+uniform vec3 u_toneOffset;
+uniform vec4 u_over;
+uniform vec4 u_base0;
+uniform vec4 u_base1;
+uniform vec2 u_center;
+uniform vec2 u_ellipse;
+uniform int u_radial;
+uniform int u_refract;
+uniform float u_bezel;
+uniform float u_thickness;
+uniform float u_index;
+uniform float u_clarity;
+uniform mat3 u_edgeTone;
+uniform vec3 u_edgeToneOffset;
+uniform vec4 u_tint;
+uniform float u_rim;
+uniform float u_clearRim;
+uniform vec2 u_light;
+out vec4 color;
+vec4 cubic(float v) {
+  vec4 n = vec4(1.0, 2.0, 3.0, 4.0) - v, s = n * n * n;
+  float x = s.x, y = s.y - 4.0 * s.x, z = s.z - 4.0 * s.y + 6.0 * s.x;
+  return vec4(x, y, z, 6.0 - x - y - z) / 6.0;
+}
+vec4 bspline(sampler2D t, vec2 texel) {
+  vec2 size = vec2(textureSize(t, 0)), p = texel - 0.5, f = fract(p);
+  p -= f;
+  vec4 xc = cubic(f.x), yc = cubic(f.y), c = p.xxyy + vec2(-0.5, 1.5).xyxy;
+  vec4 s = vec4(xc.xz + xc.yw, yc.xz + yc.yw), o = (c + vec4(xc.yw, yc.yw) / s) / size.xxyy;
+  float sx = s.x / (s.x + s.y), sy = s.z / (s.z + s.w);
+  return mix(mix(texture(t, o.yw), texture(t, o.xw), sx), mix(texture(t, o.yz), texture(t, o.xz), sx), sy);
+}
+// What shows through where the map is transparent: the page's own backdrop.
+vec4 behind(vec4 c, vec2 p) {
+  vec4 base = u_radial == 1 ? mix(u_base0, u_base1, clamp(length((p - u_center) / u_ellipse), 0.0, 1.0)) : u_base0;
+  return c + (u_over + base * (1.0 - u_over.a)) * (1.0 - c.a);
+}
+vec4 toned(vec4 b, mat3 m, vec3 o) {
+  vec3 c = b.a > 0.0 ? b.rgb / b.a : vec3(0.0);
+  return vec4(clamp(m * c + o, 0.0, 1.0) * b.a, b.a);
+}
+void main() {
+  vec2 local = gl_FragCoord.xy - u_origin, lowTexel = local / u_step;
+  vec2 lowSize = vec2(textureSize(u_blur, 0)), originalSize = vec2(textureSize(u_original, 0));
+  vec4 blurred = u_smooth == 1 ? bspline(u_blur, lowTexel) : texture(u_blur, lowTexel / lowSize);
+  vec4 b = toned(behind(blurred, gl_FragCoord.xy), u_tone, u_toneOffset);
+  vec2 rel = gl_FragCoord.xy - u_rect.xy;
+  // GL's y points up: the top corners are where rel.y > 0.
+  float corner = rel.y > 0.0 ? (rel.x < 0.0 ? u_radii.x : u_radii.y) : (rel.x < 0.0 ? u_radii.w : u_radii.z);
+  vec2 q = abs(rel) - u_rect.zw + corner;
+  float d = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - corner;
+  if (u_refract == 1 && d < 0.0) {
+    // The glass's tint (premultiplied), and over it the fixed rim light.
+    vec4 tint = u_tint;
+    float rim = 0.0;
+    if (d > -u_bezel) {
+      /* The rim is a convex squircle bevel, h(x) = T (1 - (1 - x)^4)^(1/4). Light
+         through its tilted surface bends by Snell's law, so the map under each
+         rim pixel is seen from T h tan(t1 - t2) further in along the edge's
+         normal. Near the edge the glass is clear: the sharp map, bent and toned
+         with the lifted brightness; further in it fades to the frost. */
+      float x = -d / u_bezel, r = 1.0 - x, r4 = r * r * r * r;
+      vec2 normal = (q.x > 0.0 && q.y > 0.0 ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)))
+        * vec2(rel.x < 0.0 ? -1.0 : 1.0, rel.y < 0.0 ? -1.0 : 1.0);
+      float slope = pow(max(1.0 - r4, ${float(GLASS_SLOPE_FLOOR)}), -0.75) * r * r * r;
+      float t1 = atan(u_thickness / u_bezel * slope), t2 = asin(sin(t1) / u_index);
+      vec2 from = gl_FragCoord.xy - normal * (u_thickness * pow(1.0 - r4, 0.25) * tan(t1 - t2));
+      vec4 sharp = texture(u_original, clamp(from - u_origin, u_valid.xy + 0.5, u_valid.zw - 0.5) / originalSize);
+      float clear = max(0.0, 1.0 - x / u_clarity);
+      b = mix(b, toned(behind(sharp, from), u_edgeTone, u_edgeToneOffset), clear * clear * (3.0 - 2.0 * clear));
+      // The tint thins across the bevel; the steep part catches the light,
+      // brightest facing it and a little on the far side.
+      tint *= 1.0 - u_clearRim * r * r;
+      float facing = dot(normal, u_light);
+      rim = min(1.0, u_rim * (max(facing, 0.0) + ${float(GLASS_RIM_SHAPE.farSide)} * max(-facing, 0.0)) * pow(1.0 - cos(t1), ${float(GLASS_RIM_SHAPE.power)}));
+    }
+    b = tint + b * (1.0 - tint.a);
+    b = vec4(rim) + b * (1.0 - rim);
+  }
+  color = mix(texelFetch(u_original, ivec2(local), 0), b, clamp(0.5 - d, 0.0, 1.0) * u_opacity);
+}`;
+var GLASS_UNIFORMS = Object.freeze({
+  downsample: Object.freeze(["u_src", "u_valid"]),
+  gaussian: Object.freeze(["u_src", "u_dir", "u_valid", "u_radius", "u_weights"]),
+  final: Object.freeze([
+    "u_blur",
+    "u_original",
+    "u_smooth",
+    "u_step",
+    "u_origin",
+    "u_valid",
+    "u_rect",
+    "u_radii",
+    "u_opacity",
+    "u_tone",
+    "u_toneOffset",
+    "u_over",
+    "u_base0",
+    "u_base1",
+    "u_center",
+    "u_ellipse",
+    "u_radial",
+    "u_refract",
+    "u_bezel",
+    "u_thickness",
+    "u_index",
+    "u_clarity",
+    "u_edgeTone",
+    "u_edgeToneOffset",
+    "u_tint",
+    "u_rim",
+    "u_clearRim",
+    "u_light"
+  ])
+});
+var GLASS_UNIFORM_VALUES = Object.freeze({
+  downsample: Object.freeze({
+    viewport: "level k (1..L): (r.region.w >> k) x (r.region.h >> k), never the bucket size",
+    u_valid: "k = 1: r.valid (level 0 texels); k > 1: (0, 0, r.region.w >> (k - 1), r.region.h >> (k - 1))"
+  }),
+  gaussian: Object.freeze({
+    viewport: "(r.region.w >> L) x (r.region.h >> L)",
+    u_valid: "L > 0: (0, 0, r.region.w >> L, r.region.h >> L); L = 0: r.valid",
+    u_radius: "r.plan.radius; u_weights: r.plan.weights",
+    targets: "low -> spare -> blurred, where blurred is level L, or its own texture when r.plan.separate (never level 0)"
+  }),
+  final: Object.freeze({
+    u_blur: "the blurred texture (level L when the plan has no Gaussian)",
+    u_original: "level 0, the sharp copy",
+    u_smooth: "L > 0 ? 1 : 0",
+    u_step: "r.plan.step",
+    u_origin: "(r.region.x, r.region.y)",
+    u_valid: "r.valid (level 0 texels)",
+    u_rect: "centre and half size of r.rect",
+    u_radii: "bevelForShape radii in device px: top-left, top-right, bottom-right, bottom-left",
+    u_bezel: "bevelForShape bevel x ratio; u_thickness: its thickness x ratio",
+    u_light: "lightDirection() with y negated (GL y up)",
+    scissor: "r.scissor, which r.region contains"
+  })
+});
+
+// glass-passes.js
+var CLEAR = Object.freeze([0, 0, 0, 0]);
+var IDENTITY_TONE = Object.freeze({ mat: Object.freeze([1, 0, 0, 0, 1, 0, 0, 0, 1]), offset: Object.freeze([0, 0, 0]) });
+var NO_BACKDROP = Object.freeze({ over: CLEAR, base0: CLEAR, base1: CLEAR, radial: false, cx: 0, cy: 0, rx: 1, ry: 1 });
+var PROGRAMS = Object.freeze([["downsample", GLASS_DOWNSAMPLE], ["gaussian", GLASS_GAUSSIAN], ["final", GLASS_FINAL]]);
+var GlassPasses = class {
+  #gl = null;
+  #programs = null;
+  #vertexArray = null;
+  #format = 0;
+  #maxTexture = 0;
+  #budget;
+  #chains = /* @__PURE__ */ new Map();
+  // surface id -> { key, levels, spare, separate }
+  #checked = /* @__PURE__ */ new Set();
+  // chain keys whose first allocation was checked
+  #failed = /* @__PURE__ */ new Set();
+  // chain keys the GPU refused
+  constructor({ budgetBytes = GLASS_BUDGET_BYTES } = {}) {
+    this.#budget = budgetBytes;
+  }
+  /** Whether the programs exist: after initialize, before forget or release. */
+  get ready() {
+    return this.#programs !== null;
+  }
+  /** Surfaces holding textures now; for diagnostics. */
+  get chainCount() {
+    return this.#chains.size;
+  }
+  /** Compiles the programs on `gl`, a WebGL 2 context. Throws (having deleted
+   * what it made) if the context is not WebGL 2 or a program fails. */
+  initialize(gl) {
+    if (this.#programs) throw new Error("Map glass passes are already initialized.");
+    if (typeof gl?.createVertexArray !== "function" || typeof gl.texStorage2D !== "function") throw new Error("Map glass needs WebGL 2.");
+    const programs = {};
+    let vertexArray = null;
+    try {
+      for (const [name, source] of PROGRAMS) programs[name] = compile(gl, name, source);
+      vertexArray = gl.createVertexArray();
+      if (!vertexArray && !gl.isContextLost()) throw new Error("Map glass could not create a vertex array.");
+    } catch (error) {
+      for (const { program } of Object.values(programs)) gl.deleteProgram(program);
+      if (vertexArray) gl.deleteVertexArray(vertexArray);
+      throw error;
+    }
+    this.#gl = gl;
+    this.#programs = programs;
+    this.#vertexArray = vertexArray;
+    this.#format = gl.getContextAttributes?.()?.alpha === false ? gl.RGB8 : gl.RGBA8;
+    this.#maxTexture = gl.getParameter(gl.MAX_TEXTURE_SIZE);
+  }
+  /** Draws `plan.surfaces` (docs/GLASS.md, "Glass port") into `framebuffer`, the
+   * map's own, on `canvas` = { width, height } device px at `ratio` device px
+   * per CSS px. Surface boxes and the backdrop's centre and radii are canvas
+   * CSS px. Returns the ids drawn, in plan order: a surface the planner
+   * refused, a repeated id, or one whose textures the GPU refused is left out
+   * and stays CSS frost. A null plan draws nothing and frees every chain. */
+  draw(framebuffer, plan, canvas) {
+    const gl = this.#gl;
+    if (!this.#programs || !gl || gl.isContextLost()) return [];
+    const surfaces = /* @__PURE__ */ new Map();
+    for (const surface of plan?.surfaces ?? []) if (!surfaces.has(surface.id)) surfaces.set(surface.id, surface);
+    const entries = planRegions([...surfaces.values()], canvas, { maxTexture: this.#maxTexture, budgetBytes: this.#budget });
+    const planned = new Set(entries.filter((entry) => entry.region).map((entry) => entry.id));
+    for (const id of [...this.#chains.keys()]) if (!planned.has(id)) this.#releaseChain(id);
+    if (!planned.size) return [];
+    const optics = plan.optics ?? ATLAS_GLASS_OPTICS, backdrop = plan.backdrop ?? NO_BACKDROP, drawn = [];
+    gl.disable(gl.BLEND);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.STENCIL_TEST);
+    gl.disable(gl.CULL_FACE);
+    gl.colorMask(true, true, true, true);
+    gl.bindSampler(0, null);
+    gl.bindSampler(1, null);
+    gl.bindVertexArray(this.#vertexArray);
+    try {
+      for (const { id, region } of entries) {
+        if (!region) continue;
+        const chain = this.#chainFor(id, region);
+        if (!chain) continue;
+        this.#drawSurface(framebuffer, surfaces.get(id), region, chain, backdrop, canvas, optics);
+        drawn.push(id);
+      }
+    } finally {
+      gl.disable(gl.SCISSOR_TEST);
+      gl.bindVertexArray(null);
+      gl.useProgram(null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+      gl.viewport(0, 0, canvas.width, canvas.height);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, null);
+    }
+    return drawn;
+  }
+  /** Drops every handle without deleting: the context was lost. */
+  forget() {
+    this.#gl = this.#programs = this.#vertexArray = null;
+    this.#chains.clear();
+    this.#checked.clear();
+    this.#failed.clear();
+  }
+  /** Deletes every handle on a live context, then forgets them. */
+  release() {
+    const gl = this.#gl;
+    if (gl && !gl.isContextLost()) {
+      for (const id of [...this.#chains.keys()]) this.#releaseChain(id);
+      for (const { program } of Object.values(this.#programs ?? {})) gl.deleteProgram(program);
+      if (this.#vertexArray) gl.deleteVertexArray(this.#vertexArray);
+    }
+    this.forget();
+  }
+  // The chain for one region: levels 0..L, the Gaussian's spare and, for a
+  // separate blur, its own target. Reused while the bucket and plan match.
+  #chainFor(id, { bucket, plan }) {
+    const key = `${bucket.w}x${bucket.h}/${plan.levels}/${plan.radius ? 1 : 0}/${plan.separate ? 1 : 0}`;
+    const current = this.#chains.get(id);
+    if (current?.key === key) return current;
+    if (current) this.#releaseChain(id);
+    if (this.#failed.has(key)) return null;
+    const gl = this.#gl, first = !this.#checked.has(key);
+    if (first) for (let i = 0; i < 4 && gl.getError() !== gl.NO_ERROR; i++) ;
+    const chain = { key, levels: [], spare: null, separate: null }, low = (level) => [bucket.w >> level, bucket.h >> level];
+    for (let level = 0; level <= plan.levels; level++) chain.levels.push(this.#target(...low(level)));
+    if (plan.radius) chain.spare = this.#target(...low(plan.levels));
+    if (plan.separate) chain.separate = this.#target(...low(plan.levels));
+    if (first) {
+      this.#checked.add(key);
+      if (gl.getError() !== gl.NO_ERROR) {
+        this.#failed.add(key);
+        this.#deleteChain(chain);
+        return null;
+      }
+    }
+    this.#chains.set(id, chain);
+    return chain;
+  }
+  #target(w, h) {
+    const gl = this.#gl, texture = gl.createTexture(), framebuffer = gl.createFramebuffer();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.texStorage2D(gl.TEXTURE_2D, 1, this.#format, w, h);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+    return { texture, framebuffer };
+  }
+  #releaseChain(id) {
+    const chain = this.#chains.get(id);
+    this.#chains.delete(id);
+    if (chain && this.#gl && !this.#gl.isContextLost()) this.#deleteChain(chain);
+  }
+  #deleteChain({ levels, spare, separate }) {
+    for (const target of [...levels, spare, separate]) {
+      if (!target) continue;
+      this.#gl.deleteFramebuffer(target.framebuffer);
+      this.#gl.deleteTexture(target.texture);
+    }
+  }
+  // The four passes for one surface, with the values GLASS_UNIFORM_VALUES
+  // (glass-shaders.js) requires, so every read stays inside what was written.
+  #drawSurface(framebuffer, surface, { rect, scissor, region, valid, plan }, chain, backdrop, canvas, optics) {
+    const gl = this.#gl, { downsample, gaussian, final } = this.#programs, levels = plan.levels;
+    const size = (level) => [region.w >> level, region.h >> level];
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, chain.levels[0].texture);
+    gl.copyTexSubImage2D(gl.TEXTURE_2D, 0, valid.x0, valid.y0, region.x + valid.x0, region.y + valid.y0, valid.x1 - valid.x0, valid.y1 - valid.y0);
+    if (levels) {
+      gl.useProgram(downsample.program);
+      gl.uniform1i(downsample.uniforms.u_src, 0);
+      for (let level = 1; level <= levels; level++) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, chain.levels[level].framebuffer);
+        gl.viewport(0, 0, ...size(level));
+        gl.bindTexture(gl.TEXTURE_2D, chain.levels[level - 1].texture);
+        if (level === 1) gl.uniform4f(downsample.uniforms.u_valid, valid.x0, valid.y0, valid.x1, valid.y1);
+        else gl.uniform4f(downsample.uniforms.u_valid, 0, 0, ...size(level - 1));
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+    }
+    let blurred = chain.levels[levels];
+    if (plan.radius) {
+      const low = chain.levels[levels], target = plan.separate ? chain.separate : low;
+      gl.useProgram(gaussian.program);
+      gl.uniform1i(gaussian.uniforms.u_src, 0);
+      gl.uniform1i(gaussian.uniforms.u_radius, plan.radius);
+      gl.uniform1fv(gaussian.uniforms.u_weights, plan.weights);
+      if (levels) gl.uniform4i(gaussian.uniforms.u_valid, 0, 0, ...size(levels));
+      else gl.uniform4i(gaussian.uniforms.u_valid, valid.x0, valid.y0, valid.x1, valid.y1);
+      gl.viewport(0, 0, ...size(levels));
+      for (const [source, destination, x, y] of [[low, chain.spare, 1, 0], [chain.spare, target, 0, 1]]) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, destination.framebuffer);
+        gl.bindTexture(gl.TEXTURE_2D, source.texture);
+        gl.uniform2i(gaussian.uniforms.u_dir, x, y);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+      blurred = target;
+    }
+    const u = final.uniforms, ratio = canvas.ratio, box2 = surface.box;
+    const shape = bevelForShape({ radii: surface.radii, w: box2.w, h: box2.h }, optics), light = lightDirection(optics.lightAngle);
+    const tone = surface.tone ?? IDENTITY_TONE, edgeTone = surface.edgeTone ?? tone;
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    gl.viewport(0, 0, canvas.width, canvas.height);
+    gl.enable(gl.SCISSOR_TEST);
+    gl.scissor(scissor.x, scissor.y, scissor.w, scissor.h);
+    gl.useProgram(final.program);
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D, chain.levels[0].texture);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, blurred.texture);
+    gl.uniform1i(u.u_blur, 0);
+    gl.uniform1i(u.u_original, 1);
+    gl.uniform1i(u.u_smooth, levels ? 1 : 0);
+    gl.uniform1f(u.u_step, plan.step);
+    gl.uniform2f(u.u_origin, region.x, region.y);
+    gl.uniform4f(u.u_valid, valid.x0, valid.y0, valid.x1, valid.y1);
+    gl.uniform4f(u.u_rect, rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w / 2, rect.h / 2);
+    gl.uniform4f(u.u_radii, ...shape.radii.map((radius) => radius * ratio));
+    gl.uniform1f(u.u_opacity, surface.opacity ?? 1);
+    gl.uniformMatrix3fv(u.u_tone, false, tone.mat);
+    gl.uniform3fv(u.u_toneOffset, tone.offset);
+    gl.uniform4fv(u.u_over, backdrop.over);
+    gl.uniform4fv(u.u_base0, backdrop.base0);
+    gl.uniform4fv(u.u_base1, backdrop.base1);
+    gl.uniform1i(u.u_radial, backdrop.radial ? 1 : 0);
+    gl.uniform2f(u.u_center, backdrop.cx * ratio, canvas.height - backdrop.cy * ratio);
+    gl.uniform2f(u.u_ellipse, backdrop.rx * ratio, backdrop.ry * ratio);
+    gl.uniform1i(u.u_refract, surface.refract ? 1 : 0);
+    gl.uniform1f(u.u_bezel, shape.bevel * ratio);
+    gl.uniform1f(u.u_thickness, shape.thickness * ratio);
+    gl.uniform1f(u.u_index, optics.n);
+    gl.uniform1f(u.u_clarity, Math.max(0.01, optics.clarity));
+    gl.uniformMatrix3fv(u.u_edgeTone, false, edgeTone.mat);
+    gl.uniform3fv(u.u_edgeToneOffset, edgeTone.offset);
+    gl.uniform4fv(u.u_tint, surface.refract && surface.tint ? surface.tint : CLEAR);
+    gl.uniform1f(u.u_rim, optics.rim);
+    gl.uniform1f(u.u_clearRim, optics.clearRim);
+    gl.uniform2f(u.u_light, light.x, -light.y);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+};
+function compile(gl, name, source) {
+  const program = gl.createProgram(), shaders = [];
+  try {
+    for (const [type, text] of [[gl.VERTEX_SHADER, GLASS_VERTEX], [gl.FRAGMENT_SHADER, source]]) {
+      const shader = gl.createShader(type);
+      shaders.push(shader);
+      gl.shaderSource(shader, text);
+      gl.compileShader(shader);
+      gl.attachShader(program, shader);
+    }
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      const log = shaders.map((shader) => gl.getShaderInfoLog(shader)).filter(Boolean).join(" ") || gl.getProgramInfoLog(program);
+      throw new Error(`Map glass ${name} program: ${log || "link failed"}`);
+    }
+  } catch (error) {
+    gl.deleteProgram(program);
+    throw error;
+  } finally {
+    for (const shader of shaders) gl.deleteShader(shader);
+  }
+  const uniforms = {};
+  for (const uniform of GLASS_UNIFORMS[name]) uniforms[uniform] = gl.getUniformLocation(program, uniform);
+  return { program, uniforms };
+}
+
+// scene-glass.js
+var GLASS_LAYER_ID = "atlas-glass";
+var report = (error) => globalThis.reportError?.(error);
+var warn = (error) => globalThis.console?.warn?.("Atlas map glass is off, so controls keep their CSS frost:", error);
+function appliedRatio(element2, map) {
+  const cssWidth = Number.parseFloat(element2.style?.width);
+  return element2.width > 0 && cssWidth > 0 ? element2.width / cssWidth : map.getPixelRatio();
+}
+var SceneGlass = class {
+  #map;
+  #port;
+  #signal;
+  #availability;
+  #passes;
+  #current = null;
+  // the newest generation: { number, spec, gl, token, attached, detached }
+  #count = 0;
+  #unsupported = false;
+  #disposed = false;
+  #stats = { installs: 0, raises: 0, redraws: 0, detached: { "context-lost": 0, removed: 0, error: 0 } };
+  #rendering = false;
+  #lost = () => this.#detach(this.#current, "context-lost");
+  #end = () => this.cleanup();
+  /** `map` is the MapLibre map, `port` the glass port (its calls optional),
+   * `signal` the renderer attempt's abort signal and `availability` the
+   * composer's view `{ contextLost }`: while the context is lost MapLibre has
+   * no style, and adding a layer would make an empty one. */
+  constructor({ map, port, signal, availability, passes = new GlassPasses() }) {
+    this.#map = map;
+    this.#port = port;
+    this.#signal = signal;
+    this.#availability = availability;
+    this.#passes = passes;
+    map.on("webglcontextlost", this.#lost);
+    map.on("remove", this.#end);
+    signal?.addEventListener("abort", this.#end, { once: true });
+    if (signal?.aborted) this.cleanup();
+  }
+  get unsupported() {
+    return this.#unsupported;
+  }
+  get disposed() {
+    return this.#disposed;
+  }
+  /** Whether the newest generation is attached and drawing. */
+  get attached() {
+    return Boolean(this.#current?.attached);
+  }
+  /** Adds a new generation last, unless the current one is attached and its
+   * layer exists, when it only raises it. Does nothing once unsupported or
+   * disposed. The map's style must be loaded. Returns whether a layer is
+   * attached afterwards; glass is decorative, so a failure here is reported
+   * and leaves CSS frost rather than failing the map. Nothing is installed
+   * while the context is lost; the restore installs. */
+  install() {
+    if (this.#disposed || this.#unsupported || this.#availability?.contextLost) return false;
+    try {
+      return this.#install();
+    } catch (error) {
+      report(error);
+      this.#detach(this.#current, "error", error);
+      return false;
+    }
+  }
+  #install() {
+    const map = this.#map;
+    if (this.#current?.attached && map.getLayer(GLASS_LAYER_ID)) {
+      this.raise();
+      return true;
+    }
+    this.#detach(this.#current, "removed");
+    if (map.getLayer(GLASS_LAYER_ID)) map.removeLayer(GLASS_LAYER_ID);
+    const generation = { number: ++this.#count, spec: null, gl: null, token: void 0, attached: false, detached: false };
+    generation.spec = this.#spec(generation);
+    this.#current = generation;
+    this.#stats.installs++;
+    map.addLayer(generation.spec);
+    if (generation.detached && map.getLayer(GLASS_LAYER_ID)) map.removeLayer(GLASS_LAYER_ID);
+    return generation.attached;
+  }
+  /** Moves the attached layer to the top if another layer is above it. Call it
+   * after any owner pushes a layer to the top. Returns whether it moved. */
+  raise() {
+    if (this.#disposed || !this.#current?.attached) return false;
+    try {
+      const map = this.#map, order = map.getLayersOrder();
+      if (order.at(-1) === GLASS_LAYER_ID || !order.includes(GLASS_LAYER_ID)) return false;
+      map.moveLayer(GLASS_LAYER_ID);
+      this.#stats.raises++;
+      return true;
+    } catch (error) {
+      report(error);
+      return false;
+    }
+  }
+  /** Ends SceneGlass: detaches the current generation and removes its
+   * listeners. It leaves the style alone (the map is being removed, or its
+   * renderer attempt is ending). Idempotent. */
+  cleanup() {
+    if (this.#disposed) return;
+    this.#detach(this.#current, "removed");
+    this.#disposed = true;
+    this.#map.off("webglcontextlost", this.#lost);
+    this.#map.off("remove", this.#end);
+    this.#signal?.removeEventListener("abort", this.#end);
+  }
+  /** Diagnostics; `last` says whether the attached layer is the top one. */
+  getStats() {
+    const last = this.attached && this.#map.getLayersOrder().at(-1) === GLASS_LAYER_ID;
+    return {
+      generation: this.#count,
+      attached: this.attached,
+      last,
+      unsupported: this.#unsupported,
+      disposed: this.#disposed,
+      chains: this.#passes.chainCount,
+      installs: this.#stats.installs,
+      raises: this.#stats.raises,
+      redraws: this.#stats.redraws,
+      detached: { ...this.#stats.detached }
+    };
+  }
+  #spec(generation) {
+    const live = () => generation === this.#current && generation.attached && !this.#disposed;
+    return {
+      id: GLASS_LAYER_ID,
+      type: "custom",
+      renderingMode: "2d",
+      onAdd: (map, gl) => this.#attach(generation, gl),
+      onRemove: (map, gl) => this.#detach(generation, gl?.isContextLost?.() === false ? "removed" : "context-lost"),
+      render: (gl) => {
+        if (live() && gl === generation.gl) this.#render(generation);
+      }
+    };
+  }
+  #attach(generation, gl) {
+    if (this.#disposed || generation !== this.#current || generation.detached) return;
+    if (!gl || gl.isContextLost()) {
+      generation.detached = true;
+      return;
+    }
+    try {
+      this.#passes.initialize(gl);
+    } catch (error) {
+      generation.detached = true;
+      if (gl.isContextLost()) {
+        this.#passes.forget();
+        return;
+      }
+      this.#unsupported = true;
+      warn(error);
+      this.#call(() => this.#port?.stopped?.(null, "unsupported", error));
+      return;
+    }
+    generation.gl = gl;
+    generation.attached = true;
+    const live = () => generation === this.#current && generation.attached && !this.#disposed;
+    const repaint = () => {
+      if (live()) this.#map.triggerRepaint();
+    };
+    const redraw = () => {
+      if (!live()) return;
+      if (this.#rendering) {
+        this.#map.triggerRepaint();
+        return;
+      }
+      this.#stats.redraws++;
+      this.#call(() => this.#map.redraw());
+    };
+    try {
+      generation.token = this.#port?.attach?.(Object.freeze({ repaint, redraw }));
+    } catch (error) {
+      report(error);
+      this.#detach(generation, "error", error);
+    }
+  }
+  #render(generation) {
+    const { gl, token } = generation, map = this.#map;
+    this.#rendering = true;
+    try {
+      const element2 = map.getCanvas(), canvas = Object.freeze({ width: element2.width, height: element2.height, ratio: appliedRatio(element2, map) });
+      const plan = this.#port?.plan?.(token, Object.freeze({ canvas })) ?? null;
+      const ids = this.#passes.draw(plan ? gl.getParameter(gl.FRAMEBUFFER_BINDING) : null, plan, canvas);
+      this.#port?.drawn?.(token, ids);
+      if (plan?.follow) map.triggerRepaint();
+    } catch (error) {
+      report(error);
+      this.#detach(generation, "error", error);
+    } finally {
+      this.#rendering = false;
+    }
+  }
+  // Once per generation, by whichever path reaches it first.
+  #detach(generation, reason, error) {
+    if (!generation) return;
+    generation.detached = true;
+    if (!generation.attached) return;
+    generation.attached = false;
+    this.#stats.detached[reason]++;
+    if (generation.gl.isContextLost()) this.#passes.forget();
+    else {
+      try {
+        this.#passes.release();
+      } catch (failure) {
+        report(failure);
+        this.#passes.forget();
+      }
+    }
+    const { token } = generation;
+    generation.gl = null;
+    this.#call(() => this.#port?.stopped?.(token, reason, ...error === void 0 ? [] : [error]));
+  }
+  #call(run2) {
+    try {
+      run2();
+    } catch (error) {
+      report(error);
+    }
+  }
+};
 
 // scene-sprites.js
 function atlasCanvasPinStyle(record, variant = "") {
@@ -23203,6 +24226,12 @@ function validateRendererOptions(value) {
       if (typeof options.pointer !== "object" || options.pointer === null) issues.add("pointer-type", "/pointer", "Renderer pointer port must be an object.");
       else for (const name of ["press", "wantsPress", "cursor"]) {
         if (options.pointer[name] !== void 0 && typeof options.pointer[name] !== "function") issues.add("callback-type", "/pointer/" + name, "Renderer pointer hook must be a function.");
+      }
+    }
+    if (options.glassPort !== void 0) {
+      if (typeof options.glassPort !== "object" || options.glassPort === null) issues.add("glass-port-type", "/glassPort", "Renderer glass port must be an object.");
+      else for (const name of ["attach", "plan", "drawn", "stopped"]) {
+        if (options.glassPort[name] !== void 0 && typeof options.glassPort[name] !== "function") issues.add("callback-type", "/glassPort/" + name, "Renderer glass port hook must be a function.");
       }
     }
     if (options.container !== void 0 && typeof options.container?.querySelector !== "function") issues.add("container-type", "/container", "Provided renderer container must be a DOM query root.");
@@ -23960,11 +24989,11 @@ function atlasCaptionPath(points) {
 function atlasCaptionPathLength(points) {
   return atlasPathSegmentLengths(points).reduce((sum, segment) => sum + segment, 0);
 }
-function atlasCaptionPlacement(length, advance, position2 = 50) {
-  if (position2 === 50 || !(length > 0)) return { anchor: "middle", offset: "50%", center: 0.5 };
-  const inset = Math.min(length, Math.max(0, advance)) / 2;
-  const distance = inset + (length - 2 * inset) * (position2 / 100);
-  const center = distance / length;
+function atlasCaptionPlacement(length2, advance, position2 = 50) {
+  if (position2 === 50 || !(length2 > 0)) return { anchor: "middle", offset: "50%", center: 0.5 };
+  const inset = Math.min(length2, Math.max(0, advance)) / 2;
+  const distance = inset + (length2 - 2 * inset) * (position2 / 100);
+  const center = distance / length2;
   if (position2 === 0) return { anchor: "start", offset: "0%", center };
   if (position2 === 100) return { anchor: "end", offset: "100%", center };
   return { anchor: "middle", offset: `${center * 100}%`, center };
@@ -23975,35 +25004,35 @@ function atlasAuthoredCaptionPlacement(points, advance, position2 = 50) {
 }
 function atlasStreetLabelFontSize(points, { fontSize, advance, widthLimit = Infinity }) {
   if (!(advance > 0)) return fontSize;
-  const length = atlasCaptionPathLength(points);
-  const width = Math.min(advance, widthLimit > 0 ? widthLimit : Infinity, length ? length * captionOccupancy : Infinity);
+  const length2 = atlasCaptionPathLength(points);
+  const width = Math.min(advance, widthLimit > 0 ? widthLimit : Infinity, length2 ? length2 * captionOccupancy : Infinity);
   return fontSize * (width / advance);
 }
 function atlasPathLabelAnchor(points, center = 0.5, { upright = true } = {}) {
   const lengths = atlasPathSegmentLengths(points);
-  let remaining = lengths.reduce((sum, length) => sum + length, 0) * center;
-  for (const [index, length] of lengths.entries()) {
-    if (length > 0 && remaining <= length) {
+  let remaining = lengths.reduce((sum, length2) => sum + length2, 0) * center;
+  for (const [index, length2] of lengths.entries()) {
+    if (length2 > 0 && remaining <= length2) {
       const [x, y] = points[index], [ex, ey] = points[index + 1];
       const dx = ex - x, dy = ey - y;
       let angle = Math.atan2(dy, dx) * 180 / Math.PI;
       if (upright && angle > 90) angle -= 180;
       if (upright && angle < -90) angle += 180;
-      return { point: [x + dx * remaining / length, y + dy * remaining / length], angle };
+      return { point: [x + dx * remaining / length2, y + dy * remaining / length2], angle };
     }
-    remaining -= length;
+    remaining -= length2;
   }
   return { point: points[0], angle: 0 };
 }
 function atlasCaptionLayout(points, advance, position2 = 50) {
-  const length = atlasCaptionPathLength(points);
-  const placement = atlasCaptionPlacement(length, advance, position2);
-  if (!(length > 0)) return { ...placement, reversed: false };
-  const radius = Math.min(length, Math.max(0, advance)) / (2 * length);
+  const length2 = atlasCaptionPathLength(points);
+  const placement = atlasCaptionPlacement(length2, advance, position2);
+  if (!(length2 > 0)) return { ...placement, reversed: false };
+  const radius = Math.min(length2, Math.max(0, advance)) / (2 * length2);
   const start = atlasPathLabelAnchor(points, Math.max(0, placement.center - radius)).point;
   const end = atlasPathLabelAnchor(points, Math.min(1, placement.center + radius)).point;
   if (!atlasCaptionPathIsReversed(start, end)) return { ...placement, reversed: false };
-  return { ...atlasCaptionPlacement(length, advance, 100 - position2), center: placement.center, reversed: true };
+  return { ...atlasCaptionPlacement(length2, advance, 100 - position2), center: placement.center, reversed: true };
 }
 
 // caption-coverage.js
@@ -24865,8 +25894,8 @@ var GeometryScene = class {
   #geometryFilter(filter) {
     return ["all", ["all", filter, atlasSceneLayerFilter(this.#state.layers)], atlasSceneLocationFilter(this.#state.locations)];
   }
-  #projectLocal(area, point) {
-    return this.#projection.worldToLngLat(this.#toAreaWorld(area, point));
+  #projectLocal(area2, point) {
+    return this.#projection.worldToLngLat(this.#toAreaWorld(area2, point));
   }
   get textPaint() {
     return this.#textPaint;
@@ -25398,19 +26427,19 @@ function encodeFace(bytes) {
 async function fontBytes(response) {
   if (!response.ok || Number(response.headers.get("content-length")) > byteLimit) throw new Error("Atlas font unavailable.");
   const reader = response.body.getReader(), chunks = [];
-  let length = 0;
+  let length2 = 0;
   try {
     for (; ; ) {
       const { done, value } = await reader.read();
       if (done) break;
-      length += value.length;
-      if (length > byteLimit) throw new Error("Invalid Atlas font size.");
+      length2 += value.length;
+      if (length2 > byteLimit) throw new Error("Invalid Atlas font size.");
       chunks.push(value);
     }
   } finally {
     reader.releaseLock();
   }
-  const bytes = new Uint8Array(length);
+  const bytes = new Uint8Array(length2);
   let offset = 0;
   for (const chunk of chunks) {
     bytes.set(chunk, offset);
@@ -25467,10 +26496,13 @@ async function acquireAtlasLabelFont(style, signal) {
 function validatePreparedMarkerSet(value, { baseURL = "https://atlas.invalid/" } = {}) {
   assertShape("PreparedMarkerSetV1", PreparedMarkerSetV1, value);
   const issues = issueCollector("PreparedMarkerSetV1");
+  const resolved = /* @__PURE__ */ new Set();
   for (let i = 0; i < value.length && !issues.full; i++) {
-    if (!value[i].style.iconURL) continue;
+    const url = value[i].style.iconURL;
+    if (!url || resolved.has(url)) continue;
     try {
-      new URL(value[i].style.iconURL, baseURL);
+      new URL(url, baseURL);
+      resolved.add(url);
     } catch {
       issues.add("marker-icon-url", "/" + i + "/style/iconURL", "Marker icon URL must support normal URL resolution.");
     }
@@ -25731,8 +26763,10 @@ var MarkerScene = class {
   }
   #feature(record, variant = "", offsets = this.#selectionOffsets, appearance) {
     if (!this.#active()) return void 0;
-    appearance ??= this.#appearance(record, variant);
-    validatePreparedMarkerSet([appearance], { baseURL: this.#baseURL() });
+    if (appearance === void 0 || appearance === null) {
+      appearance = this.#appearance(record, variant);
+      validatePreparedMarkerSet([appearance], { baseURL: this.#baseURL() });
+    }
     const { style, offset, coordinates, threshold } = appearance;
     const offsetKey = JSON.stringify(offset);
     offsets.set(offsetKey, offset);
@@ -26738,7 +27772,8 @@ async function createAtlasCanvasRenderer(options) {
     },
     onContextStatus = () => {
     },
-    pointer: pointer2
+    pointer: pointer2,
+    glassPort
   } = options;
   if (!container) throw new AtlasValidationError("RendererOptionsV1", [{
     code: "container-required",
@@ -26781,9 +27816,9 @@ async function createAtlasCanvasRenderer(options) {
   const projection = createIdentityProjection({ width, height }, projectionPadding);
   const { pointXY, worldToUnit, worldToLngLat, lngLatToWorld, scaleAtZoom } = projection;
   const byArea = new Map((scene.tiles ?? []).map((tile) => [tile.id, tile]));
-  const localWorld = (area, point) => {
-    const tile = byArea.get(area);
-    if (!tile) throw new Error("Unknown Atlas artwork area: " + area);
+  const localWorld = (area2, point) => {
+    const tile = byArea.get(area2);
+    if (!tile) throw new Error("Unknown Atlas artwork area: " + area2);
     if (!Array.isArray(point) || !point.slice(0, 2).every(Number.isFinite) || point.length < 2) throw new TypeError("Invalid Atlas location geometry.");
     const result = areaLabelToWorld(tile, point);
     if (!result.every(Number.isFinite)) throw new TypeError("Invalid Atlas location geometry.");
@@ -26819,6 +27854,7 @@ async function createAtlasCanvasRenderer(options) {
   let titleFont;
   let markerScene;
   let spriteAtlas;
+  let sceneGlass;
   let restoreScene;
   let refreshCameraConnectors;
   let renderCount = 0;
@@ -26943,7 +27979,9 @@ async function createAtlasCanvasRenderer(options) {
       setSource("atlas-geometry-selection", geometryFeatures);
       if (destroyed || signal?.aborted) return false;
       geometryScene.syncCaptions();
-      return markerScene.finishSelectionProjection();
+      const order = markerScene.layerOrderCount, finished = markerScene.finishSelectionProjection();
+      if (markerScene.layerOrderCount !== order) sceneGlass?.raise();
+      return finished;
     }, applyVisibility = function() {
       if (!markerScene.applyVisibility()) return;
       geometryScene.applyVisibility();
@@ -27321,7 +28359,9 @@ async function createAtlasCanvasRenderer(options) {
       if (destroyed || signal?.aborted || !markerScene.refreshConnectors()) return;
       applyVisibility();
       refreshSelection();
-      if (!destroyed && !signal?.aborted) map.triggerRepaint();
+      if (destroyed || signal?.aborted) return;
+      sceneGlass?.install();
+      map.triggerRepaint();
     };
     if (!picking.attach({
       map,
@@ -27542,12 +28582,19 @@ async function createAtlasCanvasRenderer(options) {
             nativeSymbolLayerCount: geometryScene.normalLabelCount + geometryScene.selectedLayerIds.filter((id) => map.getLayer(id)?.type === "symbol").length,
             nativeImageLayerCount: (captions2.imageCurves + captions2.imagePoints) * 2
           },
-          artwork: rasterLayer?.getStats?.()
+          artwork: rasterLayer?.getStats?.(),
+          glass: sceneGlass?.getStats()
         };
       }
     };
     control.ready = Promise.resolve(control);
     applyVisibility();
+    if (glassPort) {
+      sceneGlass = new SceneGlass({ map, port: glassPort, signal, availability: { get contextLost() {
+        return contextLost || destroyed;
+      } } });
+      sceneGlass.install();
+    }
     await new Promise((resolve, reject) => {
       let settled = false;
       const finish = (error) => {
@@ -27606,6 +28653,7 @@ async function createAtlasCanvasRenderer(options) {
     picking.destroy();
     preparedNativeRasterSource?.destroy();
     if (rasterLayer?.kind === "native-raster") rasterLayer.destroy();
+    sceneGlass?.cleanup();
     map.remove();
     spriteAtlas?.destroy();
     recordIndex.destroy();
@@ -27901,6 +28949,7 @@ var RendererHost = class {
   #getRecords;
   #dispatch;
   #mobileMenu;
+  #glassPort;
   #surface;
   #status;
   #message;
@@ -27945,9 +28994,10 @@ var RendererHost = class {
     getRecords,
     dispatch,
     mobileMenu,
+    glassPort,
     createRenderer = createAtlasCanvasRenderer,
     createObjects = createAtlasSceneObjectBrowser,
-    report = (error) => globalThis.reportError?.(error)
+    report: report2 = (error) => globalThis.reportError?.(error)
   }) {
     this.#document = document2;
     this.#signal = signal;
@@ -27962,9 +29012,10 @@ var RendererHost = class {
     this.#getRecords = getRecords;
     this.#dispatch = dispatch;
     this.#mobileMenu = mobileMenu;
+    this.#glassPort = glassPort;
     this.#createRenderer = createRenderer;
     this.#createObjects = createObjects;
-    this.#report = report;
+    this.#report = report2;
   }
   get activeRenderer() {
     return !this.#disposed && !this.#signal.aborted ? this.#renderer : void 0;
@@ -27990,8 +29041,8 @@ var RendererHost = class {
     try {
       this.#emit({ kind });
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
     }
   }
   #current(attempt) {
@@ -28035,8 +29086,8 @@ var RendererHost = class {
     try {
       handler(value);
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
     }
   }
   // Every reported press clears the click latch, routed or not. Presses reach
@@ -28050,8 +29101,8 @@ var RendererHost = class {
       try {
         return renderer.unproject(point);
       } catch (error) {
-        const report = this.#report;
-        report(error);
+        const report2 = this.#report;
+        report2(error);
         return void 0;
       }
     };
@@ -28085,8 +29136,8 @@ var RendererHost = class {
       const press = lease.press;
       press({ point: event.point, world: unproject(event.point), records: event.records, pointerType: event.pointerType, claim });
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
       handle?.cancel("error");
     } finally {
       open = false;
@@ -28098,8 +29149,8 @@ var RendererHost = class {
     try {
       renderer.refreshCursor();
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
     }
   }
   #armedCursor(records) {
@@ -28109,8 +29160,8 @@ var RendererHost = class {
       const value = cursor(records);
       return typeof value === "string" && value ? value : void 0;
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
       return void 0;
     }
   }
@@ -28126,8 +29177,8 @@ var RendererHost = class {
       const click = lease.click;
       click({ point: event.point, world, records: event.records, originalEvent: event.originalEvent });
     } catch (error) {
-      const report = this.#report;
-      report(error);
+      const report2 = this.#report;
+      report2(error);
     }
   }
   start() {
@@ -28210,6 +29261,7 @@ var RendererHost = class {
       tileTransport: this.#tileTransport,
       assetsBase: this.#assetsBase,
       pointer: this.#pointerPort,
+      ...this.#glassPort ? { glassPort: this.#glassPort } : {},
       onCamera: (next) => {
         if (!this.#current(attempt) || !this.#renderer) return;
         this.#emit({ kind: "camera", next });
@@ -28318,7 +29370,7 @@ var RendererHost = class {
     this.#surface?.remove();
     this.#status?.remove();
     this.#hover?.destroy();
-    this.#document = this.#signal = this.#viewport = this.#toolbar = this.#scene = this.#tileTransport = this.#assetsBase = this.#camera = this.#markers = this.#hover = this.#getRecords = this.#dispatch = this.#surface = this.#status = this.#message = this.#retry = this.#objects = this.#attempt = this.#mobileMenu = void 0;
+    this.#document = this.#signal = this.#viewport = this.#toolbar = this.#scene = this.#tileTransport = this.#assetsBase = this.#camera = this.#markers = this.#hover = this.#getRecords = this.#dispatch = this.#surface = this.#status = this.#message = this.#retry = this.#objects = this.#attempt = this.#mobileMenu = this.#glassPort = void 0;
     this.#pointer = this.#gesture = this.#createRenderer = this.#createObjects = this.#report = void 0;
   }
 };
@@ -28714,20 +29766,25 @@ function setupSidebar(layout, mobileOpen, centeredContent, signal, state = {}) {
       else return;
       event.preventDefault();
     }, options);
+    let appliedCompact = compact.matches;
+    function syncBreakpoint() {
+      if (!active() || appliedCompact === compact.matches) return;
+      appliedCompact = compact.matches;
+      if (atlas) layout.setAttribute("data-sidebar-motion-instant", "");
+      swipe?.cancel();
+      cancelResize();
+      updateVisibleRoom();
+      render();
+    }
     observer = new ResizeObserver(() => {
+      syncBreakpoint();
       if (!active() || compact.matches || !desktopOpen) return;
       handle.setAttribute("aria-valuenow", String(dock.offsetWidth));
       handle.setAttribute("aria-valuemax", String(Math.round(maxWidth())));
       handle.setAttribute("aria-valuetext", `${dock.offsetWidth} pixels`);
     });
     observer.observe(dock);
-    compact.addEventListener("change", () => {
-      if (atlas) layout.setAttribute("data-sidebar-motion-instant", "");
-      swipe?.cancel();
-      cancelResize();
-      updateVisibleRoom();
-      render();
-    }, options);
+    compact.addEventListener("change", syncBreakpoint, options);
     render();
   }
   signal?.addEventListener("abort", dispose, { once: true, ...options });
@@ -29017,7 +30074,16 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
     const target = auxiliaryMode === "filters" ? filterButton : actions2?.querySelector(".atlas-object-browser-button");
     target?.focus({ preventScroll: true });
   }, { signal: lifetime.signal });
+  let appliedCompact = compact.matches;
+  function crossBreakpoint() {
+    if (disposed || appliedCompact === compact.matches) return false;
+    appliedCompact = compact.matches;
+    close();
+    changed();
+    return true;
+  }
   shell.addEventListener("atlas-sidebar-change", () => {
+    if (crossBreakpoint()) return;
     if (!sidebar.collapsed) close();
     changed();
   }, { signal: lifetime.signal });
@@ -29031,10 +30097,7 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
       close({ restoreFocus: true });
     }
   }, { capture: true, signal: lifetime.signal });
-  compact.addEventListener("change", () => {
-    close();
-    changed();
-  }, { signal: lifetime.signal });
+  compact.addEventListener("change", crossBreakpoint, { signal: lifetime.signal });
   window.addEventListener("resize", room, { signal: lifetime.signal });
   viewport?.addEventListener("resize", room, { signal: lifetime.signal });
   viewport?.addEventListener("scroll", room, { signal: lifetime.signal });
@@ -29115,6 +30178,1607 @@ function layerPanelTitle(panel) {
   return [...summary.childNodes].filter((node) => !node.classList?.contains("atlas-result-count")).map((node) => node.textContent).join("").trim();
 }
 
+// glass-catalogue.js
+var REFRACTING_GLASS = Object.freeze([
+  ".atlas-tools > button",
+  ".atlas-zoom-controls",
+  ".atlas-mobile-actions",
+  ".sidebar-toggle",
+  ".atlas-mobile-search-material"
+]);
+var FLAT_GLASS = Object.freeze([
+  ".atlas-shell > .sidebar-dock",
+  ".atlas-shell > .sidebar-dock > .sidebar-panel",
+  "#atlas-selection",
+  ".atlas-mobile-menu-panel"
+]);
+var FLAT_GLASS_BEFORE = ".atlas-shell > .sidebar-dock";
+var LIT_GLASS = Object.freeze([
+  ".atlas-project-tabs > a",
+  ".atlas-sidebar-tabs",
+  ".atlas-layer-actions button",
+  "#atlas-selection .atlas-step-controls button",
+  "#atlas-selection .atlas-project-route-actions button"
+]);
+var GLASS_OVERLAYS = Object.freeze([
+  "#atlas-collectible-tooltip",
+  ".atlas-canvas-status",
+  ".atlas-user-pin-bar",
+  ".atlas-user-pin-notice",
+  ".atlas-popover-pointer"
+]);
+var JOINED_GLASS = Object.freeze(["atlas-zoom-controls", "atlas-mobile-actions", "atlas-sidebar-tabs"]);
+var WATCHED_GLASS = ".atlas-tools, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs, .atlas-sidebar-tabs, .atlas-layer-actions, #atlas-selection";
+var GLASS_CONTAINERS = Object.freeze([
+  Object.freeze(["#atlas-selection", true]),
+  Object.freeze([".atlas-tools", false]),
+  Object.freeze([".atlas-project-tabs", false]),
+  Object.freeze([".atlas-layer-actions", false]),
+  Object.freeze([".sidebar-dock", false])
+]);
+var CARD = "#atlas-selection";
+var CARD_GLASS = ".atlas-step-controls button, .atlas-project-route-actions button";
+
+// glass-light.js
+var X = "--atlas-glass-x";
+var Y = "--atlas-glass-y";
+var BUTTON_X = "--atlas-glass-button-x";
+var BUTTON_Y = "--atlas-glass-button-y";
+function glassUnder(target, watched) {
+  const button = target?.closest?.(watched.matches(CARD) ? CARD_GLASS : "button, a");
+  if (!button || !watched.contains(button)) return null;
+  const group = button.parentElement;
+  return { button, glass: group && JOINED_GLASS.some((name) => group.classList.contains(name)) ? group : button };
+}
+function trackGlassLight({ shell, signal, frames = globalThis }) {
+  const lit = /* @__PURE__ */ new Set();
+  let glass = null, button = null, x = 0, y = 0, frame;
+  const write = () => {
+    if (!glass?.isConnected || !button?.isConnected) return;
+    const box2 = glass.getBoundingClientRect(), key = button.getBoundingClientRect();
+    const set2 = (name, value) => glass.style.setProperty(name, `${Math.round(value)}px`);
+    set2(X, x - box2.left);
+    set2(Y, y - box2.top);
+    set2(BUTTON_X, key.left + key.width / 2 - box2.left);
+    set2(BUTTON_Y, key.top + key.height / 2 - box2.top);
+    lit.add(glass);
+  };
+  const onFrame = () => {
+    frame = void 0;
+    write();
+  };
+  const follow = (event) => {
+    if (event.pointerType === "touch") return;
+    const under2 = glassUnder(event.target, event.currentTarget);
+    if (!under2) return;
+    x = event.clientX;
+    y = event.clientY;
+    if (under2.button !== button) {
+      ({ glass, button } = under2);
+      write();
+    } else frame ??= frames.requestAnimationFrame(onFrame);
+  };
+  const leave = () => {
+    button = null;
+  };
+  if (signal.aborted) return;
+  for (const control of shell.querySelectorAll(WATCHED_GLASS)) {
+    control.addEventListener("pointermove", follow, { signal, passive: true });
+    control.addEventListener("pointerleave", leave, { signal, passive: true });
+  }
+  signal.addEventListener("abort", () => {
+    if (frame !== void 0) frames.cancelAnimationFrame(frame);
+    frame = void 0;
+    glass = button = null;
+    for (const element2 of lit) for (const name of [X, Y, BUTTON_X, BUTTON_Y]) element2.style.removeProperty(name);
+    lit.clear();
+  }, { once: true });
+}
+
+// glass-drawn-frame.js
+var REDRAWS = 2;
+var DrawnFrame = class {
+  #view;
+  #timeline;
+  #signal;
+  #channel = null;
+  #timer = null;
+  #open = false;
+  #time = null;
+  #redraws = 0;
+  constructor({ signal, view = globalThis, document: document2 = view.document }) {
+    this.#view = view;
+    this.#signal = signal;
+    this.#timeline = document2?.timeline ?? null;
+    signal.addEventListener("abort", () => this.#close(), { once: true });
+  }
+  /** The map drew (from its render). */
+  drew() {
+    if (this.#signal.aborted) return;
+    const time = this.#now();
+    if (this.#open) {
+      if (time !== this.#time) {
+        this.#time = time;
+        this.#redraws = 0;
+      }
+      return;
+    }
+    if (!this.#post()) return;
+    this.#open = true;
+    this.#time = time;
+    this.#redraws = 0;
+  }
+  /** Whether a change now is painted in this update after the map drew. */
+  get late() {
+    return this.#open && !this.#view.event && this.#now() === this.#time;
+  }
+  /** Whether this late update may still redraw the map; true twice. */
+  redraw() {
+    if (!this.late || this.#redraws >= REDRAWS) return false;
+    this.#redraws++;
+    return true;
+  }
+  #now() {
+    return this.#timeline?.currentTime ?? null;
+  }
+  // Posts the tasks that end the window; false where there is no way to,
+  // so no window opens.
+  #post() {
+    const view = this.#view;
+    let posted = false;
+    if (typeof view.MessageChannel === "function") {
+      if (!this.#channel) {
+        this.#channel = new view.MessageChannel();
+        this.#channel.port1.onmessage = () => this.#end();
+      }
+      this.#channel.port2.postMessage(null);
+      posted = true;
+    }
+    if (typeof view.setTimeout === "function") {
+      if (this.#timer !== null) view.clearTimeout?.(this.#timer);
+      this.#timer = view.setTimeout(() => {
+        this.#timer = null;
+        this.#end();
+      }, 0);
+      posted = true;
+    }
+    return posted;
+  }
+  #end() {
+    this.#open = false;
+    this.#redraws = 0;
+  }
+  #close() {
+    this.#end();
+    if (this.#timer !== null) this.#view.clearTimeout?.(this.#timer);
+    this.#timer = null;
+    if (this.#channel) {
+      this.#channel.port1.onmessage = null;
+      this.#channel.port1.close();
+      this.#channel.port2.close();
+    }
+    this.#channel = null;
+  }
+};
+
+// idle-task.js
+var IdleTask = class {
+  #run;
+  #host;
+  #minimum;
+  #delay;
+  #timeout;
+  #signal;
+  #pending;
+  #now;
+  #due;
+  // when a timed task must run, from its first schedule until it runs
+  #onAbort = () => this.destroy();
+  #disposed = false;
+  constructor({
+    run: run2,
+    signal,
+    minimumIdleMs = 12,
+    fallbackDelayMs = 250,
+    timeoutMs,
+    host = globalThis,
+    now = () => host.performance?.now?.() ?? Date.now()
+  }) {
+    if (typeof run2 !== "function") throw new TypeError("IdleTask needs a run callback.");
+    this.#run = run2;
+    this.#host = host;
+    this.#minimum = minimumIdleMs;
+    this.#delay = fallbackDelayMs;
+    this.#timeout = timeoutMs > 0 ? timeoutMs : void 0;
+    this.#now = now;
+    if (signal?.aborted) {
+      this.destroy();
+      return;
+    }
+    this.#signal = signal;
+    signal?.addEventListener("abort", this.#onAbort, { once: true });
+  }
+  get pending() {
+    return this.#pending !== void 0;
+  }
+  schedule() {
+    if (this.#disposed || this.#pending) return false;
+    const pending = this.#pending = {};
+    const fire = (deadline) => {
+      if (this.#pending !== pending) return;
+      this.#pending = void 0;
+      this.#fire(deadline);
+    };
+    const host = this.#host;
+    if (typeof host.requestIdleCallback === "function") {
+      let options;
+      if (this.#timeout) {
+        this.#due ??= this.#now() + this.#timeout;
+        options = { timeout: Math.max(1, Math.ceil(this.#due - this.#now())) };
+      }
+      const id = host.requestIdleCallback(fire, options);
+      pending.cancel = () => host.cancelIdleCallback(id);
+    } else {
+      const id = host.setTimeout(() => fire(void 0), this.#delay);
+      pending.cancel = () => host.clearTimeout(id);
+    }
+    return true;
+  }
+  cancel() {
+    const pending = this.#pending;
+    this.#pending = void 0;
+    this.#due = void 0;
+    pending?.cancel?.();
+  }
+  destroy() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.cancel();
+    this.#signal?.removeEventListener("abort", this.#onAbort);
+    this.#run = this.#host = this.#signal = void 0;
+  }
+  #fire(deadline) {
+    if (this.#disposed) return;
+    const overdue = deadline?.didTimeout || this.#due !== void 0 && this.#now() >= this.#due;
+    if (deadline && !overdue && deadline.timeRemaining() < this.#minimum) {
+      this.schedule();
+      return;
+    }
+    this.#due = void 0;
+    if (this.#run() === false) this.schedule();
+  }
+};
+
+// glass-image-cache.js
+var GLASS_IMAGE_CAPACITY = 64;
+var documentCaches = /* @__PURE__ */ new WeakMap();
+function glassImageCacheOf(document2) {
+  if (document2 === null || typeof document2 !== "object") throw new TypeError("Glass images need a document.");
+  let cache = documentCaches.get(document2);
+  if (!cache) documentCaches.set(document2, cache = new GlassImageCache());
+  return cache;
+}
+var GlassImageCache = class {
+  #images = /* @__PURE__ */ new Map();
+  // key -> frozen images, oldest use first
+  #using = /* @__PURE__ */ new Map();
+  // live lease -> Set of keys it is using
+  #capacity;
+  constructor({ capacity = GLASS_IMAGE_CAPACITY } = {}) {
+    this.#capacity = Math.max(1, capacity);
+  }
+  /** Live leases and the shapes held: for checks and tracing. */
+  get size() {
+    return this.#images.size;
+  }
+  get leases() {
+    return this.#using.size;
+  }
+  /** A handle that keeps this cache's images until it is released. */
+  lease() {
+    const cache = this, using = this.#using;
+    const lease = Object.freeze({
+      /** The images for `key`, marked recently used; undefined if not made
+       * yet, or after release. */
+      get(key) {
+        return using.has(lease) ? cache.#touch(key) : void 0;
+      },
+      has(key) {
+        return using.has(lease) && cache.#images.has(key);
+      },
+      /** Adds images made for `key` (frozen by their maker); a key already
+       * there keeps its first images. Then evicts past capacity. */
+      put(key, images) {
+        if (!using.has(lease)) return;
+        if (!cache.#touch(key)) cache.#images.set(key, images);
+        cache.#evict();
+      },
+      /** Replaces the keys this lease is using; eviction keeps them. */
+      use(keys) {
+        if (using.has(lease)) using.set(lease, new Set(keys));
+      },
+      get released() {
+        return !using.has(lease);
+      },
+      /** Idempotent. Drops this lease's in-use keys; the last release drops
+       * every image. */
+      release() {
+        if (using.delete(lease) && !using.size) cache.#images.clear();
+      }
+    });
+    using.set(lease, /* @__PURE__ */ new Set());
+    return lease;
+  }
+  #touch(key) {
+    const images = this.#images.get(key);
+    if (images) {
+      this.#images.delete(key);
+      this.#images.set(key, images);
+    }
+    return images;
+  }
+  // Drops the least recently used shapes past capacity, except those a lease
+  // is using.
+  #evict() {
+    if (this.#images.size <= this.#capacity) return;
+    const inUse = /* @__PURE__ */ new Set();
+    for (const keys of this.#using.values()) for (const key of keys) inUse.add(key);
+    for (const key of this.#images.keys()) {
+      if (this.#images.size <= this.#capacity) return;
+      if (!inUse.has(key)) this.#images.delete(key);
+    }
+  }
+};
+
+// glass-material.js
+var TONES = /* @__PURE__ */ new Set(["saturate", "brightness", "contrast"]);
+var NUMBER = /^-?(?:\d+\.?\d*|\.\d+)(?:e[-+]?\d+)?$/i;
+var LONGEST = 40;
+var MAX_TONE = 1e4;
+function quantity(text) {
+  const trimmed = String(text).trim();
+  if (trimmed.length > LONGEST) return null;
+  const unit = /(px|%)$/i.exec(trimmed)?.[1]?.toLowerCase() ?? "", digits = trimmed.slice(0, trimmed.length - unit.length);
+  if (!NUMBER.test(digits)) return null;
+  const value = Number(digits);
+  return Number.isFinite(value) ? [value, unit] : null;
+}
+function amount(text) {
+  const parsed = quantity(text);
+  if (!parsed || parsed[1] === "px") return NaN;
+  return parsed[1] ? parsed[0] / 100 : parsed[0];
+}
+function length(text, basis) {
+  const parsed = quantity(text);
+  if (!parsed) return NaN;
+  const [value, unit] = parsed;
+  if (unit === "%") return value / 100 * basis;
+  return unit || value === 0 ? value : NaN;
+}
+function parseBackdropFilter(text) {
+  const value = String(text ?? "").trim();
+  if (!value || value === "none") return null;
+  let blur = 0, end = 0;
+  const tone = [], functions = /\s*([a-z-]+)\(([^()]*)\)\s*/gy;
+  for (let match; match = functions.exec(value); ) {
+    end = functions.lastIndex;
+    const [, name, argument] = match;
+    if (name === "blur") {
+      const radius = argument.trim() ? length(argument, 0) : 0;
+      if (!(radius >= 0) || argument.includes("%")) return null;
+      blur = Math.hypot(blur, radius);
+      if (!Number.isFinite(blur)) return null;
+    } else if (TONES.has(name)) {
+      const factor = argument.trim() ? amount(argument) : 1;
+      if (!(factor >= 0 && factor <= MAX_TONE)) return null;
+      tone.push(Object.freeze([name, factor]));
+    } else return null;
+  }
+  if (end !== value.length) return null;
+  return Object.freeze({ blur, tone: Object.freeze(tone) });
+}
+function toneMatrix(tone, lift = 0) {
+  let m = [[1, 0, 0, 0], [0, 1, 0, 0], [0, 0, 1, 0]];
+  for (const [name, n] of tone) {
+    let step;
+    if (name === "saturate") step = [
+      [0.213 + 0.787 * n, 0.715 - 0.715 * n, 0.072 - 0.072 * n, 0],
+      [0.213 - 0.213 * n, 0.715 + 0.285 * n, 0.072 - 0.072 * n, 0],
+      [0.213 - 0.213 * n, 0.715 - 0.715 * n, 0.072 + 0.928 * n, 0]
+    ];
+    else {
+      const k = name === "brightness" && n < 1 ? n + (1 - n) * lift : n, offset = name === "contrast" ? 0.5 - 0.5 * n : 0;
+      step = [[k, 0, 0, offset], [0, k, 0, offset], [0, 0, k, offset]];
+    }
+    m = step.map((row) => [0, 1, 2, 3].map((j) => row[0] * m[0][j] + row[1] * m[1][j] + row[2] * m[2][j] + (j === 3 ? row[3] : 0)));
+  }
+  return Object.freeze({
+    mat: Object.freeze([m[0][0], m[1][0], m[2][0], m[0][1], m[1][1], m[2][1], m[0][2], m[1][2], m[2][2]]),
+    offset: Object.freeze([m[0][3], m[1][3], m[2][3]])
+  });
+}
+function cornerRadius(text, w, h) {
+  const parts = String(text ?? "0").trim().split(/\s+/);
+  if (parts.length > 2) return NaN;
+  const [horizontal, vertical = horizontal] = parts;
+  return Math.max(0, Math.min(length(horizontal, w), length(vertical, h)));
+}
+function cornerRadii({ topLeft, topRight, bottomRight, bottomLeft }, w, h) {
+  if (!(Number.isFinite(w) && Number.isFinite(h) && w >= 0 && h >= 0)) return null;
+  const radii = [topLeft, topRight, bottomRight, bottomLeft].map((text) => cornerRadius(text, w, h));
+  if (radii.some((radius) => !Number.isFinite(radius))) return null;
+  const [tl, tr, br, bl] = radii, fit = (side, sum) => sum > 0 ? side / sum : 1;
+  const scale = Math.min(1, fit(w, tl + tr), fit(w, bl + br), fit(h, tl + bl), fit(h, tr + br));
+  return Object.freeze(radii.map((radius) => radius * scale));
+}
+function borderWidths({ top, right, bottom, left }) {
+  const widths = [top, right, bottom, left].map((text) => length(text, 0));
+  return widths.every((width) => width >= 0) ? Object.freeze(widths) : null;
+}
+function parseInsetClip(text, w, h) {
+  const value = String(text ?? "").trim();
+  if (!value || value === "none") return null;
+  const match = /^inset\(([^()]*)\)$/.exec(value);
+  if (!match) return false;
+  const [lengths] = match[1].split(/\s+round\s+/);
+  const parts = lengths.trim().split(/\s+/);
+  if (parts.length > 4) return false;
+  const [top, right = top, bottom = top, left = right] = parts;
+  const insets = { top: length(top, h), right: length(right, w), bottom: length(bottom, h), left: length(left, w) };
+  return Object.values(insets).every((v) => Number.isFinite(v)) ? Object.freeze(insets) : false;
+}
+function parseTranslation(text) {
+  const value = String(text ?? "").trim();
+  if (!value || value === "none") return Object.freeze({ x: 0, y: 0 });
+  const match = /^matrix(3d)?\(([^()]*)\)$/.exec(value);
+  if (!match) return null;
+  const n = match[2].split(",").map((part) => {
+    const parsed = quantity(part);
+    return parsed && !parsed[1] ? parsed[0] : NaN;
+  });
+  if (n.some((v) => !Number.isFinite(v))) return null;
+  if (!match[1]) return n.length === 6 && n[0] === 1 && n[1] === 0 && n[2] === 0 && n[3] === 1 ? Object.freeze({ x: n[4], y: n[5] }) : null;
+  const identity = [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0];
+  return n.length === 16 && identity.every((v, i) => n[i] === v) && n[14] === 0 && n[15] === 1 ? Object.freeze({ x: n[12], y: n[13] }) : null;
+}
+
+// glass-shapes.js
+var hundredths = (value) => Math.round(value * 100) / 100;
+var GLASS_SHAPE_MIN_SIDE = 8;
+var GLASS_SHAPE_MAX_PIXELS = 1 << 20;
+function litShape({ w, h, radii, borders, dpr }) {
+  if (!(w >= GLASS_SHAPE_MIN_SIDE && h >= GLASS_SHAPE_MIN_SIDE && dpr > 0 && Number.isFinite(w + h + dpr))) return null;
+  const { width, height } = shapeSize({ w, h, dpr });
+  if (width * height > GLASS_SHAPE_MAX_PIXELS) return null;
+  const corners = cornerRadii(radii ?? {}, w, h), edges = borderWidths(borders ?? {});
+  if (!corners || !edges) return null;
+  const inset = edges.some((edge) => edge > 0) ? edges.map((edge) => `${-edge}px`).join(" ") : "";
+  return Object.freeze({ shape: Object.freeze({ w, h, radii: corners, dpr }), inset });
+}
+function shapeSize({ w, h, dpr }) {
+  return { width: Math.max(1, Math.round(w * dpr)), height: Math.max(1, Math.round(h * dpr)) };
+}
+function shapeKey({ w, h, radii, dpr }) {
+  return `${hundredths(w)}x${hundredths(h)}@${hundredths(dpr)}:${radii.map(hundredths).join(",")}`;
+}
+function fillShapePixels({ w, h, radii, dpr }, { rim, bevel }, optics = ATLAS_GLASS_OPTICS) {
+  const { width, height } = shapeSize({ w, h, dpr });
+  const shape = bevelForShape({ radii, w, h }, optics);
+  const band = shape.bevel * dpr, light = lightDirection(optics.lightAngle), hw = width / 2, hh = height / 2;
+  const corners = shape.radii.map((radius) => Math.min(radius * dpr, hw, hh));
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    const i = (y * width + x) * 4, px = x + 0.5 - hw, py = y + 0.5 - hh;
+    const r = corners[py < 0 ? px < 0 ? 0 : 1 : px < 0 ? 3 : 2];
+    const qx = Math.abs(px) - (hw - r), qy = Math.abs(py) - (hh - r);
+    let distance, nx, ny;
+    if (qx > 0 && qy > 0) {
+      const reach = Math.hypot(qx, qy);
+      distance = reach - r;
+      nx = qx / reach;
+      ny = qy / reach;
+    } else {
+      distance = Math.max(qx, qy) - r;
+      nx = qx > qy ? 1 : 0;
+      ny = qx > qy ? 0 : 1;
+    }
+    if (px < 0) nx = -nx;
+    if (py < 0) ny = -ny;
+    rim[i] = rim[i + 1] = rim[i + 2] = 255;
+    rim[i + 3] = 0;
+    bevel[i] = bevel[i + 1] = bevel[i + 2] = 0;
+    bevel[i + 3] = 0;
+    const u = -distance / band;
+    if (u < 0 || u >= 1) continue;
+    const { steep } = snellSample(u, shape, optics.n);
+    rim[i + 3] = Math.round(255 * rimAlpha(nx * light.x + ny * light.y, steep, optics.rim));
+    bevel[i + 3] = Math.round(255 * bevelAlpha(steep));
+  }
+}
+
+// glass-images.js
+var GLASS_IMAGE_SETTLE_MS = 120;
+var IDLE_TIMEOUT_MS = 1e3;
+var SLICE_MS = 8;
+var GlassImages = class {
+  #wanted = /* @__PURE__ */ new Map();
+  // key -> shape not yet made
+  #task;
+  #lease;
+  #document;
+  #onReady;
+  #now;
+  #settle;
+  #wishedAt = -Infinity;
+  #cost = 0;
+  #canvas = null;
+  #failed = false;
+  #disposed = false;
+  /** Leases `cache`, or the document's GlassImageCache when none is given. */
+  constructor({
+    signal,
+    onReady,
+    document: document2 = globalThis.document,
+    host = globalThis,
+    cache,
+    settleMs = GLASS_IMAGE_SETTLE_MS,
+    now = () => host.performance?.now?.() ?? Date.now()
+  } = {}) {
+    if (typeof onReady !== "function") throw new TypeError("GlassImages needs an onReady callback.");
+    this.#document = document2;
+    this.#onReady = onReady;
+    this.#now = now;
+    this.#settle = settleMs;
+    this.#task = new IdleTask({ signal, host, timeoutMs: IDLE_TIMEOUT_MS, run: () => this.#run() });
+    if (signal?.aborted) {
+      this.destroy();
+      return;
+    }
+    this.#lease = (cache ?? glassImageCacheOf(document2)).lease();
+    signal?.addEventListener("abort", () => this.destroy(), { once: true });
+  }
+  /** Whether images can still be made: false after destroy(), or once the
+   * canvas failed to make one (onReady then fires so the owner can unlight). */
+  get available() {
+    return !this.#disposed && !this.#failed;
+  }
+  /** The images ready for `shapes` (from litShape), by shapeKey; the others
+   * become the wish list, replacing the last one. */
+  request(shapes) {
+    const ready = /* @__PURE__ */ new Map(), wanted = /* @__PURE__ */ new Map();
+    if (!this.available) {
+      this.#wanted.clear();
+      return ready;
+    }
+    const keys = shapes.map(shapeKey);
+    this.#lease.use(keys);
+    shapes.forEach((shape, index) => {
+      const key = keys[index], images = this.#lease.get(key);
+      if (images) ready.set(key, images);
+      else wanted.set(key, shape);
+    });
+    const same = wanted.size === this.#wanted.size && [...wanted.keys()].every((key) => this.#wanted.has(key));
+    if (!same) this.#wishedAt = this.#now();
+    this.#wanted = wanted;
+    if (wanted.size) this.#task.schedule();
+    else this.#task.cancel();
+    return ready;
+  }
+  destroy() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.#task.destroy();
+    this.#lease?.release();
+    this.#wanted.clear();
+    if (this.#canvas) this.#canvas.width = this.#canvas.height = 0;
+    this.#canvas = this.#document = this.#onReady = null;
+  }
+  // One idle period: make wished images while the next one fits in the
+  // slice. Returns false to ask for another period while wishes remain.
+  // Wishes another view filled meanwhile are taken from the cache, and
+  // onReady fires for them too, so this view relights.
+  #run() {
+    if (!this.available) return true;
+    const start = this.#now();
+    if (start - this.#wishedAt < this.#settle) return !this.#wanted.size;
+    let made = 0, found = 0;
+    for (const [key, shape] of this.#wanted) {
+      if (this.#lease.has(key)) {
+        this.#wanted.delete(key);
+        found++;
+        continue;
+      }
+      const before2 = this.#now();
+      if (made && before2 - start + this.#cost > SLICE_MS) break;
+      this.#wanted.delete(key);
+      const images = this.#make(shape);
+      this.#cost = this.#now() - before2;
+      if (!images) {
+        this.#fail();
+        this.#onReady();
+        return true;
+      }
+      this.#lease.put(key, images);
+      made++;
+    }
+    if (made || found) this.#onReady();
+    return !this.#wanted.size;
+  }
+  #make(shape) {
+    try {
+      this.#canvas ??= this.#document.createElement("canvas");
+      const { width, height } = shapeSize(shape);
+      this.#canvas.width = width;
+      this.#canvas.height = height;
+      const context = this.#canvas.getContext("2d");
+      if (!context) return null;
+      const rim = context.createImageData(width, height), bevel = context.createImageData(width, height);
+      fillShapePixels(shape, { rim: rim.data, bevel: bevel.data });
+      const url = (image) => {
+        context.putImageData(image, 0, 0);
+        return this.#canvas.toDataURL("image/png");
+      };
+      const images = Object.freeze({ rim: url(rim), bevel: url(bevel) });
+      return images.rim.startsWith("data:image/png") && images.bevel.startsWith("data:image/png") ? images : null;
+    } catch {
+      return null;
+    }
+  }
+  #fail() {
+    this.#failed = true;
+    this.#wanted.clear();
+    this.#lease.use([]);
+    this.#task.cancel();
+  }
+};
+
+// glass-marks.js
+var GLASS_LIT = "data-atlas-glass-lit";
+var GLASS_RIM_IMAGE = "--atlas-glass-rim-image";
+var GLASS_BEVEL = "--atlas-glass-bevel";
+var GLASS_BEVEL_INSET = "--atlas-glass-bevel-inset";
+var GLASS_ON = "data-atlas-glass-on";
+var GLASS_DRAWN = "data-atlas-glass";
+var GLASS_PART = "data-atlas-glass-part";
+var cssURL = (url) => `url("${url}")`;
+var GlassMarks = class {
+  #lit = /* @__PURE__ */ new Map();
+  // element -> { rim, bevel, inset } as written
+  #drawn = /* @__PURE__ */ new Map();
+  // element -> 'frost', 'refract' or 'before' as written
+  #shell;
+  #flagged = false;
+  /** `shell` carries the flag while anything is drawn; without one, only lit
+   * marks can be written. */
+  constructor({ shell = null } = {}) {
+    this.#shell = shell;
+  }
+  /** Makes exactly the listed elements lit. Each entry is { element, images,
+   * inset }: `images` ({ rim, bevel } data URLs) replaces the element's
+   * images, or, when null, keeps the ones it has (the old size stretches
+   * until the new one is made); an element with neither is not lit. `inset`
+   * ('' for none) replaces the bevel light's inset; left out, the element
+   * keeps its own. Elements not listed lose their marks. */
+  setLit(entries) {
+    const keep = /* @__PURE__ */ new Set();
+    for (const entry of entries) {
+      const { element: element2, images } = entry, written = this.#lit.get(element2), next = images ?? written;
+      if (!next || !element2?.isConnected) continue;
+      const inset = entry.inset ?? written?.inset ?? "";
+      keep.add(element2);
+      if (written?.rim !== next.rim) element2.style.setProperty(GLASS_RIM_IMAGE, cssURL(next.rim));
+      if (written?.bevel !== next.bevel) element2.style.setProperty(GLASS_BEVEL, cssURL(next.bevel));
+      if ((written?.inset ?? "") !== inset) {
+        if (inset) element2.style.setProperty(GLASS_BEVEL_INSET, inset);
+        else element2.style.removeProperty(GLASS_BEVEL_INSET);
+      }
+      if (!written) element2.setAttribute(GLASS_LIT, "");
+      this.#lit.set(element2, { rim: next.rim, bevel: next.bevel, inset });
+    }
+    for (const element2 of [...this.#lit.keys()]) if (!keep.has(element2)) this.#unlight(element2);
+  }
+  /** Whether `element` is lit now. */
+  isLit(element2) {
+    return this.#lit.has(element2);
+  }
+  /** Marks exactly the listed surfaces drawn, each `{ element, pseudo,
+   * refract }`: 'refract' or 'frost' on the element, or the ::before part
+   * when `pseudo` is '::before'. The shell carries the flag while anything is
+   * drawn. Elements not listed lose their drawn marks; lit marks are left as
+   * they are. */
+  setDrawn(entries) {
+    const wanted = /* @__PURE__ */ new Map();
+    for (const { element: element2, pseudo, refract } of entries) {
+      if (element2?.isConnected) wanted.set(element2, pseudo === "::before" ? "before" : refract ? "refract" : "frost");
+    }
+    if (wanted.size && !this.#shell) throw new TypeError("GlassMarks needs its shell to mark drawn glass");
+    for (const [element2, kind] of [...this.#drawn]) {
+      const next = wanted.get(element2);
+      if (!next || next === "before" !== (kind === "before")) this.#undraw(element2);
+    }
+    for (const [element2, kind] of wanted) {
+      if (this.#drawn.get(element2) === kind) continue;
+      if (kind === "before") element2.setAttribute(GLASS_PART, "before");
+      else element2.setAttribute(GLASS_DRAWN, kind);
+      this.#drawn.set(element2, kind);
+    }
+    this.#flag(this.#drawn.size > 0);
+  }
+  /** Whether the map's glass is marked drawn on `element` (or its ::before). */
+  isDrawn(element2) {
+    return this.#drawn.has(element2);
+  }
+  /** Runs `read` with the shell flag off, so computed styles show the page's
+   * own filters and tints, and returns what it returns; the flag is back
+   * afterwards, even if `read` throws. `read` must not write marks. */
+  withFlagOff(read) {
+    if (!this.#flagged) return read();
+    this.#shell.removeAttribute(GLASS_ON);
+    try {
+      return read();
+    } finally {
+      this.#shell.setAttribute(GLASS_ON, "");
+    }
+  }
+  /** Removes every drawn mark and the flag; lit marks stay, so the glass shows
+   * lit over CSS frost at once. */
+  clearDrawn() {
+    this.setDrawn([]);
+  }
+  /** Removes every mark this owner wrote. */
+  clear() {
+    for (const element2 of [...this.#lit.keys()]) this.#unlight(element2);
+    this.clearDrawn();
+  }
+  #undraw(element2) {
+    element2.removeAttribute(this.#drawn.get(element2) === "before" ? GLASS_PART : GLASS_DRAWN);
+    this.#drawn.delete(element2);
+  }
+  #flag(on) {
+    if (on === this.#flagged) return;
+    this.#flagged = on;
+    if (on) this.#shell.setAttribute(GLASS_ON, "");
+    else this.#shell.removeAttribute(GLASS_ON);
+  }
+  #unlight(element2) {
+    element2.removeAttribute(GLASS_LIT);
+    for (const name of [GLASS_RIM_IMAGE, GLASS_BEVEL, GLASS_BEVEL_INSET]) element2.style.removeProperty(name);
+    this.#lit.delete(element2);
+  }
+};
+
+// glass-backdrop.js
+var RADIAL = /^radial-gradient\(at ([\d.]+)% ([\d.]+)%, (rgba?\([^)]*\)|color\([^)]*\)|okl(?:ab|ch)\([^)]*\)|l(?:ab|ch)\([^)]*\)|#[0-9a-f]+), (rgba?\([^)]*\)|color\([^)]*\)|okl(?:ab|ch)\([^)]*\)|l(?:ab|ch)\([^)]*\)|#[0-9a-f]+)\)$/i;
+var DOTS = /^radial-gradient\(circle, (rgba?\([^)]*\)|color\([^)]*\)|okl(?:ab|ch)\([^)]*\)|l(?:ab|ch)\([^)]*\)|#[0-9a-f]+) ([\d.]+)px, rgba\(0, 0, 0, 0\) \2px\)$/i;
+var CLEAR2 = Object.freeze([0, 0, 0, 0]);
+var under = (front, back) => front.map((value, i) => value + back[i] * (1 - front[3]));
+var FLAT = Object.freeze({ cx: 0, cy: 0, rx: 1, ry: 1 });
+function model(over, base0, base1, centre, approximate) {
+  return Object.freeze({
+    over: Object.freeze(over),
+    radial: centre !== FLAT,
+    base0: Object.freeze([...base0]),
+    base1: Object.freeze([...base1]),
+    ...centre,
+    approximate
+  });
+}
+function backdropModel(layers, parseColour) {
+  let over = [...CLEAR2], approximate = false;
+  for (const layer of layers) {
+    const image = layer.backgroundImage ?? "none";
+    let match;
+    if (match = RADIAL.exec(image)) {
+      const { left, top, clientLeft, clientTop, clientWidth, clientHeight } = layer.box;
+      const x = clientWidth * match[1] / 100, y = clientHeight * match[2] / 100;
+      const centre = {
+        cx: left + clientLeft + x,
+        cy: top + clientTop + y,
+        rx: Math.max(x, clientWidth - x) * Math.SQRT2,
+        ry: Math.max(y, clientHeight - y) * Math.SQRT2
+      };
+      const c0 = parseColour(match[3]), c1 = parseColour(match[4]);
+      if (c0[3] === 1 && c1[3] === 1 && centre.rx > 0 && centre.ry > 0) return model(over, c0, c1, centre, approximate);
+      approximate = true;
+    } else if (match = DOTS.exec(image)) {
+      const [w, h = w] = String(layer.backgroundSize ?? "").split(" ").map((part) => Number.parseFloat(part));
+      if (w > 0 && h > 0) {
+        const dot = parseColour(match[1]), share = Math.min(1, Math.PI * match[2] * match[2] / (w * h));
+        over = under(over, dot.map((value) => value * share));
+      } else approximate = true;
+    } else if (image !== "none") approximate = true;
+    const colour = parseColour(layer.backgroundColor);
+    if (colour[3] === 1) return model(over, colour, colour, FLAT, approximate);
+    if (colour[3] > 0) over = under(over, colour);
+  }
+  return model(over, CLEAR2, CLEAR2, FLAT, approximate);
+}
+
+// glass-paint-order.js
+var set = (value) => value !== void 0 && value !== null && value !== "" && value !== "none";
+var CONTAINS = /\b(?:layout|paint|strict|content)\b/;
+var WILL_CHANGE = /\b(?:transform|translate|scale|rotate|opacity|filter|backdrop-filter|perspective|clip-path|mask|isolation|mix-blend-mode|z-index|position|contain)\b/;
+var ITEM = /\b(?:flex|grid)\b/;
+function stackingStep(style, parentDisplay = "block") {
+  const position2 = style.position ?? "static", positioned = position2 !== "static";
+  const zSet = style.zIndex !== void 0 && style.zIndex !== "auto" && (positioned || ITEM.test(parentDisplay ?? ""));
+  const z = zSet ? Number(style.zIndex) : 0;
+  const opacity = Number(style.opacity ?? 1);
+  const context = position2 === "fixed" || position2 === "sticky" || zSet || opacity < 1 || set(style.transform) || set(style.translate) || set(style.scale) || set(style.rotate) || set(style.perspective) || set(style.filter) || set(style.backdropFilter) || set(style.webkitBackdropFilter) || set(style.clipPath) || set(style.maskImage) || set(style.webkitMaskImage) || set(style.mixBlendMode) && style.mixBlendMode !== "normal" || style.isolation === "isolate" || CONTAINS.test(style.contain ?? "") || set(style.containerType) && style.containerType !== "normal" || WILL_CHANGE.test(style.willChange ?? "");
+  return Object.freeze({ context, z: Number.isFinite(z) ? z : 0 });
+}
+function comparePaint(a, b) {
+  const shared = Math.min(a.length, b.length);
+  for (let i = 0; i < shared; i++) {
+    const x = a[i], y = b[i];
+    if (x.order !== y.order) return x.z - y.z || x.order - y.order;
+  }
+  if (a.length === b.length) return 0;
+  const inner = a.length > b.length ? a[shared] : b[shared], sign = a.length > b.length ? 1 : -1;
+  return inner.z < 0 ? -sign : sign;
+}
+
+// glass-surface-plan.js
+var FAINT = 1 / 255;
+var TRANSFORM_SLACK = 1;
+var area = ({ x, y, w, h }) => Object.freeze({ x, y, w, h });
+var overlaps2 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+var shift = (rect, { left, top }) => area({ x: rect.x - left, y: rect.y - top, w: rect.w, h: rect.h });
+var showing = ({ shown, opacity }) => shown && opacity >= FAINT;
+function footprint(thing) {
+  const { rect, clip: clip2 } = thing;
+  if (!showing(thing) || !rect || !(rect.w > 0 && rect.h > 0)) return null;
+  const insets = parseInsetClip(clip2, rect.w, rect.h);
+  if (!insets) return { area: area(rect), followed: insets === null };
+  const cut = { x: rect.x + insets.left, y: rect.y + insets.top, w: rect.w - insets.left - insets.right, h: rect.h - insets.top - insets.bottom };
+  return cut.w > 0 && cut.h > 0 ? { area: area(cut), followed: true } : null;
+}
+function planSurfaces({ surfaces, overlays = [], canvas, backdrop = null }) {
+  const prints = surfaces.map(footprint);
+  const painted = (id) => prints[surfaces.findIndex((surface) => surface.id === id)];
+  const under2 = [
+    ...surfaces.map((surface, i) => ({ id: surface.id, paint: surface.paint, print: prints[i] })),
+    ...overlays.map((overlay) => ({ id: null, paint: overlay.paint, print: footprint(overlay) }))
+  ].filter((thing) => thing.print);
+  const view = area({ x: canvas.left, y: canvas.top, w: canvas.width, h: canvas.height });
+  const drawn = [], left = [];
+  surfaces.forEach((surface, i) => {
+    const reason = refusal(surface, prints[i], painted, under2, view);
+    if (reason) {
+      left.push(Object.freeze({ id: surface.id, reason }));
+      return;
+    }
+    const { rect } = surface, clip2 = prints[i].area;
+    const whole = clip2.x === rect.x && clip2.y === rect.y && clip2.w === rect.w && clip2.h === rect.h;
+    drawn.push(Object.freeze({
+      id: surface.id,
+      box: shift(rect, canvas),
+      ...whole ? {} : { clip: shift(clip2, canvas) },
+      radii: cornerRadii(surface.radii, rect.w, rect.h),
+      opacity: Math.min(1, surface.opacity),
+      blur: surface.blur,
+      tone: surface.tone,
+      edgeTone: surface.edgeTone,
+      tint: surface.refract ? surface.tint : null,
+      refract: surface.refract
+    }));
+  });
+  return Object.freeze({ surfaces: Object.freeze(drawn), left: Object.freeze(left), backdrop: backdrop && moved(backdrop, canvas) });
+}
+function refusal(surface, mine, painted, under2, view) {
+  const { rect, layout } = surface;
+  if (!rect && showing(surface)) return "transform";
+  if (!mine) return "hidden";
+  if (surface.transitioning) return "transition";
+  if (layout && (Math.abs(rect.w - layout.w) > TRANSFORM_SLACK || Math.abs(rect.h - layout.h) > TRANSFORM_SLACK)) return "transform";
+  if (!mine.followed || !cornerRadii(surface.radii, rect.w, rect.h)) return "shape";
+  if (surface.inside?.some(painted)) return "nested";
+  if (under2.some((thing) => thing.id !== surface.id && comparePaint(thing.paint, surface.paint) < 0 && overlaps2(thing.print.area, mine.area))) return "stacked";
+  if (!overlaps2(mine.area, view)) return "outside";
+  return null;
+}
+var sameList = (a, b) => a === b || Boolean(a) && Boolean(b) && a.length === b.length && a.every((value, i) => value === b[i]);
+var sameTone = (a, b) => a === b || Boolean(a) && Boolean(b) && sameList(a.mat, b.mat) && sameList(a.offset, b.offset);
+var sameRect = (a, b) => a === b || Boolean(a) && Boolean(b) && a.x === b.x && a.y === b.y && a.w === b.w && a.h === b.h;
+function sameFootprint(a, b) {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  const [x, y] = [a.canvas, b.canvas];
+  if (x.width !== y.width || x.height !== y.height || x.ratio !== y.ratio) return false;
+  if (a.surfaces.length !== b.surfaces.length) return false;
+  const same = (s, t) => s.id === t.id && sameRect(s.box, t.box) && sameRect(s.clip, t.clip) && sameList(s.radii, t.radii) && s.opacity === t.opacity;
+  return a.surfaces.every((s, i) => same(s, b.surfaces[i]));
+}
+function samePlacement(a, b) {
+  if (!sameFootprint(a, b)) return false;
+  if (a === b) return true;
+  const same = (s, t) => s.blur === t.blur && sameTone(s.tone, t.tone) && sameTone(s.edgeTone, t.edgeTone) && sameList(s.tint, t.tint) && s.refract === t.refract;
+  const sameBackdrop = (p, q) => p === q || Boolean(p) && Boolean(q) && Object.keys(p).every((key) => Array.isArray(p[key]) ? sameList(p[key], q[key]) : p[key] === q[key]);
+  return a.surfaces.every((s, i) => same(s, b.surfaces[i])) && sameBackdrop(a.backdrop, b.backdrop);
+}
+function moved(backdrop, { left, top }) {
+  return Object.freeze({ ...backdrop, cx: backdrop.cx - left, cy: backdrop.cy - top });
+}
+
+// glass-surfaces.js
+var LIGHTABLE = [...LIT_GLASS, ...REFRACTING_GLASS].join(", ");
+function transitioningPlate(element2, pseudo) {
+  return element2.getAnimations?.({ subtree: true }).some((animation) => (animation.pending || animation.playState === "running") && animation.effect?.target === element2 && animation.effect.pseudoElement === pseudo && (animation.transitionProperty === "transform" || animation.transitionProperty === "opacity")) ?? false;
+}
+function lightableGlass(shell) {
+  return [...shell.querySelectorAll(LIGHTABLE)];
+}
+function gatherLit(elements, view = globalThis) {
+  const dpr = view.devicePixelRatio || 1, lit = [];
+  for (const element2 of elements) {
+    if (!element2.isConnected) continue;
+    const w = element2.offsetWidth, h = element2.offsetHeight;
+    if (!w || !h) {
+      lit.push({ element: element2, shape: null, inset: void 0 });
+      continue;
+    }
+    const style = view.getComputedStyle(element2);
+    const shape = litShape({
+      w,
+      h,
+      dpr,
+      radii: {
+        topLeft: style.borderTopLeftRadius,
+        topRight: style.borderTopRightRadius,
+        bottomRight: style.borderBottomRightRadius,
+        bottomLeft: style.borderBottomLeftRadius
+      },
+      borders: { top: style.borderTopWidth, right: style.borderRightWidth, bottom: style.borderBottomWidth, left: style.borderLeftWidth }
+    });
+    if (shape) lit.push({ element: element2, ...shape });
+  }
+  return lit;
+}
+var DRAWABLE = [...REFRACTING_GLASS, ...FLAT_GLASS].join(", ");
+var REFRACTING = REFRACTING_GLASS.join(", ");
+var OVERLAYS = GLASS_OVERLAYS.join(", ");
+var OPAQUE = 0.999;
+var CLEAR3 = Object.freeze([0, 0, 0, 0]);
+var FOLLOWING = 4;
+var CANVAS = "canvas.maplibregl-canvas";
+var filterOf = (style) => style.backdropFilter || style.webkitBackdropFilter || "none";
+var radiiOf = (style) => Object.freeze({
+  topLeft: style.borderTopLeftRadius,
+  topRight: style.borderTopRightRadius,
+  bottomRight: style.borderBottomRightRadius,
+  bottomLeft: style.borderBottomLeftRadius
+});
+function colourProbe(document2) {
+  let context;
+  return (text) => {
+    if (context === void 0) {
+      const canvas = document2.createElement("canvas");
+      canvas.width = canvas.height = 1;
+      context = canvas.getContext("2d", { willReadFrequently: true }) ?? null;
+    }
+    if (!context) return null;
+    context.clearRect(0, 0, 1, 1);
+    context.fillStyle = "transparent";
+    context.fillStyle = String(text);
+    context.fillRect(0, 0, 1, 1);
+    const [r, g, b, a] = context.getImageData(0, 0, 1, 1).data, alpha = a / 255;
+    return Object.freeze([r / 255 * alpha, g / 255 * alpha, b / 255 * alpha, alpha]);
+  };
+}
+var GlassSurfaces = class {
+  #shell;
+  #view;
+  #parseColour;
+  #ids = /* @__PURE__ */ new WeakMap();
+  #count = 0;
+  #gathered = null;
+  #snapshot = null;
+  constructor({ shell, view = globalThis, parseColour }) {
+    this.#shell = shell;
+    this.#view = view;
+    this.#parseColour = parseColour ?? colourProbe(shell.ownerDocument ?? view.document);
+  }
+  /** Reads and keeps `{ surfaces, overlays, candidates, backdrop, canvas }`,
+   * and returns it; the last placement is now stale. Surfaces are the refracting and flat
+   * glass whose filter the map can reproduce and whose tint is not opaque, as
+   * `{ id, element, pseudo, refract, blur, tone, edgeTone, tint, radii, paint,
+   * inside }` in document order: `pseudo` is '::before' for the desktop dock,
+   * whose material is its ::before; `tint` is premultiplied; `radii` are the
+   * four computed corner radii, resolved when the size is known; `inside`
+   * lists the ids of gathered glass that contains it. Overlays are
+   * `{ element, paint }`. `paint` keys compare with `comparePaint`.
+   * `candidates` are every drawable element considered, kept or not (a
+   * pressed, opaque button is skipped), for the watch. The
+   * backdrop is the model behind the map's canvas in viewport CSS px; it and
+   * `canvas` are null before there is a canvas. Whether each shows, its size
+   * and its place are read when it is placed. Under forced colours there are
+   * no surfaces. */
+  gather() {
+    const found = [];
+    const forced = this.#view.matchMedia?.("(forced-colors: active)")?.matches === true;
+    const candidates = forced ? [] : [...this.#shell.querySelectorAll(DRAWABLE)];
+    for (const element2 of candidates) {
+      const surface = this.#read(element2);
+      if (surface) found.push(surface);
+    }
+    const overlays = [...this.#shell.querySelectorAll(OVERLAYS)];
+    const keys = this.#paintKeys([...found.map((surface) => surface.element), ...overlays]);
+    const inside = (surface) => Object.freeze(found.filter((outer) => outer !== surface && outer.element.contains(surface.element)).map((outer) => outer.id));
+    const canvas = this.#shell.querySelector(CANVAS);
+    this.#snapshot = null;
+    return this.#gathered = Object.freeze({
+      surfaces: Object.freeze(found.map((surface, i) => Object.freeze({ ...surface, paint: keys[i], inside: inside(surface) }))),
+      overlays: Object.freeze(overlays.map((element2, i) => Object.freeze({ element: element2, paint: keys[found.length + i] }))),
+      candidates: Object.freeze(candidates),
+      backdrop: canvas && this.#backdrop(canvas),
+      canvas
+    });
+  }
+  /** The last placement, or null before one (or after a gather). */
+  get snapshot() {
+    return this.#snapshot;
+  }
+  /** The last gather, or null before one. */
+  get gathered() {
+    return this.#gathered;
+  }
+  /** The gathered surfaces with these ids, as GlassMarks marks them drawn:
+   * `{ element, pseudo, refract }`. Ids from another gather are skipped. */
+  drawnEntries(ids) {
+    const wanted = new Set(ids);
+    return (this.#gathered?.surfaces ?? []).filter((surface) => wanted.has(surface.id)).map(({ element: element2, pseudo, refract }) => Object.freeze({ element: element2, pseudo, refract }));
+  }
+  /** Reads where the gathered glass paints now and keeps the plan as the
+   * snapshot: `{ canvas: { width, height, ratio }, surfaces, left, backdrop }`,
+   * with the canvas's size in device pixels and the ratio it was drawn at
+   * (its width over the CSS width MapLibre writes), and the rest from
+   * `planSurfaces`. Null before a gather, or with no canvas in the page. */
+  place() {
+    const gathered = this.#gathered, canvas = gathered?.canvas;
+    if (!canvas?.isConnected) return this.#snapshot = null;
+    const frame = canvas.getBoundingClientRect(), cssWidth = Number.parseFloat(canvas.style?.width);
+    const ratio = canvas.width > 0 && cssWidth > 0 ? canvas.width / cssWidth : this.#view.devicePixelRatio ?? 1;
+    const fades = /* @__PURE__ */ new Map();
+    const placed = gathered.surfaces.map((surface) => Object.freeze({ ...surface, ...this.#place(surface.element, surface.pseudo, fades) }));
+    const overlays = gathered.overlays.map((overlay) => Object.freeze({ paint: overlay.paint, ...this.#place(overlay.element, null, fades) }));
+    const plan = planSurfaces({
+      surfaces: placed,
+      overlays,
+      backdrop: gathered.backdrop,
+      canvas: { left: frame.left, top: frame.top, width: frame.width, height: frame.height }
+    });
+    return this.#snapshot = Object.freeze({ canvas: Object.freeze({ width: canvas.width, height: canvas.height, ratio }), ...plan });
+  }
+  // What place reads of one element, or of the dock's ::before: whether it is
+  // rendered and not hidden, the opacity product up to the shell, the painted
+  // border box (null if moved by more than a translation), the untransformed
+  // size and the clip.
+  #place(element2, pseudo, fades) {
+    if (!element2.isConnected) return { shown: false, opacity: 0, rect: null, layout: null, clip: "none" };
+    const view = this.#view, style = view.getComputedStyle(element2), box2 = element2.getBoundingClientRect();
+    const shown = element2.checkVisibility ? element2.checkVisibility({ visibilityProperty: true, checkVisibilityCSS: true }) : element2.getClientRects().length > 0 && style.visibility !== "hidden";
+    const opacity = this.#fade(element2, fades);
+    const rect = { x: box2.left, y: box2.top, w: box2.width, h: box2.height };
+    const layout = Number.isFinite(element2.offsetWidth) ? { w: element2.offsetWidth, h: element2.offsetHeight } : null;
+    if (!pseudo) return { shown, opacity, rect, layout, clip: style.clipPath };
+    const before2 = view.getComputedStyle(element2, pseudo), move = parseTranslation(before2.transform);
+    const w = Number.parseFloat(before2.width), h = Number.parseFloat(before2.height);
+    const x = Number.parseFloat(before2.left), y = Number.parseFloat(before2.top);
+    const known = move && [w, h, x, y].every(Number.isFinite);
+    return {
+      shown: shown && before2.visibility !== "hidden",
+      opacity: opacity * Number(before2.opacity ?? 1),
+      layout: null,
+      clip: before2.clipPath,
+      transitioning: transitioningPlate(element2, pseudo),
+      rect: known ? { x: box2.left + element2.clientLeft + x + move.x, y: box2.top + element2.clientTop + y + move.y, w, h } : null
+    };
+  }
+  // The product of computed opacity from an element up to the shell (the
+  // shell's own fades the canvas too), cached across one placement.
+  #fade(element2, fades) {
+    if (!element2 || element2 === this.#shell || element2.nodeType !== 1) return 1;
+    if (!fades.has(element2)) fades.set(element2, Number(this.#view.getComputedStyle(element2).opacity ?? 1) * this.#fade(element2.parentElement, fades));
+    return fades.get(element2);
+  }
+  #read(element2) {
+    if (!element2.isConnected) return null;
+    const view = this.#view;
+    let pseudo = null, style = view.getComputedStyle(element2);
+    if (element2.matches(FLAT_GLASS_BEFORE)) {
+      const before2 = view.getComputedStyle(element2, "::before");
+      if (filterOf(before2) !== "none") {
+        pseudo = "::before";
+        style = before2;
+      }
+    }
+    const filter = parseBackdropFilter(filterOf(style));
+    if (!filter) return null;
+    const tint = this.#parseColour(style.backgroundColor);
+    if (!tint || !(tint[3] < OPAQUE)) return null;
+    return {
+      id: this.#id(element2),
+      element: element2,
+      pseudo,
+      refract: element2.matches(REFRACTING),
+      blur: filter.blur,
+      tone: toneMatrix(filter.tone),
+      edgeTone: toneMatrix(filter.tone, ATLAS_GLASS_OPTICS.edgeLift),
+      tint,
+      radii: radiiOf(style)
+    };
+  }
+  #id(element2) {
+    let id = this.#ids.get(element2);
+    if (id === void 0) {
+      id = `glass-${++this.#count}`;
+      this.#ids.set(element2, id);
+    }
+    return id;
+  }
+  // Each element's chain of stacking contexts below the shell, ending with the
+  // element itself, numbered in document order (docs/GLASS.md, "View side").
+  #paintKeys(elements) {
+    const view = this.#view, shell = this.#shell, styles = /* @__PURE__ */ new Map();
+    const styleOf = (node) => {
+      if (!styles.has(node)) styles.set(node, view.getComputedStyle(node));
+      return styles.get(node);
+    };
+    const chains = elements.map((element2) => {
+      const chain = [];
+      for (let node = element2; node && node !== shell; node = node.parentElement) {
+        const step = stackingStep(styleOf(node), node.parentElement ? styleOf(node.parentElement).display : "block");
+        if (node === element2 || step.context) chain.push({ node, z: step.z });
+      }
+      return chain.reverse();
+    });
+    const contexts = [...new Set(chains.flatMap((chain) => chain.map((step) => step.node)))].sort((a, b) => a === b ? 0 : a.compareDocumentPosition(b) & FOLLOWING ? -1 : 1);
+    const order = new Map(contexts.map((node, i) => [node, i]));
+    return chains.map((chain) => Object.freeze(chain.map(({ node, z }) => Object.freeze({ order: order.get(node), z }))));
+  }
+  // The page's backdrop behind the transparent canvas, read outward from the
+  // canvas's parent and only as far as the first opaque layer.
+  #backdrop(canvas) {
+    const view = this.#view;
+    function* layers() {
+      for (let node = canvas.parentElement; node; node = node.parentElement) {
+        const style = view.getComputedStyle(node), rect = node.getBoundingClientRect();
+        yield {
+          backgroundImage: style.backgroundImage,
+          backgroundColor: style.backgroundColor,
+          backgroundSize: style.backgroundSize,
+          box: {
+            left: rect.left,
+            top: rect.top,
+            clientLeft: node.clientLeft,
+            clientTop: node.clientTop,
+            clientWidth: node.clientWidth,
+            clientHeight: node.clientHeight
+          }
+        };
+      }
+    }
+    return backdropModel(layers(), (colour) => this.#parseColour(colour) ?? CLEAR3);
+  }
+};
+
+// glass-watch.js
+var sizeOf = (element2) => `${element2.offsetWidth}x${element2.offsetHeight}`;
+var GESTURES = ["data-sidebar-swiping", "data-sidebar-swipe-settling", "data-sheet-dragging", "data-sheet-hinting", "data-sidebar-resizing"];
+var SHELL_ATTRIBUTES = ["hidden", "data-presentation", "data-mobile-menu", "data-mobile-search-retained", "data-sidebar-collapsed", ...GESTURES];
+var SURFACE_ATTRIBUTES = ["aria-pressed", "aria-current", "class", "hidden"];
+var OVERLAY_ATTRIBUTES = ["class", "hidden", "style"];
+var GESTURE = GESTURES.map((name) => `[${name}]`).join(", ");
+var MOVING = /* @__PURE__ */ new Set([
+  "transform",
+  "translate",
+  "scale",
+  "rotate",
+  "opacity",
+  "width",
+  "height",
+  "top",
+  "right",
+  "bottom",
+  "left",
+  "visibility",
+  "clip-path"
+]);
+var MOTION_STARTS = ["transitionrun", "animationstart"];
+var MOTION_ENDS = ["transitionend", "transitioncancel", "animationend", "animationcancel"];
+var MOTION_CAP_MS = 1e3;
+var SEARCH_HOST = ".atlas-mobile-search-host";
+var THEME_QUERIES = Object.freeze(["(prefers-color-scheme: dark)", "(forced-colors: active)", "(prefers-reduced-transparency: reduce)"]);
+var kebab = (name) => name.replace(/[A-Z]/g, (letter) => "-" + letter.toLowerCase());
+var moves = (animation) => {
+  if (animation.playState !== "running") return false;
+  if (animation.transitionProperty) return MOVING.has(animation.transitionProperty);
+  const frames = animation.effect?.getKeyframes?.();
+  return !frames || frames.some((frame) => Object.keys(frame).some((name) => MOVING.has(kebab(name))));
+};
+var GlassWatch = class {
+  #invalidate;
+  #view;
+  #signal;
+  #shell;
+  #resize = null;
+  #mutations = null;
+  #observed = /* @__PURE__ */ new Map();
+  // element -> its size when last seen
+  #media = null;
+  #onResolution = () => {
+    this.#watchResolution();
+    this.#invalidate("resolution");
+  };
+  // Drawn glass only.
+  #drawn = false;
+  #states = null;
+  // surfaces' and overlays' own attributes
+  #stateTargets = [];
+  #surfaces = [];
+  #overlays = /* @__PURE__ */ new Set();
+  #motions = /* @__PURE__ */ new Map();
+  // element whose motion moves glass -> when it started
+  #gesture = false;
+  #listeners = new AbortController();
+  /** `drawn` adds the sources drawn glass needs (Step 5). */
+  constructor({ shell, signal, invalidate, view = globalThis, drawn = false }) {
+    this.#invalidate = invalidate;
+    this.#view = view;
+    this.#signal = signal;
+    this.#shell = shell;
+    this.#drawn = drawn;
+    if (signal.aborted) return;
+    if (typeof view.ResizeObserver === "function") this.#resize = new view.ResizeObserver((entries) => this.#resized(entries));
+    if (typeof view.MutationObserver === "function") {
+      this.#mutations = new view.MutationObserver((records) => this.#mutated(records));
+      for (const [selector, subtree] of GLASS_CONTAINERS) {
+        for (const container of shell.querySelectorAll(selector)) this.#mutations.observe(container, { childList: true, subtree });
+      }
+    }
+    this.#watchResolution();
+    if (drawn) this.#watchDrawn();
+    signal.addEventListener("abort", () => this.#destroy(), { once: true });
+  }
+  /** Observes the size of exactly these elements (each once), and with drawn
+   * glass the own attributes of the drawable `candidates` (the gathered
+   * `surfaces` and the glass the gather skipped, such as a pressed, opaque
+   * button, whose release makes it drawable) and of the `overlays`.
+   * Called after a gather, so their sizes are the ones it read. Returns true
+   * when one of them has a size the observer has not reported: a size set
+   * and undone between animation-frame callbacks is never reported, so the
+   * caller gathers once more to confirm it. */
+  watch(elements, { surfaces = [], candidates = surfaces, overlays = [] } = {}) {
+    if (this.#signal.aborted) return false;
+    if (this.#drawn) this.#watchStates(surfaces, candidates, overlays);
+    if (!this.#resize) return false;
+    const next = /* @__PURE__ */ new Set([...elements, ...surfaces, ...overlays]);
+    let unconfirmed = false;
+    for (const element2 of this.#observed.keys()) if (!next.has(element2)) {
+      this.#resize.unobserve(element2);
+      this.#observed.delete(element2);
+    }
+    for (const element2 of next) {
+      if (this.#observed.has(element2)) {
+        unconfirmed ||= this.#observed.get(element2) !== sizeOf(element2);
+        continue;
+      }
+      this.#observed.set(element2, sizeOf(element2));
+      this.#resize.observe(element2, { box: "border-box" });
+    }
+    return unconfirmed;
+  }
+  /** Whether drawn glass is moving now: a gesture, a motion that moves or
+   * shows a surface (confirmed running with getAnimations where there is one,
+   * and for at most a second), or a running Web Animation on a drawn element
+   * in `drawn`. */
+  following(drawn = []) {
+    if (!this.#drawn || this.#signal.aborted) return false;
+    const now = this.#now();
+    for (const [element2, since] of this.#motions) {
+      if (now - since > MOTION_CAP_MS || !element2.isConnected || element2.getAnimations && !element2.getAnimations({ subtree: true }).some(this.#movesGlass)) {
+        this.#motions.delete(element2);
+      }
+    }
+    return this.#gesture || this.#motions.size > 0 || drawn.some((element2) => element2.getAnimations?.().some(this.#movesGlass));
+  }
+  // Layout is done when the observer reports, so the sizes are cheap to read.
+  // An overlay's size, like its other changes, only places.
+  #resized(entries) {
+    let glass = false, overlay = false;
+    for (const { target } of entries) {
+      if (!this.#observed.has(target)) continue;
+      const size = sizeOf(target);
+      if (this.#observed.get(target) === size) continue;
+      this.#observed.set(target, size);
+      if (this.#overlays.has(target)) overlay = true;
+      else glass = true;
+    }
+    if (glass) this.#invalidate("size");
+    if (overlay) this.#invalidate("overlay");
+  }
+  // Container content, the shell's state and its gestures share one observer.
+  // An overlay's own `hidden` is its observer's (a placement), not the shell's.
+  #mutated(records) {
+    let content = false, shell = false, gesture = false;
+    for (const record of records) {
+      if (record.type === "childList") content = true;
+      else if (GESTURES.includes(record.attributeName)) gesture = true;
+      else if (!this.#overlays.has(record.target)) shell = true;
+    }
+    if (content) this.#invalidate("content");
+    if (shell) this.#invalidate("shell");
+    if (gesture) {
+      const was = this.#gesture, shellElement = this.#shell;
+      this.#gesture = Boolean(shellElement.matches?.(GESTURE) || shellElement.querySelector(GESTURE));
+      if (this.#gesture !== was) this.#invalidate("motion");
+    }
+  }
+  #watchDrawn() {
+    const view = this.#view, shell = this.#shell, signal = this.#listeners.signal, document2 = shell.ownerDocument;
+    this.#mutations?.observe(shell, { attributes: true, subtree: true, attributeFilter: SHELL_ATTRIBUTES });
+    if (typeof view.MutationObserver === "function") {
+      this.#states = new view.MutationObserver((records) => {
+        if (records.some((record) => this.#overlays.has(record.target))) this.#invalidate("overlay");
+        if (records.some((record) => !this.#overlays.has(record.target))) this.#invalidate("surface");
+      });
+      const page = new view.MutationObserver((records) => {
+        if (records.some((record) => record.attributeName !== "style")) this.#invalidate("theme");
+      });
+      for (const element2 of [document2?.documentElement, document2?.body]) if (element2) page.observe(element2, { attributes: true });
+      signal.addEventListener("abort", () => page.disconnect(), { once: true });
+    }
+    for (const query of THEME_QUERIES) {
+      const media = typeof view.matchMedia === "function" ? view.matchMedia(query) : null;
+      media?.addEventListener("change", () => this.#invalidate("theme"), { signal });
+    }
+    shell.addEventListener("atlas-sidebar-change", () => this.#invalidate("sidebar"), { signal });
+    view.addEventListener?.("resize", () => this.#invalidate("viewport"), { signal });
+    for (const type of ["pointerenter", "pointerleave"]) {
+      shell.addEventListener(type, (event) => {
+        if (event.target?.matches?.(SEARCH_HOST)) this.#invalidate("hover");
+      }, { signal, capture: true });
+    }
+    for (const type of MOTION_STARTS) shell.addEventListener(type, (event) => this.#motion(event, true), { signal, capture: true });
+    for (const type of MOTION_ENDS) shell.addEventListener(type, (event) => this.#motion(event, false), { signal, capture: true });
+  }
+  // Re-targets when the candidates or overlays change (an observer cannot
+  // drop one target). This includes candidates skipped by the gather.
+  #watchStates(surfaces, candidates, overlays) {
+    this.#surfaces = surfaces;
+    this.#overlays = new Set(overlays);
+    const targets = [...candidates, ...overlays];
+    if (!this.#states || targets.length === this.#stateTargets.length && targets.every((element2, i) => element2 === this.#stateTargets[i])) return;
+    this.#states.disconnect();
+    this.#stateTargets = targets;
+    for (const element2 of candidates) this.#states.observe(element2, { attributes: true, attributeFilter: SURFACE_ATTRIBUTES });
+    for (const element2 of overlays) this.#states.observe(element2, { attributes: true, attributeFilter: OVERLAY_ATTRIBUTES });
+  }
+  // Motion on `element` (or its `pseudo`) can move glass: a surface or an
+  // ancestor of one, or the dock's ::before.
+  #onGlass(element2, pseudo) {
+    return pseudo ? pseudo === "::before" && Boolean(element2.matches?.(FLAT_GLASS_BEFORE)) : this.#surfaces.some((surface) => element2.contains(surface));
+  }
+  // An animation found under a moving element that moves glass itself (not
+  // a hover light's fade or an icon's scale inside a button).
+  #movesGlass = (animation) => {
+    const target = animation.effect?.target;
+    return moves(animation) && (!target || this.#onGlass(target, animation.effect.pseudoElement));
+  };
+  // A motion counts when it can move glass, and a transition only on a
+  // property that moves or shows it.
+  #motion(event, starts) {
+    const element2 = event.target;
+    if (!element2 || element2.nodeType !== 1 || !this.#onGlass(element2, event.pseudoElement)) return;
+    if (event.propertyName !== void 0 && event.propertyName !== "" && !MOVING.has(event.propertyName)) return;
+    if (starts) {
+      this.#motions.set(element2, this.#now());
+      this.#invalidate("motion");
+    } else if (!element2.getAnimations?.({ subtree: true }).some(this.#movesGlass)) this.#motions.delete(element2);
+  }
+  #now() {
+    return this.#view.performance?.now?.() ?? Date.now();
+  }
+  // A resolution query matches only the current ratio, so each change
+  // re-arms it for the new one.
+  #watchResolution() {
+    this.#media?.removeEventListener("change", this.#onResolution);
+    this.#media = typeof this.#view.matchMedia === "function" ? this.#view.matchMedia(`(resolution: ${this.#view.devicePixelRatio || 1}dppx)`) : null;
+    this.#media?.addEventListener("change", this.#onResolution);
+  }
+  #destroy() {
+    this.#resize?.disconnect();
+    this.#mutations?.disconnect();
+    this.#states?.disconnect();
+    this.#media?.removeEventListener("change", this.#onResolution);
+    this.#listeners.abort();
+    this.#observed.clear();
+    this.#motions.clear();
+    this.#surfaces = this.#stateTargets = [];
+    this.#overlays = /* @__PURE__ */ new Set();
+    this.#resize = this.#mutations = this.#media = this.#states = null;
+  }
+};
+
+// map-glass.js
+var PLACE_ONLY = /* @__PURE__ */ new Set(["motion", "overlay", "panels"]);
+function settlesNow({ late, placeOnly, following }) {
+  return late || placeOnly && !following;
+}
+function settleDraws({ late, changed, following }) {
+  if (late && changed) return "redraw";
+  return changed || following ? "repaint" : null;
+}
+function placesNow({ stale, following, scheduled, mapPlaced, ending }) {
+  return stale || following && (!scheduled || !mapPlaced || ending);
+}
+function createMapGlass({ shell, signal, enabled, view = globalThis, frames = view, document: document2 = shell.ownerDocument ?? view.document }) {
+  const marks = new GlassMarks({ shell });
+  const surfaces = enabled ? new GlassSurfaces({ shell, view }) : null;
+  let lit = [], frame, reasons = /* @__PURE__ */ new Set(), token, repaint, redraw;
+  let placeStale = false, following = false, moved2 = false, planPlaced = false, generationPlaced = false, planned = null, drawnElements = [], planning = false, flushing = false, settleQueued = false;
+  const drawnFrame = enabled ? new DrawnFrame({ signal, view, document: document2 }) : null;
+  const images = new GlassImages({ signal, document: document2, host: view, onReady: () => mark() });
+  const watch = new GlassWatch({ shell, signal, view, drawn: Boolean(enabled), invalidate: (reason) => invalidate(reason) });
+  function mark() {
+    if (signal.aborted) return;
+    if (!images.available) {
+      marks.setLit([]);
+      return;
+    }
+    const ready = images.request(lit.filter((entry) => entry.shape).map((entry) => entry.shape));
+    marks.setLit(lit.map(({ element: element2, shape, inset }) => shape ? { element: element2, inset, images: ready.get(shapeKey(shape)) ?? null } : { element: element2, images: null }));
+  }
+  function flush(caller) {
+    flushing = true;
+    try {
+      flushNow(caller);
+    } finally {
+      flushing = false;
+    }
+  }
+  function flushNow(caller) {
+    const scheduled = caller !== "map";
+    if (signal.aborted) return;
+    const attached = token !== void 0, before2 = generationPlaced ? surfaces.snapshot : null;
+    const gathering = [...reasons].some((reason) => !PLACE_ONLY.has(reason));
+    if (reasons.size) placeStale = true;
+    reasons = /* @__PURE__ */ new Set();
+    const mapPlaced = planPlaced;
+    if (caller === "frame") planPlaced = false;
+    let elements = null, gathered = null;
+    if (gathering) {
+      marks.withFlagOff(() => {
+        elements = lightableGlass(shell);
+        lit = gatherLit(elements, view);
+        if (attached) gathered = surfaces.gather();
+      });
+    }
+    const ending = caller === "frame" && following && !moved2 && !watch.following(drawnElements);
+    if (attached && placesNow({ stale: placeStale, following, scheduled, mapPlaced, ending })) {
+      placeStale = false;
+      const placed = surfaces.place();
+      moved2 = before2 !== null && !sameFootprint(before2, placed);
+      generationPlaced = true;
+      if (caller === "map") planPlaced = true;
+    }
+    if (gathering) {
+      const unconfirmed = watch.watch(elements, {
+        surfaces: gathered?.surfaces.map((surface) => surface.element) ?? [],
+        candidates: gathered?.candidates ?? [],
+        overlays: gathered?.overlays.map((overlay) => overlay.element) ?? []
+      });
+      mark();
+      if (unconfirmed) invalidate("size");
+    }
+    if (!attached) return;
+    following = watch.following(drawnElements) || moved2;
+    if (caller === "frame" && (following || !samePlacement(planned, surfaces.snapshot))) repaint?.();
+    if (following) frame ??= frames.requestAnimationFrame(scheduledFlush);
+  }
+  function scheduledFlush() {
+    frame = void 0;
+    flush("frame");
+  }
+  function settle() {
+    settleQueued = false;
+    if (token === void 0 || signal.aborted || !reasons.size) return;
+    const late = drawnFrame.late, placeOnly = [...reasons].every((reason) => PLACE_ONLY.has(reason));
+    if (!settlesNow({ late, placeOnly, following })) return;
+    flush("settle");
+    const action = settleDraws({ late, changed: !samePlacement(planned, surfaces.snapshot), following });
+    if (action === "redraw" && drawnFrame.redraw()) {
+      const generation = token, movedLate = moved2;
+      redraw?.();
+      if (movedLate && generation === token && !following) repaint?.();
+    } else if (action) repaint?.();
+  }
+  function resetGeneration() {
+    following = moved2 = placeStale = planPlaced = generationPlaced = false;
+    planned = null;
+    drawnElements = [];
+  }
+  function invalidate(reason = "unknown") {
+    if (signal.aborted) return;
+    reasons.add(reason);
+    frame ??= frames.requestAnimationFrame(scheduledFlush);
+    if (token === void 0 || planning) return;
+    const placeOnly = PLACE_ONLY.has(reason);
+    if (!placeOnly) repaint?.();
+    if (settleQueued || flushing || !settlesNow({ late: drawnFrame.late, placeOnly, following })) return;
+    settleQueued = true;
+    typeof view.queueMicrotask === "function" ? view.queueMicrotask(settle) : queueMicrotask(settle);
+  }
+  const current = (given) => given !== void 0 && given === token && !signal.aborted;
+  const port = enabled ? Object.freeze({
+    attach(options) {
+      if (signal.aborted) return void 0;
+      token = Object.freeze({});
+      repaint = options?.repaint;
+      redraw = options?.redraw;
+      resetGeneration();
+      invalidate("attach");
+      return token;
+    },
+    // Compares the canvas with the placement's (attributes only), flushes any
+    // pending work, then reads the placement.
+    plan(given, { canvas } = {}) {
+      if (!current(given)) return null;
+      drawnFrame.drew();
+      const size = surfaces.snapshot?.canvas;
+      if (size && (size.width !== canvas?.width || size.height !== canvas?.height || size.ratio !== canvas?.ratio)) placeStale = true;
+      if (reasons.size || placeStale || following) {
+        planning = true;
+        try {
+          flush("map");
+        } finally {
+          planning = false;
+        }
+      }
+      const snapshot = planned = surfaces.snapshot;
+      if (!snapshot?.surfaces.length) return null;
+      return Object.freeze({ surfaces: snapshot.surfaces, backdrop: snapshot.backdrop, optics: ATLAS_GLASS_OPTICS, follow: following });
+    },
+    drawn(given, ids) {
+      if (!current(given)) return;
+      const entries = surfaces.drawnEntries(ids ?? []);
+      marks.setDrawn(entries);
+      drawnElements = entries.map((entry) => entry.element);
+    },
+    stopped(given) {
+      if (!current(given)) return;
+      token = repaint = redraw = void 0;
+      resetGeneration();
+      marks.clearDrawn();
+    }
+  }) : void 0;
+  signal.addEventListener("abort", () => {
+    if (frame !== void 0) frames.cancelAnimationFrame(frame);
+    frame = void 0;
+    lit = [];
+    reasons.clear();
+    token = repaint = redraw = void 0;
+    resetGeneration();
+    marks.clear();
+  }, { once: true });
+  invalidate("start");
+  return Object.freeze({
+    enabled: Boolean(enabled),
+    invalidate,
+    port,
+    get pending() {
+      return [...reasons];
+    },
+    /** Whether a layer generation is attached; for tests. */
+    get attached() {
+      return token !== void 0;
+    },
+    /** Whether drawn glass is followed; for tests. */
+    get following() {
+      return following;
+    }
+  });
+}
+
 // tooltips.js
 function atlasRouteTooltip(route, { name = route.name, meta = "", stepIndex = 0, start = false, photo } = {}) {
   const step = route.steps?.[stepIndex];
@@ -29144,22 +31808,22 @@ function atlasClusterTooltip(group, { areaLabel = "" } = {}) {
   };
 }
 function atlasPlaceTooltip(place, { name = place.name, meta = "", entries = place.entries ?? [], routes = place.routes ?? [], destinationNames = [] } = {}) {
-  const model = { name, meta, photo: place.photo ?? place.pickup?.photo };
+  const model2 = { name, meta, photo: place.photo ?? place.pickup?.photo };
   if (place.pickup) {
     const pickup = place.pickup;
-    model.text = pickup.preview?.text ?? pickup.description ?? (pickup.steps ?? []).join(" ");
-    model.facts = pickup.facts;
-    model.factSections = pickup.factSections;
-    model.notes = [pickup.note, !(pickup.facts ?? []).some((fact) => `${fact.label} · ${fact.value}` === pickup.reward) && pickup.reward].filter(Boolean).map((text) => ({ text }));
-    return model;
+    model2.text = pickup.preview?.text ?? pickup.description ?? (pickup.steps ?? []).join(" ");
+    model2.facts = pickup.facts;
+    model2.factSections = pickup.factSections;
+    model2.notes = [pickup.note, !(pickup.facts ?? []).some((fact) => `${fact.label} · ${fact.value}` === pickup.reward) && pickup.reward].filter(Boolean).map((text) => ({ text }));
+    return model2;
   }
   if (place.entries?.length > 1) {
-    model.text = place.preview?.text ?? place.detail;
-    model.items = entries.slice(0, 3).map((entry) => entry.name);
-    model.remaining = Math.max(0, entries.length - model.items.length);
-    if (entries.length !== place.entries.length) model.meta = [meta, `${entries.length} of ${place.entries.length} items shown`].filter(Boolean).join(" · ");
-    model.footer = "Open details to view every item and its conditions.";
-    return model;
+    model2.text = place.preview?.text ?? place.detail;
+    model2.items = entries.slice(0, 3).map((entry) => entry.name);
+    model2.remaining = Math.max(0, entries.length - model2.items.length);
+    if (entries.length !== place.entries.length) model2.meta = [meta, `${entries.length} of ${place.entries.length} items shown`].filter(Boolean).join(" · ");
+    model2.footer = "Open details to view every item and its conditions.";
+    return model2;
   }
   if (place.routes?.length) {
     if (routes.length === 1) {
@@ -29172,26 +31836,26 @@ function atlasPlaceTooltip(place, { name = place.name, meta = "", entries = plac
         name: route.name,
         meta,
         stepIndex: index,
-        photo: model.photo ?? route.locations[route.steps[index].letter]?.photo
+        photo: model2.photo ?? route.locations[route.steps[index].letter]?.photo
       });
     }
-    model.items = routes.slice(0, 3).map((route) => route.name);
-    model.remaining = Math.max(0, routes.length - model.items.length);
-    model.text = routes.length ? `${routes.length} ${routes.length === 1 ? "activity" : "activities"} at this location.` : "No activities match the current filters.";
-    model.footer = "Click the pin or press Enter to view activities.";
-    return model;
+    model2.items = routes.slice(0, 3).map((route) => route.name);
+    model2.remaining = Math.max(0, routes.length - model2.items.length);
+    model2.text = routes.length ? `${routes.length} ${routes.length === 1 ? "activity" : "activities"} at this location.` : "No activities match the current filters.";
+    model2.footer = "Click the pin or press Enter to view activities.";
+    return model2;
   }
   const source = entries[0] ?? place;
-  model.text = source.preview?.text ?? source.detail ?? place.detail;
-  model.facts = [...source.facts ?? [], ...source === place ? [] : place.facts ?? []];
-  model.factSections = [...source.factSections ?? [], ...source === place ? [] : place.factSections ?? []];
-  if (source.approximate && !place.approximate) model.meta = [meta, "Approximate location"].filter(Boolean).join(" · ");
+  model2.text = source.preview?.text ?? source.detail ?? place.detail;
+  model2.facts = [...source.facts ?? [], ...source === place ? [] : place.facts ?? []];
+  model2.factSections = [...source.factSections ?? [], ...source === place ? [] : place.factSections ?? []];
+  if (source.approximate && !place.approximate) model2.meta = [meta, "Approximate location"].filter(Boolean).join(" · ");
   const catalogues = [...new Set((place.catalogues ?? []).flatMap((catalogue) => (catalogue.sections ?? []).map((section) => section.label)).filter(Boolean))];
-  if (catalogues.length) model.facts.push({ label: "Catalogue", value: catalogues.join(" · ") });
-  if (destinationNames.length) model.facts.push({ label: "Connects to", value: [...new Set(destinationNames)].join(" · ") });
-  return model;
+  if (catalogues.length) model2.facts.push({ label: "Catalogue", value: catalogues.join(" · ") });
+  if (destinationNames.length) model2.facts.push({ label: "Connects to", value: [...new Set(destinationNames)].join(" · ") });
+  return model2;
 }
-function atlasAppendTooltip(container, model) {
+function atlasAppendTooltip(container, model2) {
   const element2 = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
@@ -29199,29 +31863,29 @@ function atlasAppendTooltip(container, model) {
     return node;
   };
   const header = element2("div", "atlas-tooltip-header");
-  const title = element2("h3", "atlas-tooltip-name", model.name);
+  const title = element2("h3", "atlas-tooltip-name", model2.name);
   title.setAttribute("aria-hidden", "true");
   header.append(title);
-  if (model.meta) header.append(element2("p", "atlas-tooltip-meta", model.meta));
+  if (model2.meta) header.append(element2("p", "atlas-tooltip-meta", model2.meta));
   container.append(header);
-  if (model.phase) container.append(element2("p", "atlas-tooltip-phase", model.phase));
-  if (model.text) container.append(element2("p", "atlas-tooltip-action", model.text));
-  if (model.items?.length) {
+  if (model2.phase) container.append(element2("p", "atlas-tooltip-phase", model2.phase));
+  if (model2.text) container.append(element2("p", "atlas-tooltip-action", model2.text));
+  if (model2.items?.length) {
     const list = element2("ul", "atlas-tooltip-items");
-    for (const text of model.items) list.append(element2("li", "", text));
+    for (const text of model2.items) list.append(element2("li", "", text));
     container.append(list);
   }
-  if (model.remaining) container.append(element2("p", "atlas-tooltip-remaining", `And ${model.remaining} more`));
+  if (model2.remaining) container.append(element2("p", "atlas-tooltip-remaining", `And ${model2.remaining} more`));
   const support = element2("div", "atlas-tooltip-support");
-  for (const note of model.notes ?? []) {
+  for (const note of model2.notes ?? []) {
     const group = element2("div", "atlas-tooltip-note");
     if (note.label) group.append(element2("p", "atlas-tooltip-note-label", note.label));
     group.append(element2("p", "", note.text));
     support.append(group);
   }
-  atlasAppendFacts(support, model);
+  atlasAppendFacts(support, model2);
   if (support.children.length) container.append(support);
-  container.append(element2("p", "atlas-tooltip-footer", model.footer ?? "Click the pin or press Enter for full details."));
+  container.append(element2("p", "atlas-tooltip-footer", model2.footer ?? "Click the pin or press Enter for full details."));
 }
 
 // viewport-math.js
@@ -29459,9 +32123,9 @@ function copyUserPinsOption(value) {
   for (const key of Object.keys(value)) copy[key] = value[key];
   const colors = copy.colors;
   if (Array.isArray(colors)) {
-    const length = Math.min(colors.length, 7);
+    const length2 = Math.min(colors.length, 7);
     copy.colors = [];
-    for (let index = 0; index < length; index++) copy.colors.push(colors[index]);
+    for (let index = 0; index < length2; index++) copy.colors.push(colors[index]);
   }
   return copy;
 }
@@ -29497,6 +32161,12 @@ function readUserPinExport(text, context) {
     if (error instanceof AtlasValidationError) return { status: "invalid", error };
     throw error;
   }
+}
+
+// validation/glass.js
+function readGlassOption(value) {
+  if (value === void 0) return true;
+  return assertShape("GlassOptionV1", GlassOptionV1, value);
 }
 
 // user-pin-id.js
@@ -29566,7 +32236,7 @@ var UserPinDatabase = class {
     lifecycle = globalThis,
     document: document2 = lookupGlobal("document"),
     timers = globalThis,
-    report = lookupGlobal("reportError")
+    report: report2 = lookupGlobal("reportError")
   } = {}) {
     if (typeof namespace !== "string" || !/\S/.test(namespace)) throw new TypeError("A user-pin namespace must be a non-blank string.");
     this.#namespace = namespace;
@@ -29576,7 +32246,7 @@ var UserPinDatabase = class {
     this.#document = document2;
     this.#lifecycle = lifecycle;
     this.#timers = timers;
-    this.#report = report;
+    this.#report = report2;
     this.#ready = new Promise((resolve) => {
       this.#resolveReady = resolve;
     });
@@ -30332,8 +33002,8 @@ var emptyHidden = Object.freeze({ orphaned: Object.freeze([]), unreadable: Objec
 var noPins = Object.freeze([]);
 var noPrompt = emptyHidden;
 var pinRef = (id) => "s" + id;
-function validPosition(areas, { area, x, y } = {}) {
-  return areas.has(area) && [x, y].every((value) => typeof value === "number" && value >= 0 && value <= 1);
+function validPosition(areas, { area: area2, x, y } = {}) {
+  return areas.has(area2) && [x, y].every((value) => typeof value === "number" && value >= 0 && value <= 1);
 }
 var UserPinStore = class {
   #database;
@@ -30376,7 +33046,7 @@ var UserPinStore = class {
     timers = globalThis,
     delay = 300,
     maxWait = 2e3,
-    report = globalThis.reportError
+    report: report2 = globalThis.reportError
   } = {}) {
     if (typeof namespace !== "string" || !/\S/.test(namespace)) throw new TypeError("A user-pin namespace must be a non-blank string.");
     if (typeof areas?.has !== "function") throw new TypeError("User-pin areas must be a Set or Map of area ids.");
@@ -30385,7 +33055,7 @@ var UserPinStore = class {
     this.#areas = areas;
     this.#now = now;
     this.#createId = createId;
-    this.#report = report;
+    this.#report = report2;
     this.#writer = new UserPinWriter({
       database,
       timers,
@@ -30451,14 +33121,14 @@ var UserPinStore = class {
     };
   }
   // ---- Commands --------------------------------------------------------
-  add({ area, x, y, color: color2 } = {}) {
+  add({ area: area2, x, y, color: color2 } = {}) {
     const refused = this.#refuse({ busy: true });
     if (refused) return refused;
     if (this.#count() >= userPinLimits.pins) return { status: "limit" };
     const id = this.#newId((id2) => this.#pins.has(id2) || this.#unreadable.has(pinRef(id2)));
     if (id === void 0) return { status: "failed" };
     const time = this.#now();
-    const pin = { id, title: defaultUserPinTitle([...this.#pins.values()]), color: color2, area, x, y, note: [], created: time, updated: time };
+    const pin = { id, title: defaultUserPinTitle([...this.#pins.values()]), color: color2, area: area2, x, y, note: [], created: time, updated: time };
     const error = this.#invalid(pin, true);
     if (error) return { status: "invalid", error };
     this.#pins.set(id, freezeUserPin(pin));
@@ -30493,8 +33163,8 @@ var UserPinStore = class {
     const pin = this.get(id);
     if (!pin) return { status: "missing" };
     if (!validPosition(this.#areas, position2)) return { status: "invalid" };
-    const base = this.#pins.get(id), { area, x, y } = position2;
-    this.#previews.set(id, { area, x, y, base, pin: Object.freeze({ ...base, area, x, y }) });
+    const base = this.#pins.get(id), { area: area2, x, y } = position2;
+    this.#previews.set(id, { area: area2, x, y, base, pin: Object.freeze({ ...base, area: area2, x, y }) });
     this.#notify("preview", [id]);
     return { status: "ok" };
   }
@@ -30508,14 +33178,14 @@ var UserPinStore = class {
     const pin = this.#pins.get(id);
     if (!pin || !this.#areas.has(pin.area)) return { status: "missing" };
     if (!validPosition(this.#areas, position2)) return { status: "invalid" };
-    const hadPreview = this.#previews.delete(id), { area, x, y } = position2;
-    if (pin.area === area && pin.x === x && pin.y === y) {
+    const hadPreview = this.#previews.delete(id), { area: area2, x, y } = position2;
+    if (pin.area === area2 && pin.x === x && pin.y === y) {
       if (hadPreview) this.#notify("preview", [id]);
       return { status: "ok", pin };
     }
-    const moved = freezeUserPin({ ...pin, area, x, y, updated: this.#now() });
-    const undo = this.#token({ kind: "move", id, area: pin.area, x: pin.x, y: pin.y, updated: pin.updated, after: moved.updated });
-    this.#replace(moved);
+    const moved2 = freezeUserPin({ ...pin, area: area2, x, y, updated: this.#now() });
+    const undo = this.#token({ kind: "move", id, area: pin.area, x: pin.x, y: pin.y, updated: pin.updated, after: moved2.updated });
+    this.#replace(moved2);
     this.#writer.mark(pinRef(id), id, { fields: ["position"] });
     this.#notify("local", [id]);
     return { status: "ok", pin: this.#pins.get(id), undo };
@@ -30644,8 +33314,8 @@ var UserPinStore = class {
     const pin = this.#pins.get(id);
     if (!pin || this.#areas.has(pin.area)) return { status: "missing" };
     if (!validPosition(this.#areas, position2)) return { status: "invalid" };
-    const kept = this.#kept.delete(id), { area, x, y } = position2;
-    const replanted = freezeUserPin({ ...pin, area, x, y, updated: this.#now() });
+    const kept = this.#kept.delete(id), { area: area2, x, y } = position2;
+    const replanted = freezeUserPin({ ...pin, area: area2, x, y, updated: this.#now() });
     const undo = this.#token({ kind: "replant", id, area: pin.area, x: pin.x, y: pin.y, updated: pin.updated, after: replanted.updated, kept });
     this.#replace(replanted);
     this.#writer.mark(pinRef(id), id, { fields: ["position", "kept"] });
@@ -31063,7 +33733,7 @@ function openUserPinSession({
   signal,
   createDatabase = (options) => new UserPinDatabase(options),
   createStore = (options) => new UserPinStore(options),
-  report = (error) => globalThis.reportError?.(error)
+  report: report2 = (error) => globalThis.reportError?.(error)
 }) {
   if (signal.aborted) return Object.freeze({ store: void 0, beforeSave: () => () => {
   } });
@@ -31082,7 +33752,7 @@ function openUserPinSession({
       try {
         entry.callback({ reason });
       } catch (error) {
-        report(error);
+        report2(error);
       }
     }
   };
@@ -31459,8 +34129,8 @@ var UserPinModeControls = class {
       return;
     }
     delete this.#bar.dataset.tone;
-    const set = instructions[this.#state];
-    if (set) this.#hint.textContent = set[this.#currentInput()];
+    const set2 = instructions[this.#state];
+    if (set2) this.#hint.textContent = set2[this.#currentInput()];
   }
   #currentInput() {
     return this.#keyboard ? "keyboard" : this.#input;
@@ -31541,8 +34211,8 @@ function pinPositionAt(world, areas) {
   return worldToAreaPoint(world, areas);
 }
 function pinWorld(pin, areas) {
-  const area = areas.find((candidate) => candidate.id === pin?.area);
-  return area ? areaPointToWorld(area, pin) : void 0;
+  const area2 = areas.find((candidate) => candidate.id === pin?.area);
+  return area2 ? areaPointToWorld(area2, pin) : void 0;
 }
 function dragPassed(start, point, passed = false) {
   if (passed) return true;
@@ -31997,8 +34667,8 @@ var UserPinPlacement = class {
   }
   #report(result) {
     if (this.#disposed || result?.status !== "ok" || !result.undo) return;
-    const moved = this.#on.moved;
-    moved?.({ pin: result.pin, undo: result.undo });
+    const moved2 = this.#on.moved;
+    moved2?.({ pin: result.pin, undo: result.undo });
   }
   #takeLock(id) {
     const locks = this.#locks;
@@ -32783,8 +35453,8 @@ var RichNoteEditor = class {
       }
     });
     listen(link.input, "input", () => {
-      const report = this.#on.linkError;
-      report(void 0);
+      const report2 = this.#on.linkError;
+      report2(void 0);
     });
     listen(link.apply, "click", () => this.applyLink(link.input.value));
     listen(link.remove, "click", () => this.removeLink());
@@ -32829,9 +35499,9 @@ var RichNoteEditor = class {
     }
     if (!range.collapsed) {
       const { paragraphs, positions } = this.#lines(range);
-      const refusal = this.#over(formatNoteLines(paragraphs, positions[0], positions[1], { flag: name }));
-      if (refusal) {
-        this.#refuse(refusal);
+      const refusal2 = this.#over(formatNoteLines(paragraphs, positions[0], positions[1], { flag: name }));
+      if (refusal2) {
+        this.#refuse(refusal2);
         return;
       }
     }
@@ -32850,8 +35520,8 @@ var RichNoteEditor = class {
     link.input.value = anchor?.getAttribute("href") ?? "";
     link.remove.hidden = !anchor;
     link.root.hidden = false;
-    const report = this.#on.linkError;
-    report(void 0);
+    const report2 = this.#on.linkError;
+    report2(void 0);
     this.#on.linkField?.(true);
     link.input.focus({ preventScroll: true });
     link.input.select();
@@ -32861,8 +35531,8 @@ var RichNoteEditor = class {
   closeLink() {
     if (this.#disposed || this.#nodes.link.root.hidden) return;
     this.#nodes.link.root.hidden = true;
-    const report = this.#on.linkError;
-    report(void 0);
+    const report2 = this.#on.linkError;
+    report2(void 0);
     this.#on.linkField?.(false);
     this.#returnToBox();
   }
@@ -32875,8 +35545,8 @@ var RichNoteEditor = class {
     }
     const answer = this.#rules.link(raw);
     if (!answer?.href) {
-      const report = this.#on.linkError;
-      report(answer?.error ?? "scheme");
+      const report2 = this.#on.linkError;
+      report2(answer?.error ?? "scheme");
       return;
     }
     const href = answer.href, range = this.#widenToLinks(this.#linkRange);
@@ -32884,9 +35554,9 @@ var RichNoteEditor = class {
     const { paragraphs, positions } = this.#lines(range);
     const wide = widenToLinks(paragraphs, positions[0], positions[1]);
     const next = range.collapsed ? insertNoteText(paragraphs, positions[0], href, { ...this.#styleAt(range), href }) : formatNoteLines(paragraphs, wide.start, wide.end, { href });
-    const refusal = this.#over(next);
-    if (refusal) {
-      this.#refuse(refusal);
+    const refusal2 = this.#over(next);
+    if (refusal2) {
+      this.#refuse(refusal2);
       return;
     }
     this.#select(range);
@@ -32933,10 +35603,10 @@ var RichNoteEditor = class {
     const breaks = type === "insertParagraph" || type === "insertLineBreak";
     const text = breaks ? "\n" : String(event.data ?? event.dataTransfer?.getData?.("text/plain") ?? "");
     const targets = event.getTargetRanges?.() ?? [];
-    const refusal = this.#bound(text, targets);
-    if (refusal) {
+    const refusal2 = this.#bound(text, targets);
+    if (refusal2) {
       event.preventDefault();
-      this.#refuse(refusal);
+      this.#refuse(refusal2);
     }
   };
   #paste = (event) => {
@@ -32944,9 +35614,9 @@ var RichNoteEditor = class {
     if (this.#composing) return;
     const text = String(event.clipboardData?.getData("text/plain") ?? "").replace(/\r\n?/g, "\n");
     if (!text) return;
-    const refusal = this.#bound(text, []);
-    if (refusal) {
-      this.#refuse(refusal);
+    const refusal2 = this.#bound(text, []);
+    if (refusal2) {
+      this.#refuse(refusal2);
       return;
     }
     this.#run(() => {
@@ -33106,25 +35776,25 @@ var RichNoteEditor = class {
   }
   #refuse(limit) {
     this.#limit = limit;
-    const report = this.#on.state;
-    report({ limit, characters: this.#totals.characters });
+    const report2 = this.#on.state;
+    report2({ limit, characters: this.#totals.characters });
   }
   // After every change: read back and measure; past a limit anyway, put back the last note
   // that fitted (§4.5 steps 3 and 4). Refilling leaves the browser's undo history unusable.
   #changed() {
     const note = this.read();
-    const refusal = this.#over(note);
-    if (refusal) {
+    const refusal2 = this.#over(note);
+    if (refusal2) {
       const caret = this.#caret();
       fillNoteBox(this.#nodes.box, this.#last);
       if (caret) this.#restoreCaret(caret);
-      this.#refuse(refusal);
+      this.#refuse(refusal2);
       return;
     }
     this.#adopt(note);
     this.#limit = void 0;
-    const report = this.#on.state;
-    report({ limit: void 0, characters: this.#totals.characters });
+    const report2 = this.#on.state;
+    report2({ limit: void 0, characters: this.#totals.characters });
     if (this.#disposed) return;
     if (!sameUserPinNote(note, this.#emitted)) {
       this.#emitted = note;
@@ -33193,13 +35863,13 @@ var RichNoteEditor = class {
     selection.addRange(range);
   }
   // After inserting `length` UTF-16 units, select them (Apply with nothing selected).
-  #selectBack(length) {
+  #selectBack(length2) {
     const selection = this.#document.getSelection(), range = this.#range();
     if (!range) return;
     const node = range.endContainer;
-    if (node.nodeType === 3 && range.endOffset >= length) {
+    if (node.nodeType === 3 && range.endOffset >= length2) {
       const inserted = this.#document.createRange();
-      inserted.setStart(node, range.endOffset - length);
+      inserted.setStart(node, range.endOffset - length2);
       inserted.setEnd(node, range.endOffset);
       selection.removeAllRanges();
       selection.addRange(inserted);
@@ -33212,8 +35882,8 @@ var RichNoteEditor = class {
   #closeLinkField() {
     this.#nodes.link.root.hidden = true;
     this.#linkRange = void 0;
-    const report = this.#on.linkError;
-    report(void 0);
+    const report2 = this.#on.linkError;
+    report2(void 0);
     this.#on.linkField?.(false);
     this.#nodes.box.focus({ preventScroll: true });
     this.#updatePressed();
@@ -34224,25 +36894,25 @@ var storeLines = Object.freeze({
   unavailable: cutOff,
   closed: cutOff
 });
-function userPinFileLine(report) {
-  if (report.kind === "bad-pin") return "This file has a pin that can’t be used: " + report.reason;
-  if (report.kind !== "done") return fileLines[report.kind] ?? "";
-  const { status, plan, replanned } = report;
+function userPinFileLine(report2) {
+  if (report2.kind === "bad-pin") return "This file has a pin that can’t be used: " + report2.reason;
+  if (report2.kind !== "done") return fileLines[report2.kind] ?? "";
+  const { status, plan, replanned } = report2;
   if (status === "rejected") {
     if (plan?.reason === "other-map") return "These pins are for a different map.";
     return replanned ? "Couldn’t import: another tab added pins, and this file would take the map past " + mapLimit + "." : "Importing this file would take this map past " + mapLimit + " pins.";
   }
   if (status !== "ok") return storeLines[status] ?? storeLines.failed;
-  const { added, skipped: { existing, area } } = plan;
+  const { added, skipped: { existing, area: area2 } } = plan;
   if (added) {
     const skips = [];
     if (existing) skips.push(number(existing) + " already here");
-    if (area) skips.push((area === 1 ? "1 for an area" : number(area) + " for areas") + " this map doesn’t have");
+    if (area2) skips.push((area2 === 1 ? "1 for an area" : number(area2) + " for areas") + " this map doesn’t have");
     return "Added " + pinCount(added) + "." + (skips.length ? " Skipped " + skips.join(" and ") + "." : "");
   }
-  if (!existing && !area) return "This file has no pins.";
-  if (!area) return existing === 1 ? "No new pins: this pin is already here." : "No new pins: all " + number(existing) + " are already here.";
-  return "No new pins: " + (existing === 1 ? "1 is" : number(existing) + " are") + " already here and " + (area === 1 ? "1 is for an area" : number(area) + " are for areas") + " this map doesn’t have.";
+  if (!existing && !area2) return "This file has no pins.";
+  if (!area2) return existing === 1 ? "No new pins: this pin is already here." : "No new pins: all " + number(existing) + " are already here.";
+  return "No new pins: " + (existing === 1 ? "1 is" : number(existing) + " are") + " already here and " + (area2 === 1 ? "1 is for an area" : number(area2) + " are for areas") + " this map doesn’t have.";
 }
 function userPinNeedPlaceLine(n) {
   return n === 1 ? "1 pin needs a new place" : pinCount(n) + " need a new place";
@@ -34911,8 +37581,8 @@ var UserPinEditing = class {
    * the session's own notification then finds it already following (S5D2-n2, S5-n1). */
   followRenames(renamed = []) {
     const session = this.#session;
-    const moved = session && renamed.find(([from]) => from === session.id);
-    if (moved) this.#rename(session, moved[1]);
+    const moved2 = session && renamed.find(([from]) => from === session.id);
+    if (moved2) this.#rename(session, moved2[1]);
   }
   /** Focuses the form's title, selected for a new pin (§7). */
   focusTitle({ select = false } = {}) {
@@ -35195,9 +37865,9 @@ var UserPinEditing = class {
       this.#render(session);
       return;
     }
-    const moved = renamed.find(([from]) => from === session.id);
-    if (moved) this.#rename(session, moved[1]);
-    if (reason !== "remote" && reason !== "load" || !moved && !ids.includes(session.id)) return;
+    const moved2 = renamed.find(([from]) => from === session.id);
+    if (moved2) this.#rename(session, moved2[1]);
+    if (reason !== "remote" && reason !== "load" || !moved2 && !ids.includes(session.id)) return;
     const pin = this.#store.get(session.id);
     if (!pin) return;
     const base = session.base, pending = session.pending;
@@ -35513,9 +38183,9 @@ var UserPinPanel = class {
    * the notice's `ended({ undone })`: the clause goes when the notice ends, and the whole line
    * after Undo import, unless a later report has replaced the line (T6-F1).
    */
-  report(report, { notice = false } = {}) {
+  report(report2, { notice = false } = {}) {
     if (this.#disposed) return void 0;
-    const line = userPinFileLine(report);
+    const line = userPinFileLine(report2);
     this.#status.textContent = line;
     if (!line || !notice) return void 0;
     const clause = this.#document.createElement("span");
@@ -35920,11 +38590,11 @@ var UserPinFiles = class {
       reportError(error);
     }
   }
-  #report(report) {
+  #report(report2) {
     if (this.#disposed) return;
     const send = this.#on.report;
     try {
-      send(report);
+      send(report2);
     } catch (error) {
       const reportError = this.#reportError;
       reportError(error);
@@ -36337,10 +39007,12 @@ function mountAtlasView(root, {
   linkURL,
   tileTransport,
   popoverCamera,
-  userPins
+  userPins,
+  glass
 } = {}) {
   const popoverCameraMode = resolvePopoverCameraMode(popoverCamera);
   const userPinsOption = readUserPinsOption(userPins);
+  const glassOption = readGlassOption(glass);
   const onView = (target, type2, listener, options = {}) => target.addEventListener(type2, listener, { ...options, signal: viewSignal });
   const mapShell = root.querySelector(".atlas-shell");
   const query = (selector) => mapShell.querySelector(selector);
@@ -36434,7 +39106,7 @@ function mountAtlasView(root, {
     signal: viewSignal,
     store: userPinStore,
     title: query(".atlas-stage > h1")?.textContent.trim() ?? "",
-    on: { changed: () => userPinPanel.render(), report: (report) => userPinFilesReported(report) }
+    on: { changed: () => userPinPanel.render(), report: (report2) => userPinFilesReported(report2) }
   });
   const collectiblesPanel = query(".atlas-collectibles");
   const userPinPanel = userPinStore && new UserPinPanel({
@@ -36547,12 +39219,15 @@ function mountAtlasView(root, {
     frame = void 0;
   }, { once: true });
   let rendererHost, popoverPresentation;
+  trackGlassLight({ shell: mapShell, signal: viewSignal });
+  const mapGlass = createMapGlass({ shell: mapShell, signal: viewSignal, enabled: glassOption });
   mobileMenu = createMobileMapMenu({
     shell: mapShell,
     sidebar: atlasSidebar,
     signal: viewSignal,
     progressFilter: placeProgress && hideCollected.closest("label"),
     onChange: () => {
+      mapGlass.invalidate("menu");
       layout.invalidatePanels();
       popoverPresentation?.layoutChanged();
       userPinPlacement?.layoutChanged();
@@ -36622,13 +39297,14 @@ function mountAtlasView(root, {
     viewport,
     compact,
     signal: viewSignal,
-    cameraMoving: () => {
-      if (cameraController.hasFlight) return true;
-      const next = rendererHost?.activeRenderer?.getCamera();
-      return !next || Boolean(next.moving || next.zooming || next.dragging);
-    },
+    cameraMoving,
     onDismiss: () => clearQuestSelection({ currentTarget: clearMapSelection }),
-    onChange: () => layout.invalidatePanels()
+    // The sheet moves by an inline translate that no observer sees (instantly
+    // under reduced motion), so map glass places with each change.
+    onChange: () => {
+      layout.invalidatePanels();
+      mapGlass.invalidate("panels");
+    }
   });
   if (popoverCameraMode !== void 0) popoverPresentation = new PopoverCameraPresentation({
     mode: popoverCameraMode,
@@ -36792,16 +39468,39 @@ function mountAtlasView(root, {
       focusTile(byArea.get(intent.place.area), intent.place, void 0, void 0, fly);
     }
   }
-  function markerSelectionInput() {
+  function markerSelectionInput(source = selectionStore) {
     return {
-      questSelection: selectionStore.questSelection,
-      route: selectionStore.route,
-      place: selectionStore.place,
-      location: selectionStore.location,
-      spotlight: selectionStore.spotlight,
-      focusPlace: selectionStore.focusPlace,
-      linkedRouteStep: selectionStore.linkedRouteStep
+      questSelection: source.questSelection,
+      route: source.route,
+      place: source.place,
+      location: source.location,
+      spotlight: source.spotlight,
+      focusPlace: source.focusPlace,
+      linkedRouteStep: source.linkedRouteStep
     };
+  }
+  function cameraMoving() {
+    if (cameraController.hasFlight) return true;
+    const next = rendererHost?.activeRenderer?.getCamera();
+    return !next || Boolean(next.moving || next.zooming || next.dragging);
+  }
+  const closedPlacesWarmup = new IdleTask({ signal: viewSignal, run: retainClosedPlaces });
+  function focusedCardOpen() {
+    return markers.focusesPlaces({ selection: markerSelectionInput(), focus: preferences.focus });
+  }
+  function retainClosedPlaces() {
+    if (viewSignal.aborted || !rendererHost?.activeRenderer || markers.placesDirty || !focusedCardOpen()) return true;
+    if (cameraMoving()) return false;
+    const closed = selectionStore.clearedTargetsView();
+    if (closed) markers.retainPlaces({
+      selection: markerSelectionInput(closed),
+      filter: markerFilterInput(),
+      focus: preferences.focus,
+      layers: preferences.layerSnapshot(),
+      pose: cameraController.pose,
+      coarse: coarse.matches
+    });
+    return true;
   }
   function markerFilterInput() {
     return {
@@ -36883,9 +39582,9 @@ function mountAtlasView(root, {
   let cameraCommandReason;
   function moveCamera(destination, animate, options = {}) {
     popoverPresentation?.cameraCommand(cameraCommandReason);
-    const moved = cameraController.moveTo(destination, animate, options);
+    const moved2 = cameraController.moveTo(destination, animate, options);
     mobileSheet.refreshHint();
-    if (moved) requestDraw();
+    if (moved2) requestDraw();
   }
   function centerAt(x, y, scale, targetY = layout.height / 2, animate = true, stepZoomRatio, targetX = layout.width / 2, minimumScale = fitScale(), fly = true) {
     fittedSteps = void 0;
@@ -37510,18 +40209,18 @@ function mountAtlasView(root, {
   function announceUserPin(text) {
     if (!noteEditorDialog?.announce(text)) userPinNotices?.announce(text);
   }
-  function userPinFilesReported(report) {
+  function userPinFilesReported(report2) {
     if (viewSignal.aborted) return;
-    const notice = report.kind === "done" && report.undo !== void 0 && userPinNotices !== void 0;
-    const ended = userPinPanel.report(report, { notice });
+    const notice = report2.kind === "done" && report2.undo !== void 0 && userPinNotices !== void 0;
+    const ended = userPinPanel.report(report2, { notice });
     if (!notice) return;
     showUserPins();
     if (viewSignal.aborted) return;
     userPinNotices.show({
-      text: userPinImportNotice(report.ids.length),
+      text: userPinImportNotice(report2.ids.length),
       undoLabel: userPinPanelText.undoImport,
-      token: report.undo,
-      ids: report.ids,
+      token: report2.undo,
+      ids: report2.ids,
       focus: false,
       ended
     });
@@ -37577,8 +40276,8 @@ function mountAtlasView(root, {
   }
   function keepUserPinVisible(world2) {
     const pose = cameraController.pose;
-    const shift = keepVisibleShift(worldToViewport(pose, world2), layout.getAvailableFrame());
-    if (shift.x || shift.y) moveCamera({ ...pose, x: pose.x + shift.x, y: pose.y + shift.y }, false);
+    const shift2 = keepVisibleShift(worldToViewport(pose, world2), layout.getAvailableFrame());
+    if (shift2.x || shift2.y) moveCamera({ ...pose, x: pose.x + shift2.x, y: pose.y + shift2.y }, false);
   }
   function coveredOnMap(client) {
     const hit = document.elementFromPoint?.(client.x, client.y);
@@ -37785,6 +40484,7 @@ function mountAtlasView(root, {
       }
       markers.finishPlacesPass();
       rendererHost.updateObjects();
+      if (focusedCardOpen()) closedPlacesWarmup.schedule();
     }
     const dynamic = markers.prepareDynamic({
       selection: markerSelectionInput(),
@@ -37818,7 +40518,7 @@ function mountAtlasView(root, {
     if (intent.kind === "camera") {
       const next = intent.next;
       cameraController.adoptPose(next);
-      markers.settlePlaceGroups(next);
+      if (markers.settlePlaceGroups(next) && focusedCardOpen()) closedPlacesWarmup.schedule();
       viewport.toggleAttribute("data-dragging", next.dragging);
       viewport.toggleAttribute("data-zooming", next.zooming);
       cameraController.acknowledgeNativeMotion(next.moving);
@@ -37878,13 +40578,13 @@ function mountAtlasView(root, {
     if (renamed?.length) userPinEditing?.followRenames(renamed);
     const selected = selectionStore.userPin;
     if (selected !== void 0) {
-      const moved = renamed?.find(([from]) => from === selected);
-      if (moved) selectionStore.selectUserPin(moved[1]);
+      const moved2 = renamed?.find(([from]) => from === selected);
+      if (moved2) selectionStore.selectUserPin(moved2[1]);
       const id = selectionStore.userPin;
       if (!userPinStore.get(id)) {
         dropUserPinSelection();
         if ((reason === "remote" || reason === "load") && !userPinStore.holds(id)) announceUserPin("Pin deleted in another tab");
-      } else if ((reason === "local" || reason === "remote" || reason === "load") && (moved || ids.includes(id))) renderSelectionPanel();
+      } else if ((reason === "local" || reason === "remote" || reason === "load") && (moved2 || ids.includes(id))) renderSelectionPanel();
       if (viewSignal.aborted) return;
     }
     if (userPinReopen.pending !== void 0 && userPinStore.status.state !== "loading") resolveUserPinReopen();
@@ -38365,6 +41065,7 @@ function mountAtlasView(root, {
       userPinPrompt?.close();
     },
     onViewportSize(size) {
+      mapGlass.invalidate("viewport");
       const releasePopoverLayout = popoverPresentation?.beginLayout();
       try {
         const wasMoving = cameraController.hasFlight;
@@ -38390,6 +41091,7 @@ function mountAtlasView(root, {
       }
     },
     onPanelsChange() {
+      mapGlass.invalidate("panels");
       popoverPresentation?.layoutChanged();
       userPinPlacement?.layoutChanged();
       if (overview && !compact.matches) {
@@ -38412,10 +41114,12 @@ function mountAtlasView(root, {
     },
     onCompactChange() {
       popoverPresentation?.interrupt("breakpoint");
+      mapGlass.invalidate("breakpoint");
       requestDraw();
     }
   });
   onView(document.fonts, "loadingdone", () => {
+    mapGlass.invalidate("fonts");
     popoverPresentation?.layoutChanged();
     clickSurface.invalidateNaturalSize();
     requestDraw();
@@ -38501,7 +41205,8 @@ function mountAtlasView(root, {
     hover: hoverLabels,
     getRecords: canvasBrowserRecords,
     dispatch: dispatchRendererIntent,
-    mobileMenu
+    mobileMenu,
+    glassPort: mapGlass.port
   });
   rendererHost.start();
   return {
@@ -38517,10 +41222,11 @@ function mountAtlasView(root, {
 }
 
 // project.js
-function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavigation = false, tileTransport, popoverCamera, userPins } = {}) {
+function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavigation = false, tileTransport, popoverCamera, userPins, glass } = {}) {
   resolvePopoverCameraMode(popoverCamera);
   const resolvedUserPins = readUserPinsOption(userPins);
   const userPinsSnapshot = resolvedUserPins.enabled ? Object.freeze({ colors: resolvedUserPins.colors }) : false;
+  const resolvedGlass = readGlassOption(glass);
   const picker = project.querySelector("[data-atlas-project-picker]");
   const tabs = [...picker.querySelectorAll("[data-atlas-open-map]")];
   const landing = project.querySelector("[data-atlas-project-landing]");
@@ -38539,6 +41245,8 @@ function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavi
   const states = state.maps ??= /* @__PURE__ */ new Map();
   const lifetime = new AbortController();
   const listenerOptions = { signal: lifetime.signal };
+  const glassImageLease = glassImageCacheOf(project.ownerDocument).lease();
+  lifetime.signal.addEventListener("abort", () => glassImageLease.release(), { once: true });
   let active;
   let guided;
   function unmountMap() {
@@ -38595,6 +41303,7 @@ function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavi
         tileTransport,
         popoverCamera,
         userPins: userPinsSnapshot,
+        glass: resolvedGlass,
         state: states.get(map),
         adapter: Object.hasOwn(adapters, map) ? adapters[map] : {},
         autoOpen: false,
@@ -38683,9 +41392,11 @@ function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavi
     unmountMap();
     landing.hidden = true;
   }
-  if (signal?.aborted) {
-    destroy();
-  } else {
+  function startProject() {
+    if (signal?.aborted) {
+      destroy();
+      return;
+    }
     signal?.addEventListener("abort", destroy, { ...listenerOptions, once: true });
     if (titleArt) {
       titleArt.addEventListener("load", showTitleImage, { ...listenerOptions, once: true });
@@ -38726,6 +41437,12 @@ function mountAtlasProject(project, { signal, state = {}, adapters = {}, urlNavi
       if (templates.has(state.map)) show({ map: state.map });
       else showLanding();
     }
+  }
+  try {
+    startProject();
+  } catch (error) {
+    destroy();
+    throw error;
   }
   return { open, destroy };
 }

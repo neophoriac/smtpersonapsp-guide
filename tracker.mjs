@@ -2,6 +2,7 @@ import data from './tracker-data.mjs';
 import {createSaveSession,hasBit,recordedPoint} from './save-session.mjs';
 import {setupBoard} from './tracker-board.mjs';
 import {trackerView} from './tracker-lists.mjs';
+import {bossAt} from './boss-state.mjs';
 import {bindSources,drawSources,drawSyncTimes} from './tracker-sources.mjs';
 import {setupOptional} from './optional.mjs';
 import {node,link,mapLink} from './tracker-dom.mjs';
@@ -9,6 +10,8 @@ import {setupRewards,rewardBadge,specialTrap} from './reward-view.mjs';
 import {boxKey,marked} from './collection-state.mjs';
 import {createMapProgress} from './map-progress.mjs';
 import {renderCollection,rememberCollectionFocus} from './collection-controls.mjs';
+import {setupParty} from './party.mjs';
+import {trackWalk} from './progress.js';
 
 const {w,points,members,milestones,locations,objects,pinBits,towers,shards,recruits}=data;
 function clock(seconds){
@@ -31,7 +34,7 @@ function party(page,save,route){
   list.replaceChildren();facts.replaceChildren();
   for(const id of save.party){
     const person=members[id];
-    const a=link(person.name,'characters/'+person.id);
+    const a=link(person.name,'party/'+id);
     const img=node('img');
     img.src=person.image;img.alt='';
     a.prepend(img);
@@ -200,17 +203,28 @@ function panelEvents(control,chip,panel,select,signal){
   return show;
 }
 
-export function setupTracker(guide,signal,currentPin){
+export function setupTracker(guide,signal,currentPin,onProgress){
   const page=guide?.querySelector('[data-page=tracker]');
   const select=guide?.querySelector('#story-objective');
   const session=createSaveSession(points,signal,draw,data.rewards,()=>board?.both);
+  // Subscribers see the active numbered slot only, including same-tab imports.
+  const slotListeners=new Set();
+  function observeSlot(listener,until){
+    if(until.aborted)return;
+    const {data,slot}=session.snapshot();
+    listener({data,slot});
+    slotListeners.add(listener);
+    until.addEventListener('abort',()=>slotListeners.delete(listener),{once:true});
+  }
   const progress=createMapProgress(data,session);
   const drawRewards=page&&setupRewards(guide,page,session,signal);
   const drawOptional=page&&setupOptional(guide,session,data,signal);
+  const drawWalk=page&&trackWalk(guide,signal,session);
+  const drawParty=setupParty(guide,members);
   const board=page&&setupBoard(page,data,signal,()=>{
     draw(session.snapshot(),'layout');
     session.rescanFolder();
-  });
+  },onProgress);
   let previous,view,connections;
   function decoratePin(shell,id){
     const target=shell.querySelector('#atlas-selection-collectible');
@@ -218,19 +232,28 @@ export function setupTracker(guide,signal,currentPin){
     target.querySelector('[data-save-badge]')?.remove();
     const state=session.snapshot(),save=state.data;
     progress.decorate(target,id,state);
-    if(!save)return;
     let status;
-    if(Object.hasOwn(pinBits,id)){
+    let ref='tracker';
+    if(Object.hasOwn(data.bossPins,id)){
+      const boss=view&&bossAt(view.bosses,id);
+      if(!boss)return;
+      ref+='/boss-'+boss.id;
+      status='Bosses · '+boss.status;
+    }else if(!save)return;
+    else if(Object.hasOwn(pinBits,id)){
       const bit=pinBits[id],entry=objects.find(o=>o.bit===bit);
       status=w.savedProgress+' · '+boxState(entry,hasBit(save.pickups,bit));
     }else status=rewardBadge(id,state);
     if(!status)return;
-    const badge=link(status,'tracker');
-    if(!page)badge.href='index.html#tracker';
+    const badge=link(status,ref);
+    if(!page)badge.href='index.html#'+ref;
     badge.dataset.saveBadge='';
     target.append(badge);
   }
   function draw(state,reason){
+    if(previous?.data!==state.data||previous?.slot!==state.slot){
+      for(const listener of slotListeners)listener({data:state.data,slot:state.slot});
+    }
     if(reason==='sync'){
       if(page)drawSyncTimes(page,state);
       return;
@@ -243,13 +266,17 @@ export function setupTracker(guide,signal,currentPin){
       view=trackerView(data,state,board.both);
       if(boxesChanged)syncFilters(page,view);
     }
-    if(changed){
-      progress.refresh();
+    if(changed)progress.refresh();
+    if(changed||projected){
       const {shell,id}=currentPin();
       if(id)decoratePin(shell,id);
+    }
+    if(changed){
       drawRewards?.(view);
       drawOptional?.(state,view);
+      drawWalk?.(state);
     }
+    if(changed)drawParty?.(state);
     if(!page){previous=state;return;}
     const selectFocus=guide.querySelector(':is([data-save-action],[data-system-action]):focus');
     drawSources(guide,page,state,view.scope);
@@ -297,5 +324,5 @@ export function setupTracker(guide,signal,currentPin){
     }
     session.start().then(connections.reconnectOnOpen);
   }
-  return {decoratePin,adapter:progress.adapter,showOptional:board?.showOptional};
+  return {observeSlot,decoratePin,adapter:progress.adapter,showOptional:board?.showOptional,showBoss:board?.showBoss};
 }

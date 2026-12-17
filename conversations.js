@@ -1,4 +1,5 @@
 import data from './room-talk-data.js';
+import {guide} from './guide-root.js';
 
 const {labels:L,rooms}=data;
 function element(tag,style,text){
@@ -11,7 +12,7 @@ function message(node,text){
   for(const part of text.split(/(\{\w+\})/)){
     const key=part.slice(1,-1);
     if(!part.startsWith('{')||!Object.hasOwn(L,key)){node.append(part);continue;}
-    const name=key==='firstName'?document.getElementById('cast-name')?.value.trim():'';
+    const name=key==='firstName'?guide?.querySelector('#cast-name')?.value.trim():'';
     node.append(name||element('span','talk-field',L[key]));
   }
   return node;

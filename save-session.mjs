@@ -1,6 +1,7 @@
 import {decodePersonaSave,decodeSystemSave,isSlotSaveSize,isSystemSaveSize,hasBit} from './save-decode.mjs';
 import {continuingAnswers,continuesRun,rewardState} from './reward-state.mjs';
 import {continuingMarks} from './collection-state.mjs';
+import {carryEvidence} from './save-evidence.mjs';
 import {pickFolder,folderFromDrop,folderType} from './save-source.mjs';
 import {createSaveWatch} from './save-watch.mjs';
 import {restoreCloud} from './cloud-source.mjs';
@@ -21,14 +22,47 @@ export function checkpoint(data,points){
   const route=routes[0]||'opening';
   return points.findLast(p=>p.route===route&&recordedPoint(data,p))||null;
 }
+const slotKey='persona:ulus10432:tracker:v1';
 const emptySlot=()=>({data:null,manual:null,follow:false,readAt:0,slot:'',answers:{},marks:{},retained:{}});
 const emptySystem=()=>({data:null,follow:false,readAt:0,slot:''});
 const booleans=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(v=>typeof v==='boolean');
 
-function validSlot({flags,pickups,party,spellCards,avatarAwarded}){
+const numbers=(list,count)=>Array.isArray(list)&&list.length===count&&list.every(Number.isInteger);
+const text=v=>typeof v==='string'&&v.length<=16;
+// Fields added after a snapshot was stored are optional; the Party page then asks for a new read.
+const optional=(value,valid)=>value===undefined||valid(value);
+const validPersona=p=>p===null||(!!p&&[p.id,p.level,p.arcana,p.rank].every(Number.isInteger)&&
+  numbers(p.stats,5)&&[p.skills,p.pending].every(l=>numbers(l,l?.length))&&
+  optional(p.points,v=>numbers(v,3))&&optional(p.magic,v=>numbers(v,2))&&optional(p.affinity,v=>numbers(v,9))&&
+  [p.spCost,p.resist].every(v=>optional(v,Number.isInteger)));
+const validMembers=(members,party)=>members===undefined||(Array.isArray(members)&&members.length===party.length&&
+  members.every((m,i)=>m?.id===party[i]&&[m.level,m.exp,m.next].every(Number.isInteger)&&numbers(m.hp,2)&&numbers(m.sp,2)&&
+    numbers(m.equipment,7)&&numbers(m.combat,8)&&numbers(m.stats,5)&&numbers(m.base,5)&&
+    Array.isArray(m.personas)&&m.personas.length===3&&m.personas.every(validPersona)&&
+    (m.equipped===null||(Number.isInteger(m.equipped)&&!!m.personas[m.equipped]))&&
+    optional(m.name,text)&&[m.levelExp,m.personaLevel,m.personaExp,m.resist].every(v=>optional(v,Number.isInteger))));
+const validNames=names=>names===undefined||(!!names&&[names.first,names.last,names.nickname].every(text));
+function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence}){
   return [flags,pickups].every(a=>Array.isArray(a)&&a.length===128&&a.every(Number.isInteger))&&
     Array.isArray(party)&&party.includes(1)&&party.every(i=>Number.isInteger(i)&&i>=1&&i<=9)&&
+    validMembers(members,party)&&validNames(names)&&
+    optional(evidence,v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.values(v).every(b=>typeof b==='boolean'))&&
     (spellCards===undefined||(booleans(spellCards,142)&&typeof avatarAwarded==='boolean'));
+}
+// Read the active numbered slot in a separate page without starting a second
+// folder/cloud watcher. Never combine inventory across retained routes.
+export function observeTrackedSlot(onChange,signal){
+  function read(){
+    let entry;
+    try{entry=JSON.parse(localStorage.getItem(slotKey));}
+    catch{onChange(null,'storage');return;}
+    onChange(entry?.data&&validSlot(entry.data)?entry:null);
+  }
+  window.addEventListener('storage',e=>{
+    if(e.key===slotKey||e.key===null)read();
+  },{signal});
+  window.addEventListener('pageshow',read,{signal});
+  read();
 }
 const progressOnly=({data,answers,marks})=>({data,answers:answers||{},marks:marks||{}});
 function recoveredSlot(entry,points){
@@ -90,6 +124,7 @@ async function readRouteFiles(files,current){
 }
 
 function nextProgress(rewards,prior,data){
+  if(continuesRun(prior.data,data))data={...data,evidence:carryEvidence(prior.data,data)};
   return {data,answers:continuingAnswers(rewards,prior.data,data,prior.answers),
     marks:continuingMarks(rewards,prior,data)};
 }
@@ -98,7 +133,7 @@ function nextProgress(rewards,prior,data){
 // playthroughs and must never reset a run, change routes or supply story flags.
 export function createSaveSession(points,signal,notify,rewards=[],bothRoutes=()=>false){
   const slot=createSaveWatch({
-    role:'slot',key:'persona:ulus10432:tracker:v1',signal,notify:emit,
+    role:'slot',key:slotKey,signal,notify:emit,
     empty:emptySlot,recover:entry=>recoveredSlot(entry,points),decode:decodeSlot,
     groupReader:source=>folderType(source.name)==='both'&&bothRoutes()?readRouteFiles:null,
     commit(state,data,groups){

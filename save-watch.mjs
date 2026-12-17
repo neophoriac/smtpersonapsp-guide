@@ -6,7 +6,7 @@ const signatureOf=({slot,file,revision,fingerprint})=>[slot,file.lastModified,fi
 // record. Only a fully decoded file can replace the last usable snapshot.
 export function createSaveWatch({role,key,signal,notify,empty,recover,decode,commit,groupReader}){
   let source=null,timer,version=0,intent=0,stamp='',problem='',reading='',storage=true;
-  let rescan=false,waiter,failures=0;
+  let rescan=false,waiter,failures=0,inputIssue=null;
   // Connection timestamps belong to this watch. An unchanged scan should
   // update the clock without re-decoding saves or writing browser storage.
   let syncedAt=0,modifiedAt=0;
@@ -27,7 +27,7 @@ export function createSaveWatch({role,key,signal,notify,empty,recover,decode,com
   }
   function snapshot(){
     // An unchanged automatic poll refreshes just the connection times.
-    return {...state,source,syncedAt,modifiedAt,busy:!!reading&&reading!=='poll',problem,storage,
+    return {...state,source,syncedAt,modifiedAt,busy:!!reading&&reading!=='poll',problem,inputIssue,storage,
       live:state.follow&&!!source&&!problem&&!!stamp};
   }
   function emit(reason){if(!signal.aborted)notify(reason);}
@@ -51,7 +51,7 @@ export function createSaveWatch({role,key,signal,notify,empty,recover,decode,com
     cancelWait();
     rescan=false;
     version++;
-    if(!automatic)intent++;
+    if(!automatic){intent++;inputIssue=null;}
     reading='';
     problem='';
     return version;
@@ -80,7 +80,17 @@ export function createSaveWatch({role,key,signal,notify,empty,recover,decode,com
   }
   function failedPicker(error){
     if(error?.name==='AbortError')return;
-    reset();report(error);emit();schedule();
+    const prior=problem;
+    reset();
+    reportInput('folder',error,prior);
+    emit();schedule();
+  }
+  // Selecting a new folder or file can fail before it replaces the reader.
+  // Attribute that failure to the attempted input, not a connected cloud.
+  function reportInput(kind,error,prior){
+    report(error);
+    inputIssue={kind,code:problem};
+    if(source||state.follow||kind==='folder')problem=prior;
   }
   async function read(kind,input,optional=false){
     const automatic=kind==='poll';
@@ -129,9 +139,12 @@ export function createSaveWatch({role,key,signal,notify,empty,recover,decode,com
       if(changed)await rememberSource(next);
     }catch(error){
       if(!current(n))return;
-      if(source?.remote&&['format','stale'].includes(error?.code))source.invalidate();
       if(optional&&error?.code==='unavailable')problem=priorProblem;
-      else report(error);
+      else if(kind==='folder'||kind==='file')reportInput(kind,error,priorProblem);
+      else{
+        if(source?.remote&&['format','stale'].includes(error?.code))source.invalidate();
+        report(error);
+      }
     }finally{
       if(current(n)){
         reading='';

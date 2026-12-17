@@ -341,7 +341,11 @@
 .atlas-note { margin: .35rem 0 .65rem; }
 .atlas-shell .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @media (max-width: 48rem) {
-  .atlas-shell { position:relative; display:block; height:var(--atlas-height,100dvh); overflow:hidden; }
+  /* The shell clips and never scrolls: scrollIntoView on a part of it (the
+     selection panel) would scroll a hidden-overflow shell by the translated
+     sheet's height and move the map. flow-root keeps the formatting context
+     that hidden made. */
+  .atlas-shell { position:relative; display:flow-root; height:var(--atlas-height,100dvh); overflow:hidden; overflow:clip; }
   .atlas-stage { display:block; height:100%; min-height:0; }
   #atlas-map { position:absolute; inset:0; }
   .atlas-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -358,6 +362,84 @@
   .atlas-done { min-height: 2.75rem; }
   #atlas-results button { min-height: 2.65rem; }
   .atlas-layer-options label, .atlas-layer-actions button { min-height: 2rem; }
+}
+
+/* One primary colour gives Atlas every colour that depends on it, for the light
+   or dark scheme the shell inherits (color-scheme). A map's or project's
+   primaryColor writes --atlas-primary on its shell; a host may set it on an
+   ancestor instead, and may still override any role below.
+
+   Every role keeps the primary's hue. Neutral roles have a fixed lightness per
+   scheme and a share of the primary's chroma (counted up to .15), so text and
+   controls keep their contrast with any colour, and a grey primary gives grey
+   surfaces. Solid accents keep the primary's own lightness where it reads in
+   the scheme and are clamped into a readable band where it does not. */
+.atlas-shell, .atlas-project-landing {
+  /* Browsers without relative colours or light-dark() keep these light values. */
+  --atlas-accent: var(--atlas-primary, #35646e);
+  --atlas-accent-ink: var(--atlas-primary, #35646e);
+  --atlas-on-accent: #fff;
+  --atlas-field: #fbfcfa;
+  --atlas-base: #f5f7f4;
+  --atlas-surface: #fff;
+  --atlas-glass-tone: #fbfcfa;
+  --atlas-tint: #e3e5e5;
+  --atlas-over: #e3e5e5;
+  --atlas-selected: #d2d6d6;
+  --atlas-line: #d9ddd7;
+  --atlas-edge: #7f8b8a;
+  --atlas-muted: #414438;
+  --atlas-ink: #252820;
+  --atlas-rim: #ffffff45;
+  --atlas-shade-soft: #1f241a1f;
+  --atlas-shade: #1f241a30;
+  --atlas-shade-deep: #1a211b35;
+  --ui-accent: var(--atlas-accent);
+}
+@supports (color: light-dark(#000, #fff)) and (color: oklch(from #000 clamp(.1, l, .9) min(c * 1.2, .1) h / .5)) {
+  .atlas-shell, .atlas-project-landing {
+    /* Solid fills (selected tabs, switches, pressed buttons) and their text. */
+    --atlas-accent: light-dark(oklch(from var(--atlas-primary, #35646e) clamp(.32, l, .42) min(c * 1.2, .19) h),
+      oklch(from var(--atlas-primary, #35646e) clamp(.74, l, .9) min(c, .16) h));
+    --atlas-on-accent: var(--atlas-field);
+    /* Accent text on surfaces: group names, links, counts. */
+    --atlas-accent-ink: light-dark(oklch(from var(--atlas-primary, #35646e) clamp(.28, l, .36) min(c * 1.17, .19) h),
+      oklch(from var(--atlas-primary, #35646e) clamp(.78, l, .92) min(c, .16) h));
+    /* Tracks and text on accents; the sidebar paper; raised fields; floating glass. */
+    --atlas-field: light-dark(oklch(from var(--atlas-primary, #35646e) .985 calc(min(c, .15) * .07) h),
+      oklch(from var(--atlas-primary, #35646e) .2 calc(min(c, .15) * .13) h));
+    --atlas-base: light-dark(oklch(from var(--atlas-primary, #35646e) .951 calc(min(c, .15) * .14) h),
+      oklch(from var(--atlas-primary, #35646e) .253 calc(min(c, .15) * .17) h));
+    --atlas-surface: light-dark(#fff, oklch(from var(--atlas-primary, #35646e) .309 calc(min(c, .15) * .21) h));
+    --atlas-glass-tone: light-dark(oklch(from var(--atlas-primary, #35646e) .985 calc(min(c, .15) * .07) h),
+      oklch(from var(--atlas-primary, #35646e) .253 calc(min(c, .15) * .17) h));
+    /* Tints: chosen rows, hover and selection. */
+    --atlas-tint: light-dark(oklch(from var(--atlas-primary, #35646e) .923 calc(min(c, .15) * .26) h),
+      oklch(from var(--atlas-primary, #35646e) .319 calc(min(c, .15) * .43) h));
+    --atlas-over: light-dark(oklch(from var(--atlas-primary, #35646e) .897 calc(min(c, .15) * .29) h),
+      oklch(from var(--atlas-primary, #35646e) .366 calc(min(c, .15) * .33) h));
+    --atlas-selected: light-dark(oklch(from var(--atlas-primary, #35646e) .87 calc(min(c, .15) * .47) h),
+      oklch(from var(--atlas-primary, #35646e) .378 calc(min(c, .15) * .65) h));
+    /* Hairlines, and outlines or switch tracks that must stand out (3:1). */
+    --atlas-line: light-dark(oklch(from var(--atlas-primary, #35646e) .866 calc(min(c, .15) * .27) h),
+      oklch(from var(--atlas-primary, #35646e) .397 calc(min(c, .15) * .25) h));
+    --atlas-edge: light-dark(oklch(from var(--atlas-primary, #35646e) .546 calc(min(c, .15) * .4) h),
+      oklch(from var(--atlas-primary, #35646e) .664 calc(min(c, .15) * .33) h));
+    /* Text. */
+    --atlas-muted: light-dark(oklch(from var(--atlas-primary, #35646e) .344 calc(min(c, .15) * .43) h),
+      oklch(from var(--atlas-primary, #35646e) .862 calc(min(c, .15) * .2) h));
+    --atlas-ink: light-dark(oklch(from var(--atlas-primary, #35646e) .257 calc(min(c, .15) * .33) h),
+      oklch(from var(--atlas-primary, #35646e) .97 calc(min(c, .15) * .08) h));
+    /* The soft rim along the bottom of glass, and shadow colours. */
+    --atlas-rim: light-dark(oklch(from var(--atlas-primary, #35646e) .99 calc(min(c, .15) * .15) h / .35),
+      oklch(from var(--atlas-primary, #35646e) clamp(.78, l, .92) min(c, .16) h / .2));
+    --atlas-shade-soft: light-dark(oklch(from var(--atlas-primary, #35646e) .24 calc(min(c, .15) * .55) h / .14),
+      oklch(from var(--atlas-primary, #35646e) .1 calc(min(c, .15) * .15) h / .3));
+    --atlas-shade: light-dark(oklch(from var(--atlas-primary, #35646e) .24 calc(min(c, .15) * .55) h / .2),
+      oklch(from var(--atlas-primary, #35646e) .1 calc(min(c, .15) * .15) h / .4));
+    --atlas-shade-deep: light-dark(oklch(from var(--atlas-primary, #35646e) .24 calc(min(c, .15) * .55) h / .25),
+      oklch(from var(--atlas-primary, #35646e) .1 calc(min(c, .15) * .15) h / .47));
+  }
 }
 
 button.atlas-pickup-thumb {
@@ -1334,57 +1416,115 @@ button.atlas-pickup-thumb {
 }
 
 /* Shared map chrome. Atlas owners retain layout measurement, gestures and state.
-   One material per floating surface keeps text readable without stacked blur. */
+   One material per floating surface keeps text readable without stacked blur.
+   Colours come from the palette (palette.css); this owner turns them into glass. */
+
+/* Each glass role (glass-catalogue.js) names its own outer drop shadow, so
+   lit and map-drawn glass (glass-refraction.css, docs/GLASS.md) can keep it
+   while replacing the inner glows. Not inherited: a role that names none has
+   none, never its panel's. */
+@property --atlas-glass-outer { syntax: '*'; inherits: false; }
 .atlas-shell {
-  --paper: #fbfcfa;
-  --sidebar: #f5f7f4;
-  --line: #d9ddd7;
+  --paper: var(--atlas-field);
+  --sidebar: var(--atlas-base);
+  --line: var(--atlas-line);
+  --ink: var(--atlas-ink);
   --muted: var(--atlas-glass-muted);
-  /* Small controls admit more detail. Reading surfaces soften the same
-     backdrop and lift its darkest tones under the default dark ink. */
+  /* Small controls admit more detail. Reading surfaces (the sidebar, the phone
+     filters and the selection card) blur the backdrop more and brighten it a
+     little under their dense frost. */
   --atlas-glass-control-filter: blur(6px) saturate(1.55) contrast(.66) brightness(1.45);
-  --atlas-glass-panel-filter: blur(12px) saturate(1.4) contrast(.64) brightness(1.4);
-  --atlas-glass-control: rgb(252 253 252 / .36);
-  --atlas-glass-search: rgb(252 253 252 / .74);
-  --atlas-glass-panel: rgb(251 252 250 / .60);
-  --atlas-glass-field: rgb(255 255 255 / .73);
-  --atlas-glass-hover: rgb(255 255 255 / .86);
-  --atlas-glass-track: #f0f3f0;
-  --atlas-glass-row: #d2d6d6;
-  --atlas-glass-row-hover: #e3e5e5;
+  --atlas-glass-panel-filter: blur(16px) saturate(1.3) brightness(1.2);
+  /* Opaque until the browser can blur and mix (below), and when transparency is reduced. */
+  --atlas-glass-control: var(--atlas-glass-tone);
+  --atlas-glass-search: var(--atlas-glass-tone);
+  --atlas-glass-panel: var(--atlas-glass-tone);
+  --atlas-glass-field: var(--atlas-surface);
+  --atlas-glass-hover: var(--atlas-over);
+  /* The centre of the light that follows a fine pointer over glass buttons:
+     white, since the glass is clear. A host that tints a glass button sets the
+     light there in the same tint. */
+  --atlas-glass-light: rgb(255 255 255 / .7);
+  /* The light the glass's bevel bends (lit glass, glass-refraction.css). White
+     here; on light glass, the accent lifted toward white (below). */
+  --atlas-glass-refraction: rgb(255 255 255 / .9);
+  /* An accent tint over the face glow on light glass (below); none on dark. */
+  --atlas-glass-glow: transparent;
+  --atlas-glass-track: var(--atlas-field);
+  --atlas-glass-row: var(--atlas-tint);
+  --atlas-glass-row-hover: var(--atlas-over);
   --atlas-glass-accent: var(--ui-accent);
-  --atlas-browse-selected: var(--atlas-glass-row);
-  --atlas-glass-ink: #252820;
-  --atlas-glass-muted: #414438;
+  --atlas-browse-selected: var(--atlas-selected);
+  --atlas-glass-ink: var(--atlas-ink);
+  --atlas-glass-muted: var(--atlas-muted);
   --atlas-glass-highlight: #ffffffd9;
-  --atlas-glass-rim: inset 0 0 0 1px #ffffff59, inset 0 -1px 2px #ffffff45;
-  --atlas-glass-shadow: var(--atlas-glass-rim), 0 3px 12px #1f241a30;
-  --atlas-glass-panel-shadow: var(--atlas-glass-rim), 0 8px 28px #1a211b35;
+  /* Glass catches a soft white inner glow and a rim of the primary colour along its bottom. */
+  --atlas-glass-sheen: inset 0 1px 50px #ffffff1a;
+  --atlas-glass-rim: inset 0 -1px 2px var(--atlas-rim);
+  /* The outer drop shadows: floating controls, reading panels, raised controls. */
+  --atlas-glass-drop: 0 3px 12px var(--atlas-shade);
+  --atlas-glass-panel-drop: 0 8px 28px var(--atlas-shade-deep);
+  --atlas-glass-raised-drop: 0 2px 8px var(--atlas-shade-soft);
+  --atlas-glass-shadow: var(--atlas-glass-rim), var(--atlas-glass-drop);
+  --atlas-glass-panel-shadow: var(--atlas-glass-rim), var(--atlas-glass-panel-drop);
+  /* Sidebar controls stand on the panel as small pieces of the same glass. */
+  --atlas-glass-raised: var(--atlas-glass-sheen), var(--atlas-glass-rim), var(--atlas-glass-raised-drop);
   --atlas-glass-radius: 24px;
   --atlas-glass-gap: 8px;
   --atlas-glass-edge: 12px;
   --atlas-glass-control-size: 48px;
   --atlas-sidebar-float-width: min(var(--sidebar-open-width, 18rem), calc(100% - 24px));
-  position: relative;
-  display: block;
-  overflow: hidden;
+}
+/* On phones atlas.css keeps the shell clipped and non-scrollable. */
+@media (width > 48rem) {
+  .atlas-shell { position: relative; display: block; overflow: hidden; }
 }
 .atlas-shell > .atlas-stage { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; }
+/* Where the browser can blur the backdrop and mix colours, the same tones turn
+   to glass. Reduced transparency restores the opaque tones (near the end). */
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, #000 50%, transparent)) {
+  .atlas-shell {
+    --atlas-glass-control: color-mix(in srgb, var(--atlas-glass-tone) 34%, transparent);
+    /* Light reading surfaces are dense frost (86%), so dark ink stays readable
+       over dark artwork. Dark ones are a lighter frost (72%) below. */
+    --atlas-glass-panel: color-mix(in srgb, var(--atlas-glass-tone) 86%, transparent);
+    --atlas-glass-field: color-mix(in srgb, var(--atlas-surface) 68%, transparent);
+    --atlas-glass-search: color-mix(in srgb, var(--atlas-surface) 75%, transparent);
+    --atlas-glass-row: color-mix(in srgb, var(--atlas-tint) 59%, transparent);
+    --atlas-glass-track: color-mix(in srgb, var(--atlas-field) 66%, transparent);
+    --atlas-glass-hover: color-mix(in srgb, var(--atlas-over) 80%, transparent);
+  }
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) and (color: color-mix(in srgb, #000 50%, transparent)) and (color: light-dark(#000, #fff)) {
+  .atlas-shell {
+    --atlas-glass-panel: light-dark(color-mix(in srgb, var(--atlas-glass-tone) 86%, transparent),
+      color-mix(in srgb, var(--atlas-glass-tone) 72%, transparent));
+    /* White light hardly shows on near-white glass, so light glass takes the accent. */
+    --atlas-glass-refraction: light-dark(color-mix(in oklab, color-mix(in oklab, var(--atlas-accent) 45%, white) 90%, transparent), rgb(255 255 255 / .9));
+    --atlas-glass-glow: light-dark(color-mix(in oklab, var(--atlas-accent) 22%, transparent), transparent);
+  }
+}
 
-/* Navigation tabs need a distinct selected surface as well as text colour. */
-.atlas-shell .atlas-sidebar-tabs { gap: 4px; padding: 4px; border-radius: 14px; background: var(--atlas-glass-track); }
+/* Navigation tabs need a distinct selected surface as well as text colour.
+   Sidebar controls are raised glass: sheen, rim and a soft lift off the panel. */
+.atlas-shell .atlas-sidebar-tabs { gap: 4px; padding: 4px; border-radius: 14px; background: var(--atlas-glass-track); box-shadow: var(--atlas-glass-raised); --atlas-glass-outer: var(--atlas-glass-raised-drop); }
 .atlas-shell .atlas-sidebar-tabs button { min-height: 44px; border: 0; border-radius: 11px; color: var(--atlas-glass-muted); background: transparent; box-shadow: none; }
-.atlas-shell .atlas-sidebar-tabs button[aria-selected='true'] { color: #fff; background: var(--accent); box-shadow: 0 2px 6px #4b2d1e1a; }
-.atlas-shell .atlas-sidebar-tabs button[aria-selected='true'] [data-atlas-browse-count] { color: #fff; }
+.atlas-shell .atlas-sidebar-tabs button[aria-selected='true'] { color: var(--atlas-on-accent); background: var(--accent); box-shadow: var(--atlas-glass-raised); }
+.atlas-shell .atlas-sidebar-tabs button[aria-selected='true'] [data-atlas-browse-count] { color: var(--atlas-on-accent); }
 .atlas-shell .atlas-sidebar :is(.atlas-fields select, .atlas-browse-context select, #atlas-type) {
   border: 0; border-radius: 12px; background: var(--atlas-glass-field); color: var(--ink);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight);
+  box-shadow: var(--atlas-glass-raised);
 }
 .atlas-shell .atlas-layer-actions button {
   min-height: 44px; border: 0; border-radius: 14px; color: var(--ink);
-  background: var(--atlas-glass-field); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight);
+  background: var(--atlas-glass-field); box-shadow: var(--atlas-glass-raised); --atlas-glass-outer: var(--atlas-glass-raised-drop);
 }
-.atlas-shell .atlas-search-field { border: 0; border-radius: 24px; background: var(--atlas-glass-field); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight); }
+.atlas-shell .atlas-search-field { border: 0; border-radius: 24px; background: var(--atlas-glass-field); box-shadow: var(--atlas-glass-raised); }
+.atlas-shell .atlas-project-tabs > a {
+  border-color: transparent; color: var(--atlas-glass-ink); background: var(--atlas-glass-field); box-shadow: var(--atlas-glass-raised);
+  --atlas-glass-outer: var(--atlas-glass-raised-drop);
+}
+.atlas-shell .atlas-project-tabs > a[aria-current] { border-color: transparent; color: var(--atlas-on-accent); background: var(--accent); }
 .atlas-shell .atlas-browse-result[aria-current] .atlas-browse-name { font-weight: 700; }
 .atlas-shell .atlas-search-field .atlas-search-toggle,
 .atlas-shell .atlas-search-field .atlas-search-toggle:is(:hover, :active),
@@ -1404,12 +1544,12 @@ button.atlas-pickup-thumb {
 .atlas-shell :is(.quest-check, .atlas-done, .atlas-collected-check) {
   --completion-accent: var(--atlas-glass-accent);
   --completion-ink: var(--atlas-glass-ink);
-  --completion-check-ink: #fff;
+  --completion-check-ink: var(--atlas-on-accent);
   --completion-surface: var(--atlas-glass-field);
   --completion-segment: var(--atlas-glass-row);
   min-block-size: 44px; border: 0; border-radius: 24px;
   background: var(--completion-surface); color: var(--completion-ink);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), 0 2px 8px #1f241a12;
+  box-shadow: var(--atlas-glass-raised);
 }
 .atlas-shell :is(.quest-check, .atlas-done, .atlas-collected-check)::before { border-radius: 8px; }
 .atlas-shell :is(.quest-check, .atlas-done, .atlas-collected-check):has(> input:is(:checked, :indeterminate)) {
@@ -1421,7 +1561,7 @@ button.atlas-pickup-thumb {
 .atlas-shell .atlas-tools > button,
 .atlas-shell .atlas-zoom-controls {
   border: 0; border-radius: 26px; color: var(--atlas-glass-ink); background: var(--atlas-glass-control);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+  box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow); --atlas-glass-outer: var(--atlas-glass-drop);
   -webkit-backdrop-filter: var(--atlas-glass-control-filter); backdrop-filter: var(--atlas-glass-control-filter);
 }
 .atlas-shell .atlas-tools button { display: inline-flex; align-items: center; justify-content: center; min-width: 48px; min-height: 48px; padding: 12px; }
@@ -1432,16 +1572,23 @@ button.atlas-pickup-thumb {
 .atlas-shell #atlas-fit { width: 48px; height: 48px; }
 .atlas-shell #atlas-show-steps { padding-inline: 16px; }
 
-/* Reading cards keep their content hierarchy; their controls share the chrome. */
+/* Reading cards keep their content hierarchy; their controls share the chrome.
+   The footer is part of the same glass, and Previous/Next stand on it as raised
+   glass like the sidebar's controls. */
 .atlas-shell #atlas-selection:not([data-presentation='popover']) {
   border-radius: var(--atlas-glass-radius); background: var(--atlas-glass-panel);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow);
+  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
   -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
 }
-.atlas-shell #atlas-selection .atlas-step-controls button {
-  border: 0; border-radius: 24px; background: var(--atlas-glass-field); color: var(--ink);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight);
+.atlas-shell #atlas-selection:not([data-presentation='popover']) .atlas-selection-footer { background: transparent; }
+.atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button {
+  border: 0; border-radius: 24px; color: var(--atlas-glass-ink); background: var(--atlas-glass-field);
+  box-shadow: var(--atlas-glass-raised); --atlas-glass-outer: var(--atlas-glass-raised-drop);
 }
+.atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button:disabled {
+  color: var(--atlas-glass-muted); box-shadow: var(--atlas-glass-rim); --atlas-glass-outer: none;
+}
+.atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button:not(:disabled):active { background: var(--atlas-glass-row); }
 .atlas-shell #atlas-selection .atlas-selection-actions button { border-radius: 50%; }
 
 @media (width > 48rem) {
@@ -1449,7 +1596,7 @@ button.atlas-pickup-thumb {
     position: absolute; inset: 12px auto 12px 12px; z-index: 8;
     width: var(--atlas-sidebar-float-width); height: calc(100% - 24px);
     max-height: calc(100% - 24px); border: 0; border-radius: var(--atlas-glass-radius);
-    background: var(--atlas-glass-panel); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow);
+    background: var(--atlas-glass-panel); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
     -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
   }
   .atlas-shell > .sidebar-dock > .sidebar-panel { min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius); }
@@ -1464,7 +1611,7 @@ button.atlas-pickup-thumb {
   }
   .atlas-shell[data-sidebar-collapsed] > .sidebar-dock > .sidebar-toggle {
     position: absolute; grid-column: 1; justify-self: start; inset: 0; margin: 0; width: 48px; height: 48px; min-width: 48px; min-height: 48px;
-    pointer-events: auto; background: var(--atlas-glass-control); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+    pointer-events: auto; background: var(--atlas-glass-control); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow); --atlas-glass-outer: var(--atlas-glass-drop);
     -webkit-backdrop-filter: var(--atlas-glass-control-filter); backdrop-filter: var(--atlas-glass-control-filter);
   }
   .atlas-shell:not([data-sidebar-collapsed]) #atlas-selection:not([data-presentation='popover']) {
@@ -1480,12 +1627,12 @@ button.atlas-pickup-thumb {
   .atlas-shell > .sidebar-dock,
   .atlas-shell[data-sidebar-collapsed] > .sidebar-dock {
     width: var(--atlas-sidebar-float-width); height: calc(100% - 24px);
-    pointer-events: none; background: transparent; box-shadow: none;
+    pointer-events: none; background: transparent; box-shadow: none; --atlas-glass-outer: none;
     -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .atlas-shell > .sidebar-dock::before {
     content: ''; position: absolute; inset: 0; border-radius: var(--atlas-glass-radius);
-    background: var(--atlas-glass-panel); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow);
+    background: var(--atlas-glass-panel); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
     -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
     transform: translateX(0); opacity: 1; visibility: visible; pointer-events: none;
   }
@@ -1513,7 +1660,9 @@ button.atlas-pickup-thumb {
   .atlas-shell[data-sidebar-ready][data-sidebar-collapsed] > .sidebar-dock > :is(.sidebar-panel,.atlas-top-title) {
     transition-duration: 160ms, 120ms, 0s; transition-delay: 0s, 0s, 160ms;
   }
-  .atlas-shell[data-sidebar-ready] > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon { transition: transform 160ms cubic-bezier(.23,1,.32,1); }
+  .atlas-shell[data-sidebar-ready] > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon {
+    transition: transform 160ms cubic-bezier(.23,1,.32,1), mask-size 200ms cubic-bezier(.16,1,.3,1), -webkit-mask-size 200ms cubic-bezier(.16,1,.3,1);
+  }
   .atlas-shell:not([data-sidebar-ready]) > .sidebar-dock::before,
   .atlas-shell:not([data-sidebar-ready]) > .sidebar-dock > :is(.sidebar-panel,.atlas-top-title),
   .atlas-shell:not([data-sidebar-ready]) > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon { transition: none; }
@@ -1537,7 +1686,7 @@ button.atlas-pickup-thumb {
     display: flex; align-items: center; justify-content: center; box-sizing: border-box;
     width: 48px; height: 48px; min-width: 48px; min-height: 48px; margin: 0; padding: 12px;
     border: 0; border-radius: 50%; color: var(--atlas-glass-ink); background: var(--atlas-glass-control);
-    pointer-events: auto; box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+    pointer-events: auto; box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow); --atlas-glass-outer: var(--atlas-glass-drop);
   }
   .atlas-shell > .sidebar-dock > .sidebar-toggle {
     position: absolute; inset: max(12px, env(safe-area-inset-top)) auto auto 12px; z-index: 4;
@@ -1547,19 +1696,19 @@ button.atlas-pickup-thumb {
   .atlas-shell > .sidebar-dock > .atlas-mobile-actions {
     position: absolute; top: max(12px, env(safe-area-inset-top)); right: 12px; z-index: 4;
     display: flex; flex-direction: row-reverse; gap: 0; padding: 0; border-radius: 28px;
-    background: var(--atlas-glass-control); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+    background: var(--atlas-glass-control); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow); --atlas-glass-outer: var(--atlas-glass-drop);
     -webkit-backdrop-filter: var(--atlas-glass-control-filter); backdrop-filter: var(--atlas-glass-control-filter);
     visibility: visible; pointer-events: none;
   }
-  .atlas-shell > .sidebar-dock > .atlas-mobile-actions button { background: transparent; box-shadow: none; visibility: visible; }
+  .atlas-shell > .sidebar-dock > .atlas-mobile-actions button { background: transparent; box-shadow: none; --atlas-glass-outer: none; visibility: visible; }
   .atlas-shell > .sidebar-dock > .atlas-mobile-actions svg { width: 23px; height: 23px; }
   .atlas-shell[data-mobile-menu] > .sidebar-dock > :is(.sidebar-toggle, .atlas-mobile-actions) { visibility: visible; pointer-events: none; }
   .atlas-shell[data-mobile-menu] > .sidebar-dock > .sidebar-toggle { pointer-events: auto; }
   .atlas-shell[data-mobile-menu='search'] .atlas-object-browser-button { visibility: hidden !important; pointer-events: none; }
-  .atlas-shell[data-mobile-menu='search'] > .sidebar-dock > .atlas-mobile-actions { z-index: 6; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  .atlas-shell[data-mobile-menu='search'] > .sidebar-dock > .atlas-mobile-actions { z-index: 6; background: transparent; box-shadow: none; --atlas-glass-outer: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
   .atlas-shell > .sidebar-dock > .atlas-mobile-menu-close {
     position: absolute; top: max(12px, env(safe-area-inset-top)); right: 60px; z-index: 7;
-    width: 44px; min-width: 44px; border-radius: 24px; background: transparent; box-shadow: none;
+    width: 44px; min-width: 44px; border-radius: 24px; background: transparent; box-shadow: none; --atlas-glass-outer: none;
   }
   .atlas-shell:not([data-mobile-menu='search']) > .sidebar-dock > .atlas-mobile-menu-close { display: none; }
   .atlas-shell > .sidebar-dock > .atlas-mobile-search-host {
@@ -1569,7 +1718,7 @@ button.atlas-pickup-thumb {
   .atlas-shell[data-mobile-menu='search'] > .sidebar-dock > .atlas-mobile-search-host { display: block; }
   .atlas-mobile-search-material {
     position: absolute; inset: 0 -48px 0 0; z-index: -1; border-radius: 26px;
-    background: var(--atlas-glass-search); box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+    background: var(--atlas-glass-search); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow); --atlas-glass-outer: var(--atlas-glass-drop);
     -webkit-backdrop-filter: var(--atlas-glass-control-filter); backdrop-filter: var(--atlas-glass-control-filter);
     pointer-events: none; transform-origin: right center;
   }
@@ -1588,7 +1737,7 @@ button.atlas-pickup-thumb {
     position: absolute; inset: calc(max(12px, env(safe-area-inset-top)) + 60px) 12px auto;
     width: calc(100% - 24px); max-width: none; margin: 0; border: 0;
     border-radius: var(--atlas-glass-radius); color: var(--ink); background: var(--atlas-glass-panel);
-    box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow);
+    box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
     -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
     pointer-events: auto; overflow: hidden;
   }
@@ -1617,7 +1766,7 @@ button.atlas-pickup-thumb {
   .atlas-shell[data-mobile-search-retained] > .sidebar-dock > .atlas-mobile-search-host { display: block; }
   .atlas-shell[data-mobile-search-retained] .atlas-object-browser-button { visibility: hidden !important; pointer-events: none; }
   .atlas-shell[data-mobile-search-retained] > .sidebar-dock > .atlas-mobile-actions {
-    z-index: 6; background: transparent; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none;
+    z-index: 6; background: transparent; box-shadow: none; --atlas-glass-outer: none; -webkit-backdrop-filter: none; backdrop-filter: none;
   }
   .atlas-shell[data-mobile-search-retained] .atlas-mobile-search-host .atlas-search-field { padding-right: 0; }
   .atlas-shell[data-mobile-search-retained] .atlas-mobile-search-host #atlas-clear-search {
@@ -1634,8 +1783,52 @@ button.atlas-pickup-thumb {
   .atlas-shell #atlas-selection .atlas-route-step-choice:not([aria-current='true']):hover,
   .atlas-shell .atlas-layer-options label:hover { background: var(--atlas-glass-row-hover); }
   .atlas-shell .atlas-browse-result[aria-current]:hover { background: var(--atlas-browse-selected); }
-  .atlas-shell :is(.atlas-tools button, .atlas-mobile-actions button, .sidebar-toggle):hover { background-color: var(--atlas-glass-hover); }
-  .atlas-shell .atlas-sidebar-tabs button:not([aria-selected='true']):hover { background: var(--atlas-glass-row-hover); }
+  /* A soft light follows the pointer over glass buttons, floating, in the
+     sidebar or on the selection card (glass-light.js gives its place). Joined buttons share one piece of
+     glass, so the light lives on the group and crosses the seam. The light is
+     the hover: a glass button keeps its own fill under the pointer. The :where
+     rule positions only glass that no other rule places. */
+  :where(.atlas-shell) :where(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button) { position: relative; }
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button) { isolation: isolate; }
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button)::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(56px circle at var(--atlas-glass-x, 50%) var(--atlas-glass-y, 50%), var(--atlas-glass-glow),
+        color-mix(in srgb, var(--atlas-glass-glow) 27%, transparent) 55%, transparent),
+      radial-gradient(56px circle at var(--atlas-glass-x, 50%) var(--atlas-glass-y, 50%), var(--atlas-glass-light),
+        color-mix(in srgb, var(--atlas-glass-light) 27%, transparent) 55%, transparent);
+    opacity: 0; transition: opacity 140ms ease-out;
+  }
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button):hover::before {
+    opacity: 1; transition-duration: 200ms;
+  }
+  /* The glass's bevel bends the light: glass-refraction.css draws it on lit
+     glass, masked by the bevel, once that glass's images are ready. */
+  /* The light is for glass. A button filled with the accent (the current world,
+     a pressed tool) stays a flat solid colour, and an unavailable step or layer
+     button stays unlit. The Map/Pins tabs are one piece of glass, their track:
+     the light moves on the track, under the selected tab's solid fill. */
+  .atlas-shell :is(.atlas-project-tabs > a[aria-current], .atlas-tools > button[aria-pressed='true'], .atlas-layer-actions button:disabled,
+    #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button:disabled)::before,
+  .atlas-shell :is(.atlas-project-tabs > a[aria-current], .atlas-tools > button[aria-pressed='true'], .atlas-layer-actions button:disabled,
+    #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button:disabled)::after {
+    content: none;
+  }
+  /* The icon under the pointer swells a little. Scaling the drawing inside the
+     SVG, or the size of a mask, redraws the icon each frame, so its strokes stay
+     sharp; scaling the whole element would stretch a cached bitmap instead. The
+     chevron keeps its own transition list, which carries its turn and swell. */
+  .atlas-shell :is(.atlas-tools button, .atlas-mobile-actions button, .sidebar-toggle) > svg :is(path, circle, line, rect, polyline, polygon, ellipse) {
+    transform-box: view-box; transform-origin: 50% 50%; transition: scale 160ms ease-out;
+  }
+  .atlas-shell :is(.atlas-tools button, .atlas-mobile-actions button, .sidebar-toggle):hover > svg :is(path, circle, line, rect, polyline, polygon, ellipse) {
+    scale: 1.1; transition: scale 240ms cubic-bezier(.16, 1, .3, 1);
+  }
+  .atlas-shell > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon,
+  .atlas-shell .atlas-mobile-actions .atlas-object-browser-button::before { -webkit-mask-size: 100%; mask-size: 100%; }
+  .atlas-shell .atlas-mobile-actions .atlas-object-browser-button::before { transition: mask-size 160ms ease-out, -webkit-mask-size 160ms ease-out; }
+  .atlas-shell > .sidebar-dock > .sidebar-toggle:hover > .sidebar-toggle-icon,
+  .atlas-shell .atlas-mobile-actions .atlas-object-browser-button:hover::before { -webkit-mask-size: 110%; mask-size: 110%; }
+  .atlas-shell .atlas-mobile-actions .atlas-object-browser-button:hover::before { transition: mask-size 240ms cubic-bezier(.16, 1, .3, 1), -webkit-mask-size 240ms cubic-bezier(.16, 1, .3, 1); }
   .atlas-shell .atlas-search-field:hover { background: var(--atlas-glass-hover); }
   .atlas-shell .atlas-mobile-search-host .atlas-search-field:hover { background: transparent; }
   .atlas-shell .atlas-mobile-search-host:hover .atlas-mobile-search-material { background: var(--atlas-glass-hover); }
@@ -1643,22 +1836,32 @@ button.atlas-pickup-thumb {
     background: var(--atlas-glass-hover); color: var(--completion-accent);
   }
 }
-/* A light outer ring separates teal focus from dark map artwork. */
+/* A light outer ring separates teal focus from dark map artwork. The collapsed
+   desktop toggle's own glass rule outranks the shared one, so it is named. */
 .atlas-shell :is(.atlas-tools button,.sidebar-toggle,.atlas-mobile-actions button,.atlas-mobile-menu-close):focus-visible,
+.atlas-shell[data-sidebar-collapsed] > .sidebar-dock > .sidebar-toggle:focus-visible,
 .atlas-shell .atlas-mobile-search-host:focus-within .atlas-mobile-search-material { box-shadow: 0 0 0 7px #fff; }
 @media (prefers-reduced-motion: reduce) {
   .atlas-shell :is(.atlas-tools button, .atlas-mobile-actions button, .sidebar-toggle, .atlas-mobile-search-material, .atlas-mobile-search-host *, [data-atlas-filter-symbol]) { transition: none !important; animation: none !important; }
   .atlas-shell > .sidebar-dock::before,
   .atlas-shell > .sidebar-dock > :is(.sidebar-panel,.atlas-top-title),
   .atlas-shell > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon { transition: none !important; }
+  /* The light still shows, without following the pointer or fading. It rests on
+     the centre of the hovered button, so a joined pair still shows which half. */
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button)::before {
+    --atlas-glass-x: var(--atlas-glass-button-x, 50%); --atlas-glass-y: var(--atlas-glass-button-y, 50%); transition: none;
+  }
+  .atlas-shell :is(.atlas-tools button, .atlas-mobile-actions button, .sidebar-toggle) > svg :is(path, circle, line, rect, polyline, polygon, ellipse) { scale: none !important; }
+  .atlas-shell > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon,
+  .atlas-shell .atlas-mobile-actions .atlas-object-browser-button::before { -webkit-mask-size: 100% !important; mask-size: 100% !important; transition: none !important; }
 }
 @media (prefers-reduced-transparency: reduce) {
   .atlas-shell > .sidebar-dock::before { -webkit-backdrop-filter: none; backdrop-filter: none; }
-  .atlas-shell { --atlas-glass-control: #fbfcfa; --atlas-glass-search: #fbfcfa; --atlas-glass-panel: #fbfcfa; --atlas-glass-field: #fff; }
+  .atlas-shell {
+    --atlas-glass-control: var(--atlas-glass-tone); --atlas-glass-search: var(--atlas-glass-tone); --atlas-glass-panel: var(--atlas-glass-tone);
+    --atlas-glass-field: var(--atlas-surface); --atlas-glass-row: var(--atlas-tint); --atlas-glass-track: var(--atlas-field); --atlas-glass-hover: var(--atlas-over);
+  }
   .atlas-shell :is(.sidebar-dock, .sidebar-panel, .sidebar-toggle, .atlas-mobile-actions, .atlas-mobile-search-material, .atlas-mobile-menu-panel, .atlas-tools > button, .atlas-zoom-controls) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .atlas-shell { --atlas-glass-control: #fbfcfa; --atlas-glass-search: #fbfcfa; --atlas-glass-panel: #fbfcfa; --atlas-glass-field: #fff; }
 }
 @media (forced-colors: active) {
   /* The forced palette removes glass shadows and can give both states the same fill. */
@@ -1683,6 +1886,8 @@ button.atlas-pickup-thumb {
   }
   .atlas-shell .atlas-mobile-menu-panel { outline: 1px solid CanvasText; outline-offset: -1px; }
   .atlas-shell .atlas-zoom-controls > button + button { border-inline-start: 1px solid ButtonText; }
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button)::before,
+  .atlas-shell :is(.atlas-tools > button, .atlas-zoom-controls, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs > a, .atlas-sidebar-tabs, .atlas-layer-actions button, #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button)::after { content: none; }
   /* This chevron is a mask painted with a background, which would otherwise become Canvas. */
   .atlas-shell > .sidebar-dock > .sidebar-toggle > .sidebar-toggle-icon {
     forced-color-adjust: none;
@@ -1692,14 +1897,151 @@ button.atlas-pickup-thumb {
   .atlas-shell :is(.quest-check, .atlas-done, .atlas-collected-check):has(> input:is(:checked, :indeterminate)) { background: Highlight; color: HighlightText; }
 }
 
+/* Lit and drawn glass (docs/GLASS.md, "CSS contract").
+
+   Lit: glass the map does not draw shows a fixed rim light, an image over its
+   own fill, and the pointer's light bent by its bevel: the light of
+   glass-controls.css's face glow, masked to the bevel. GlassMarks
+   (glass-marks.js) writes [data-atlas-glass-lit] only together with the
+   images, so there is nothing here until they exist.
+
+   Drawn: while the shell carries [data-atlas-glass-on], the map draws the
+   frost under glass marked [data-atlas-glass] (or under its ::before, marked
+   [data-atlas-glass-part='before']), so the browser's blur comes off it: the
+   only !important here, a pair Safari before 18 needs both halves of, which
+   must beat every glass filter in every state. On refracting glass the map
+   also draws the tint and the rim, so the fill, border and rim image go too;
+   the outer drop shadow stays, a focused button keeps its ring, and solid
+   states keep their own look. Drawn refracting glass stays lit, so its
+   bent pointer light still shows. Flat glass keeps its CSS tint.
+
+   The rim and the bent light replace the inner edge glows and the border; the
+   outer drop shadow stays (--atlas-glass-outer), and so does the focus ring.
+   Solid and unavailable states (the current world, a pressed tool, a disabled
+   step or layer button) keep their own look: every selector leaves them out.
+
+   Later sheets (layer-controls.css, user-pins.css, ...) come after this one, so
+   each rule reaches the specificity of the rules it replaces:
+     tools button        .atlas-shell .atlas-tools > button[lit]:not([aria-pressed='true'])     (0,4,1) > (0,2,1)
+     zoom pair           .atlas-shell .atlas-zoom-controls[lit]                                 (0,3,0) > (0,2,0)
+     phone actions       .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[lit]
+                                                                                            (0,4,0) > (0,3,0); a search, open or kept
+                                                                                            behind filters, takes their glass away
+     sidebar toggle      .atlas-shell > .sidebar-dock > .sidebar-toggle[lit]                    (0,4,0) = collapsed (0,4,0), later
+     search pill         .atlas-shell .atlas-mobile-search-host .atlas-mobile-search-material[lit] (0,4,0) = hover (0,4,0), later
+     world tabs          .atlas-shell .atlas-project-tabs > a[lit]:not([aria-current])          (0,4,1) > (0,3,1)
+     Map/Pins track      .atlas-shell .atlas-sidebar-tabs[lit]                                  (0,3,0) > (0,2,0)
+     layer actions       .atlas-shell .atlas-layer-actions button[lit]:not(:disabled)           (0,4,1) > (0,2,1)
+     card step buttons   .atlas-shell #atlas-selection :is(...) button[lit]:not(:disabled)      (1,4,1) = pressed (1,4,1), later
+   The drawn rules add [data-atlas-glass-on] to the role's own .atlas-shell and
+   [data-atlas-glass='refract'] to the element, one more than each lit rule:
+     tools button (0,5,1), zoom pair (0,4,0), phone actions (0,5,0) (> search (0,4,0)),
+     sidebar toggle (0,5,0) (> collapsed (0,4,0)), search pill (0,5,0) (> hover (0,4,0)).
+   Hosts can set background-color below the lit rule's specificity to keep
+   a tint under the rim, as on Persona's open desktop toggle. The search pill
+   has no pointer light, as before: it sits under the search field.
+
+   The light, like the face glow, is for a fine pointer that hovers: a tap
+   leaves :hover set on touch screens, and glass-controls.css positions and
+   isolates the glass for its lights only there. */
+@media (forced-colors: none) {
+  .atlas-shell .atlas-tools > button[data-atlas-glass-lit]:not([aria-pressed='true']),
+  .atlas-shell .atlas-zoom-controls[data-atlas-glass-lit],
+  .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass-lit],
+  .atlas-shell > .sidebar-dock > .sidebar-toggle[data-atlas-glass-lit],
+  .atlas-shell .atlas-mobile-search-host .atlas-mobile-search-material[data-atlas-glass-lit],
+  .atlas-shell .atlas-project-tabs > a[data-atlas-glass-lit]:not([aria-current]),
+  .atlas-shell .atlas-sidebar-tabs[data-atlas-glass-lit],
+  .atlas-shell .atlas-layer-actions button[data-atlas-glass-lit]:not(:disabled),
+  .atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button[data-atlas-glass-lit]:not(:disabled) {
+    border-color: transparent;
+    background-image: var(--atlas-glass-rim-image); background-size: 100% 100%; background-repeat: no-repeat; background-origin: border-box;
+  }
+  /* The rim replaces the inner glows. Glass whose focus ring is a box-shadow
+     keeps it while focused. */
+  .atlas-shell .atlas-tools > button[data-atlas-glass-lit]:not([aria-pressed='true']):not(:focus-visible),
+  .atlas-shell .atlas-zoom-controls[data-atlas-glass-lit],
+  .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass-lit],
+  .atlas-shell > .sidebar-dock > .sidebar-toggle[data-atlas-glass-lit]:not(:focus-visible),
+  .atlas-shell .atlas-mobile-search-host:not(:focus-within) .atlas-mobile-search-material[data-atlas-glass-lit],
+  .atlas-shell .atlas-project-tabs > a[data-atlas-glass-lit]:not([aria-current]),
+  .atlas-shell .atlas-sidebar-tabs[data-atlas-glass-lit],
+  .atlas-shell .atlas-layer-actions button[data-atlas-glass-lit]:not(:disabled),
+  .atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button[data-atlas-glass-lit]:not(:disabled) {
+    box-shadow: var(--atlas-glass-outer, none);
+  }
+}
+@media (forced-colors: none) {
+  .atlas-shell[data-atlas-glass-on] [data-atlas-glass],
+  .atlas-shell[data-atlas-glass-on] [data-atlas-glass-part='before']::before {
+    -webkit-backdrop-filter: none !important; backdrop-filter: none !important;
+  }
+  .atlas-shell[data-atlas-glass-on] .atlas-tools > button[data-atlas-glass='refract']:not([aria-pressed='true']),
+  .atlas-shell[data-atlas-glass-on] .atlas-zoom-controls[data-atlas-glass='refract'],
+  .atlas-shell[data-atlas-glass-on]:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass='refract'],
+  .atlas-shell[data-atlas-glass-on] > .sidebar-dock > .sidebar-toggle[data-atlas-glass='refract'],
+  .atlas-shell[data-atlas-glass-on] .atlas-mobile-search-host .atlas-mobile-search-material[data-atlas-glass='refract'] {
+    border-color: transparent; background: transparent;
+  }
+  .atlas-shell[data-atlas-glass-on] .atlas-tools > button[data-atlas-glass='refract']:not([aria-pressed='true']):not(:focus-visible),
+  .atlas-shell[data-atlas-glass-on] .atlas-zoom-controls[data-atlas-glass='refract'],
+  .atlas-shell[data-atlas-glass-on]:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass='refract'],
+  .atlas-shell[data-atlas-glass-on] > .sidebar-dock > .sidebar-toggle[data-atlas-glass='refract']:not(:focus-visible),
+  .atlas-shell[data-atlas-glass-on] .atlas-mobile-search-host:not(:focus-within) .atlas-mobile-search-material[data-atlas-glass='refract'] {
+    box-shadow: var(--atlas-glass-outer, none);
+  }
+}
+@media (forced-colors: none) and (hover: hover) and (pointer: fine) {
+  /* The pointer's light, bent by the bevel: brightest where the glass is
+     steepest. It lies under the content, over the face glow, and covers the
+     border box like the rim image. */
+  .atlas-shell .atlas-tools > button[data-atlas-glass-lit]:not([aria-pressed='true'])::after,
+  .atlas-shell .atlas-zoom-controls[data-atlas-glass-lit]::after,
+  .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass-lit]::after,
+  .atlas-shell > .sidebar-dock > .sidebar-toggle[data-atlas-glass-lit]::after,
+  .atlas-shell .atlas-project-tabs > a[data-atlas-glass-lit]:not([aria-current])::after,
+  .atlas-shell .atlas-sidebar-tabs[data-atlas-glass-lit]::after,
+  .atlas-shell .atlas-layer-actions button[data-atlas-glass-lit]:not(:disabled)::after,
+  .atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button[data-atlas-glass-lit]:not(:disabled)::after {
+    content: ''; position: absolute; inset: var(--atlas-glass-bevel-inset, 0); z-index: -1; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(84px circle at var(--atlas-glass-x, 50%) var(--atlas-glass-y, 50%), var(--atlas-glass-refraction), transparent);
+    -webkit-mask: var(--atlas-glass-bevel) 0 0 / 100% 100% no-repeat; mask: var(--atlas-glass-bevel) 0 0 / 100% 100% no-repeat;
+    opacity: 0; transition: opacity 140ms ease-out;
+  }
+  .atlas-shell .atlas-tools > button[data-atlas-glass-lit]:not([aria-pressed='true']):hover::after,
+  .atlas-shell .atlas-zoom-controls[data-atlas-glass-lit]:hover::after,
+  .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass-lit]:hover::after,
+  .atlas-shell > .sidebar-dock > .sidebar-toggle[data-atlas-glass-lit]:hover::after,
+  .atlas-shell .atlas-project-tabs > a[data-atlas-glass-lit]:not([aria-current]):hover::after,
+  .atlas-shell .atlas-sidebar-tabs[data-atlas-glass-lit]:hover::after,
+  .atlas-shell .atlas-layer-actions button[data-atlas-glass-lit]:not(:disabled):hover::after,
+  .atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button[data-atlas-glass-lit]:not(:disabled):hover::after {
+    opacity: 1; transition-duration: 200ms;
+  }
+}
+/* As with the face glow: the light rests on the centre of the hovered button,
+   without following the pointer or fading. */
+@media (forced-colors: none) and (hover: hover) and (pointer: fine) and (prefers-reduced-motion: reduce) {
+  .atlas-shell .atlas-tools > button[data-atlas-glass-lit]:not([aria-pressed='true'])::after,
+  .atlas-shell .atlas-zoom-controls[data-atlas-glass-lit]::after,
+  .atlas-shell:not([data-mobile-menu='search'], [data-mobile-search-retained]) .atlas-mobile-actions[data-atlas-glass-lit]::after,
+  .atlas-shell > .sidebar-dock > .sidebar-toggle[data-atlas-glass-lit]::after,
+  .atlas-shell .atlas-project-tabs > a[data-atlas-glass-lit]:not([aria-current])::after,
+  .atlas-shell .atlas-sidebar-tabs[data-atlas-glass-lit]::after,
+  .atlas-shell .atlas-layer-actions button[data-atlas-glass-lit]:not(:disabled)::after,
+  .atlas-shell #atlas-selection :is(.atlas-step-controls, .atlas-project-route-actions) button[data-atlas-glass-lit]:not(:disabled)::after {
+    --atlas-glass-x: var(--atlas-glass-button-x, 50%); --atlas-glass-y: var(--atlas-glass-button-y, 50%); transition: none;
+  }
+}
+
 /* The original checkbox and its label own interaction/state. These empty
    pseudo-elements are decorative; surface ancestry selects the presentation. */
 .atlas-shell {
   --atlas-layer-accent: var(--ui-accent, #35646e);
-  --atlas-layer-off: #7f8b8a;
+  --atlas-layer-off: var(--atlas-edge, #7f8b8a);
   --atlas-layer-checked: var(--atlas-glass-row, #d2d6d6);
   --atlas-layer-hover: var(--atlas-glass-row-hover, #e3e5e5);
-  --atlas-layer-thumb: #fff;
+  --atlas-layer-thumb: var(--atlas-on-accent, #fff);
 }
 .atlas-shell :is(.atlas-sidebar,.atlas-mobile-menu-panel) .atlas-layer-options > label {
   position: relative; min-width: 0; margin: 0; border: 0; color: var(--atlas-glass-ink, #252820);
@@ -1765,6 +2107,7 @@ button.atlas-pickup-thumb {
   --atlas-layer-pad: 8px; --atlas-layer-switch-width: 36px; --atlas-layer-thumb-size: 16px; --atlas-layer-travel: 14px;
   display: flex; align-items: center; gap: 8px; min-block-size: 48px; padding: 8px var(--atlas-layer-pad);
   border-radius: 12px; background: transparent; font-size: 14px; font-weight: 500; line-height: 1.3;
+  box-shadow: var(--atlas-glass-raised);
 }
 .atlas-shell .atlas-sidebar .atlas-layer-options > label::after {
   content: ''; order: 3; flex: none; inline-size: var(--atlas-layer-switch-width); block-size: 22px;
@@ -1797,17 +2140,17 @@ button.atlas-pickup-thumb {
 .atlas-shell .atlas-mobile-menu-panel .atlas-layer-options > label {
   display: grid; grid-template-columns: 32px minmax(0,1fr); align-content: center;
   min-block-size: 72px; gap: 6px 8px; padding: 12px 10px; border-radius: 12px;
-  background: #f2f4f3; font-weight: 500; line-height: 1.3;
+  background: var(--atlas-glass-field, #f2f4f3); font-weight: 500; line-height: 1.3; box-shadow: var(--atlas-glass-raised);
 }
 .atlas-shell .atlas-mobile-menu-panel .atlas-layer-options > label > .collectible-symbol { inline-size: 32px; min-inline-size: 32px; block-size: 32px; }
 .atlas-shell .atlas-mobile-menu-panel .atlas-layer-options > label > .atlas-layer-label { padding-inline-end: 12px; font-size: 13px; }
 .atlas-shell .atlas-mobile-menu-panel .atlas-layer-options > label::after {
   content: ''; position: absolute; inline-size: 14px; block-size: 14px; inset-inline-end: 7px; inset-block-start: 7px;
-  border: 1.5px solid #74807f; border-radius: 50%; background: transparent;
+  border: 1.5px solid var(--atlas-layer-off); border-radius: 50%; background: transparent;
 }
 .atlas-shell .atlas-mobile-menu-panel .atlas-layer-options > label::before {
   content: ''; position: absolute; z-index: 1; inline-size: 12px; block-size: 12px;
-  inset-inline-end: 8px; inset-block-start: 8px; background: #fff; opacity: 0;
+  inset-inline-end: 8px; inset-block-start: 8px; background: var(--atlas-layer-thumb); opacity: 0;
   transform: none;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 12 4.5 4.5L19 7'/%3E%3C/svg%3E") center/contain no-repeat;
 }
@@ -1819,7 +2162,7 @@ button.atlas-pickup-thumb {
 .atlas-shell :is(.atlas-sidebar,.atlas-mobile-menu-panel) .atlas-layer-options > label:has(> input:disabled) { opacity: .55; cursor: default; }
 @media (hover:hover) and (pointer:fine) {
   .atlas-shell :is(.atlas-sidebar,.atlas-mobile-menu-panel) .atlas-layer-options > label:not(:has(> input:disabled)):hover { background: var(--atlas-layer-hover); }
-  .atlas-shell :is(.atlas-sidebar,.atlas-mobile-menu-panel) .atlas-layer-options > label:has(> input:checked):not(:has(> input:disabled)):hover { background: #c7cccc; }
+  .atlas-shell :is(.atlas-sidebar,.atlas-mobile-menu-panel) .atlas-layer-options > label:has(> input:checked):not(:has(> input:disabled)):hover { background: var(--atlas-selected, #c7cccc); }
 }
 @media (forced-colors:active) {
   .atlas-shell .atlas-group-visibility input { appearance: auto; inline-size: 20px; padding: 0; }
@@ -1846,7 +2189,7 @@ button.atlas-pickup-thumb {
 
 /* Add pin joins the map controls as one more round glass button. */
 .atlas-shell .atlas-tools > .atlas-user-pin-add { width: 48px; height: 48px; }
-.atlas-shell .atlas-tools > .atlas-user-pin-add[aria-pressed='true'] { color: #fff; background: var(--accent); }
+.atlas-shell .atlas-tools > .atlas-user-pin-add[aria-pressed='true'] { color: var(--atlas-on-accent); background: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
   .atlas-shell .atlas-tools > .atlas-user-pin-add[aria-pressed='true']:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
 }
@@ -1860,7 +2203,7 @@ button.atlas-pickup-thumb {
   width: fit-content; max-width: min(36rem, calc(100% - 24px)); margin-inline: auto;
   padding: 6px 6px 6px 18px; border-radius: 26px;
   color: var(--atlas-glass-ink); background: var(--atlas-glass-search);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-shadow);
+  box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-shadow);
   -webkit-backdrop-filter: blur(16px) saturate(1.2); backdrop-filter: blur(16px) saturate(1.2);
 }
 .atlas-shell .atlas-user-pin-bar:not(:has(> button:not([hidden]))) { padding-inline-end: 18px; }
@@ -1880,7 +2223,7 @@ button.atlas-pickup-thumb {
   font-weight: 600; color: var(--atlas-glass-ink); background: var(--atlas-glass-field);
   box-shadow: inset 0 1px 0 var(--atlas-glass-highlight);
 }
-.atlas-shell .atlas-user-pin-bar > .atlas-user-pin-bar-done { color: #fff; background: var(--accent); }
+.atlas-shell .atlas-user-pin-bar > .atlas-user-pin-bar-done { color: var(--atlas-on-accent); background: var(--accent); }
 @media (hover: hover) and (pointer: fine) {
   .atlas-shell .atlas-user-pin-bar > .atlas-user-pin-bar-cancel:hover { background: var(--atlas-glass-hover); }
   .atlas-shell .atlas-user-pin-bar > .atlas-user-pin-bar-done:hover { background: color-mix(in srgb, var(--accent) 86%, #000); }
@@ -2137,7 +2480,7 @@ button.atlas-pickup-thumb {
 @container atlas-user-pin-prompt (max-width: 17.5rem) {
   .atlas-user-pin-prompt-actions { flex-direction: column; align-items: stretch; }
 }
-.atlas-user-pin-prompt-actions button[data-user-pin-prompt='keep'] { border-color: var(--accent, #7c332a); color: #fff; background: var(--accent, #7c332a); }
+.atlas-user-pin-prompt-actions button[data-user-pin-prompt='keep'] { border-color: var(--accent, #7c332a); color: var(--atlas-on-accent, #fff); background: var(--accent, #7c332a); }
 .atlas-user-pin-prompt :focus-visible { outline: 2px solid var(--accent, #7c332a); outline-offset: 3px; }
 .atlas-user-pin-prompt [hidden] { display: none !important; }
 

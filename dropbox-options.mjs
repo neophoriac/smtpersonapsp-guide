@@ -9,13 +9,13 @@ export function folderValue(input){
 
 // The form owns the pending choice. Persist only the settings returned by
 // the reader after the session has accepted the new connection.
-export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
+export function bindDropboxOptions(page,signal,{redraw,reset,message}){
   const one=selector=>page.querySelector(selector);
   const options=one('.dropbox-options'),remember=one('[data-remember-dropbox]');
   const quick=one('[data-quick-dropbox]'),setup=one('#dropbox-setup'),copy=one('[data-dropbox-copy]');
   const method=one('.dropbox-method'),manual=one('[data-code-dropbox]'),registered=one('[data-dropbox-registered]');
   const row=one('.dropbox-saved'),status=one('[data-dropbox-status]'),warning=row.querySelector('[role=alert]');
-  const again=one('[data-dropbox-resume]'),forget=one('[data-dropbox-forget]');
+  const forget=one('[data-dropbox-forget]');
   const auto=one('[data-dropbox-auto]'),autoHint=one('#dropbox-auto-hint');
   const submit=one('[data-cloud-submit]');
   const supported=globalThis.isSecureContext&&typeof BroadcastChannel==='function';
@@ -60,21 +60,22 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
       message(next==='key'?keyHint:folderHint);
     }
   }
-  function edit(){
+  function edit(retry){
+    const setup=retry||saved;
     const appKey=one('[data-field=appKey]'),path=one('[data-field=path]');
-    appKey.value=saved?.appKey||'';
-    path.value=saved?.path??'';
-    remember.checked=!!saved;
-    registered.checked=false;
-    quick.checked=supported&&!!saved?.quick;
-    manual.checked=!!saved&&!quick.checked;
+    appKey.value=setup?.appKey||'';
+    path.value=setup?.path??'';
+    remember.checked=retry?.remember??!!saved;
+    registered.checked=!!retry?.quick;
+    quick.checked=supported&&!!setup?.quick;
+    manual.checked=!!setup&&!quick.checked;
     copy.textContent='Copy URL';
     appKey.addEventListener('input',()=>{
       registered.checked=manual.checked=quick.checked=false;
       if(stage!=='key')show('key');
     });
     path.addEventListener('input',()=>{if(stage!=='folder')show('folder');});
-    show(saved?'method':'key');
+    show(setup?'method':'key');
   }
   // Only a completed method selection may start OAuth, even when Enter
   // submits the form while the corresponding button is hidden.
@@ -119,16 +120,14 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
   }
   function draw(mode,busy,connected){
     const attached=connected?.remote==='dropbox';
-    row.hidden=(!saved&&warning.hidden)||!(mode==='dropbox'||(!connected&&mode==='local'));
+    row.hidden=mode!=='dropbox'||(!saved&&warning.hidden);
     status.textContent=!saved?'':attached?'Dropbox settings saved in this browser':'Dropbox · App key and folder saved';
-    again.hidden=!saved||attached||mode==='dropbox';
-    again.textContent=saved?.quick&&supported?'Sign in to Dropbox':'Continue with Dropbox';
     forget.hidden=!saved;
     auto.parentElement.hidden=!supported||!saved?.quick||mode!=='dropbox';
     auto.checked=!!saved?.reconnect;
     auto.disabled=busy;
     autoHint.hidden=auto.parentElement.hidden||!auto.checked;
-    again.disabled=forget.disabled=remember.disabled=quick.disabled=manual.disabled=registered.disabled=busy;
+    forget.disabled=remember.disabled=quick.disabled=manual.disabled=registered.disabled=busy;
   }
   auto.addEventListener('change',()=>{
     if(!saved?.quick)return;
@@ -157,7 +156,6 @@ export function bindDropboxOptions(page,signal,{resume,redraw,reset,message}){
     }
     redraw();
   }
-  again.addEventListener('click',()=>resume(saved?.quick&&supported),{signal});
   forget.addEventListener('click',()=>{
     save(null,false);
     if(!saved)reset();
