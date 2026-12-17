@@ -1,6 +1,41 @@
 import {setupSidebar} from './atlas.mjs';
 import {guideDock} from './sidebar.js';
 
+// Like Kenzan's arrow, but the article pane scrolls independently of the window.
+function mountScrollTop(guide,signal) {
+  const button=document.createElement('button');
+  button.type='button';
+  button.className='guide-scroll-top';
+  button.title='Scroll to top';
+  button.setAttribute('aria-label',button.title);
+  button.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7M12 7v13M5 3h14"/></svg>';
+  // Disable interaction immediately while CSS finishes fading the arrow.
+  button.inert=true;
+  guide.append(button);
+
+  let frame;
+  function update(){
+    frame=undefined;
+    const hide=guide.scrollTop<Math.max(480,guide.clientHeight*.8);
+    if(button.inert!==hide)button.inert=hide;
+  }
+  function schedule(){
+    if(frame===undefined)frame=requestAnimationFrame(update);
+  }
+  button.addEventListener('click',()=>{
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+    guide.scrollTo({top:0,behavior:reduced?'instant':'smooth'});
+    guide.querySelector('article[data-page]:not([hidden]) h1')?.focus({preventScroll:true});
+  },{signal});
+  guide.addEventListener('scroll',schedule,{passive:true,signal});
+  window.addEventListener('resize',schedule,{signal});
+  signal.addEventListener('abort',()=>{
+    if(frame!==undefined)cancelAnimationFrame(frame);
+    button.remove();
+  },{once:true});
+  schedule();
+}
+
 // The Guide's own view. As in the Kenzan guide, the Guide and the map take
 // turns: app.js unmounts the Atlas project before showing this view and mounts
 // it again after hiding the view, so only one of them is in the page at a time.
@@ -54,6 +89,14 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
     lifetime=new AbortController();
     sidebarState.mobileOpen=false;
     setupSidebar(layout,false,undefined,lifetime.signal,sidebarState);
+    mountScrollTop(guide,lifetime.signal);
+    const flight = new URLSearchParams(location.search).get('flight');
+    if (flight === '1' || flight === 'preview') {
+      const {signal} = lifetime;
+      import('./butterfly-flight.mjs').then(({previewFlight}) => {
+        if (!signal.aborted) previewFlight(guide,signal,flight === '1');
+      });
+    }
     margins.observe(guide);
     scrollers.forEach((node,index)=>{node.scrollTop=scrolls[index]??0;});
   }

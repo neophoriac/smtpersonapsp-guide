@@ -38,40 +38,11 @@ export function specialTrap(entry,world,wanted){
   if(wanted!=='allBoxes'&&(result.group==='claimed')!==(wanted==='opened'))return;
   return rewardRow(entry);
 }
-function reviewRow({rule,result,source}){
-  const row=node('div',null,'reward-question');
-  const prompt=(source.history?w[source.history]+' · ':'')+w[rule.question];
-  row.setAttribute('role','group');
-  row.setAttribute('aria-label',prompt);
-  row.append(node('strong',prompt));
-  const actions=node('div',null,'save-actions');
-  function add(text,value){
-    const button=node('button',text,'save-btn');
-    button.type='button';
-    button.dataset.review=rule.id;
-    if(source.history)button.dataset.history=source.history;
-    button.dataset.response=value;
-    actions.append(button);
-  }
-  if(result.answer!==undefined){
-    actions.append(node('span',label(rule,result)));
-    add(w.change,'change');
-  }else if(rule.limit>1){
-    for(let n=0;n<=rule.limit;n++)add(n,n);
-  }else{
-    add(w.yes,1);
-    add(w.no,0);
-  }
-  row.append(actions);
-  return row;
-}
-export function setupRewards(guide,page,session,signal){
-  const history=page.querySelector('[data-answer-history]');
+export function setupRewards(page,session,signal){
   const total=page.querySelector('[data-reward-totals]');
   const target=page.querySelector('[data-reward-list]');
   const filter=page.querySelector('[data-reward-filter]');
   const world=page.querySelector('[data-reward-world]');
-  const chip=guide.querySelector('.reward-count');
   let rows=[];
   function list(){
     const open=new Set([...target.querySelectorAll('details[open]')].map(el=>el.dataset.rewardGroup));
@@ -97,22 +68,6 @@ export function setupRewards(guide,page,session,signal){
   }
   function draw(view){
     rows=view.rewards.filter(r=>!r.rule.trap);
-    const pending=rows.filter(r=>r.result.group==='need');
-    const active=view.currentRewards.filter(r=>r.result.group==='need');
-    const answered=rows.filter(r=>r.result.answer!==undefined);
-    chip.hidden=!active.length;
-    chip.textContent=active.length||'';
-    for(const location of guide.querySelectorAll('[data-questions]')){
-      const questions=location.closest('#story-panel')?active:pending;
-      location.hidden=!questions.length;
-      location.replaceChildren();
-      if(!questions.length)continue;
-      location.append(node(location.closest('#story-panel')?'strong':'h2',w.review),node('p',w.reason));
-      for(const entry of questions)location.append(reviewRow(entry));
-    }
-    history.hidden=!answered.length;
-    if(!answered.length)history.open=false;
-    history.querySelector('div').replaceChildren(...answered.map(reviewRow));
     total.replaceChildren();
     for(const key of ['claimed','missed','unknown','excluded','need']){
       const count=rows.filter(r=>r.result.group===key).length;
@@ -124,17 +79,5 @@ export function setupRewards(guide,page,session,signal){
     list();
   }
   for(const select of [filter,world])select.addEventListener('change',list,{signal});
-  guide.addEventListener('click',e=>{
-    const button=e.target.closest('button[data-review]');
-    if(!button)return;
-    const container=button.closest('#story-panel')||page;
-    const {review,response}=button.dataset;
-    const change=response==='change';
-    session.answer(review,change?null:Number(response),button.dataset.history);
-    const next=change?page.querySelector('[data-questions] [data-review="'+review+'"]'):
-      container.querySelector('[data-questions] [data-review]');
-    const fallback=container===page?history.querySelector('summary'):container.querySelector('#story-objective');
-    (next||fallback).focus();
-  },{signal});
   return draw;
 }

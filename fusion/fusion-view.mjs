@@ -2,6 +2,7 @@
 // Calculations come from fusion-engine.mjs, marks from fusion-marks.mjs; the two long lists scroll
 // through roving-list.mjs (the Kenzan guide's windowed list). This module only reads results.
 import {createEngine,STAT_KEYS} from './fusion-engine.mjs';
+import {fusionPercent as pct} from './odds.mjs';
 import {LEGEND,mark,prohibited,fusionKey} from './fusion-marks.mjs';
 import {createRovingList} from './roving-list.mjs';
 
@@ -49,7 +50,6 @@ export function setupFusion(root,signal,observeSlot){
   const CARD_TYPES=[null,'element','force','dark','light'];
   const cardType=c=>W.types[CARD_TYPES[F.raceType[c.raceId-1]]];
   const skillName=id=>F.skills[id]?.name??'?';
-  const pct=(n,d)=>{const v=100*n/d;return (v<1?'under 1':v%1?v.toFixed(1).replace(/\.0$/,''):v)+' %';};
 
   // Left pane: Personas or cards, each with its order and Type, as the game lists a hand.
   const PERSONAS=[...D.personas].sort((x,y)=>x.arcanaId-y.arcanaId||x.level-y.level);

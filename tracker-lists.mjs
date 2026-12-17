@@ -27,6 +27,17 @@ function projectRewards(data,scope){
     return {rule,source,result,done:result.group==='claimed'};
   });
 }
+function projectActivities(data,scope,rules){
+  const activities=new Map();
+  for(const a of data.activities){
+    if(!scope.activity(a))continue;
+    const owner=a.id==='alice'&&scope.branches.short?'snow':eventRoute(a);
+    const source=scope.source(owner,s=>finishedActivity(a.id,activityProgress(a,s,rules)));
+    const progress=activityProgress(a,source,rules,scope.route||scope.both?scope.step:null);
+    activities.set(a.id,{source,progress,done:finishedActivity(a.id,progress)});
+  }
+  return activities;
+}
 // Keep original indices for profile records so filtering cannot relabel movies.
 export function trackerView(data,state,both=false){
   const scope=routeScope(state,both);
@@ -36,17 +47,11 @@ export function trackerView(data,state,both=false){
     return {entry,source,done:boxOpened(entry,source)};
   });
   const rewards=projectRewards(data,scope);
-  // The story chip concerns this slot, even if a shared reward was already
-  // confirmed on the other route and the combined checklist shows it done.
-  const currentRewards=both?projectRewards(data,routeScope(state)):rewards;
-  const activities=new Map();
-  for(const a of data.activities){
-    if(!scope.activity(a))continue;
-    const owner=a.id==='alice'&&scope.branches.short?'snow':eventRoute(a);
-    const source=scope.source(owner,s=>finishedActivity(a.id,activityProgress(a,s,rules)));
-    const progress=activityProgress(a,source,rules,scope.route||both?scope.step:null);
-    activities.set(a.id,{source,progress,done:finishedActivity(a.id,progress)});
-  }
+  const activities=projectActivities(data,scope,rules);
+  // The Story chip always describes the current slot, even in Both routes.
+  const current=both?routeScope(state):scope;
+  const currentRewards=both?projectRewards(data,current):rewards;
+  const currentActivities=both?projectActivities(data,current,rules):activities;
   const list=(id,flags,available=true,indices=null)=>({
     id,name:listNames[id],flags,total:flags.length,available,indices,
     done:available?flags.filter(Boolean).length:0
@@ -78,7 +83,7 @@ export function trackerView(data,state,both=false){
   lists.push(bank('spellCards',scope.runs.map(s=>s.data),scope.card),
     bank('movies',[system],scope.movie),
     bank('routes',[system],i=>scope.available(i===0?'sebec':'snow')));
-  return {scope,lists,objects,rewards,currentRewards,activities,bosses,avatar:scope.runs.some(s=>s.data?.avatarAwarded)};
+  return {scope,lists,objects,rewards,currentRewards,activities,currentActivities,bosses,avatar:scope.runs.some(s=>s.data?.avatarAwarded)};
 }
 export const completionLists=(data,state,both)=>trackerView(data,state,both).lists;
 

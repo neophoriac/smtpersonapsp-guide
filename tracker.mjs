@@ -7,11 +7,11 @@ import {bindSources,drawSources,drawSyncTimes} from './tracker-sources.mjs';
 import {setupOptional} from './optional.mjs';
 import {node,link,mapLink} from './tracker-dom.mjs';
 import {setupRewards,rewardBadge,specialTrap} from './reward-view.mjs';
+import {setupReview} from './tracker-review.mjs';
 import {boxKey,marked} from './collection-state.mjs';
 import {createMapProgress} from './map-progress.mjs';
 import {renderCollection,rememberCollectionFocus} from './collection-controls.mjs';
 import {setupParty} from './party.mjs';
-import {trackWalk} from './progress.js';
 
 const {w,points,members,milestones,locations,objects,pinBits,towers,shards,recruits}=data;
 function clock(seconds){
@@ -217,9 +217,9 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     until.addEventListener('abort',()=>slotListeners.delete(listener),{once:true});
   }
   const progress=createMapProgress(data,session);
-  const drawRewards=page&&setupRewards(guide,page,session,signal);
+  const drawRewards=page&&setupRewards(page,session,signal);
+  const drawReview=page&&setupReview(guide,page,session,w,signal);
   const drawOptional=page&&setupOptional(guide,session,data,signal);
-  const drawWalk=page&&trackWalk(guide,signal,session);
   const drawParty=setupParty(guide,members);
   const board=page&&setupBoard(page,data,signal,()=>{
     draw(session.snapshot(),'layout');
@@ -274,7 +274,7 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     if(changed){
       drawRewards?.(view);
       drawOptional?.(state,view);
-      drawWalk?.(state);
+      drawReview?.(view);
     }
     if(changed)drawParty?.(state);
     if(!page){previous=state;return;}

@@ -1,6 +1,7 @@
 import {activityProgress,countRows} from './optional-state.mjs';
 
 const labels={
+  defeated:'Defeated',undefeated:'Not defeated',
   unknown:'Not recorded', manual:'Manual check',recorded:'Recorded in save',visited:'Visit confirmed by shard',
   route:'Other route',party:'Different party',missed:'Missed',past:'Window closed · manual check',
   late:'Late attempt recorded',attempt:'Attempt recorded',access:'Access unlocked · confirm passage',
@@ -8,6 +9,16 @@ const labels={
   prior:'Won on an earlier visit',inferred:'Inferred from save',
   paid:'Won · reward collected',won:'Won · return to the room',opened:'Won · passage open',
 };
+function stepLabel(step,row,loaded){
+  if(step.proof==='alice'){
+    if(row.manual)return row.done?'Marked done':'Marked incomplete';
+    return row.status==='unknown'?'Needs numbered save':labels[row.status];
+  }
+  const source=loaded?labels[row.status]:'';
+  if(!row.manual)return source;
+  if(row.status==='past')return row.done?'Confirmed by you':'Skipped by you';
+  return source&&source!=='Manual check'?'Manual · '+source:'Manual';
+}
 // A view on another guide page names the steps it covers. It shows read-only
 // ticks for the rows it has and counts only those steps. Full views show,
 // mark and count every step.
@@ -44,8 +55,7 @@ function connect(root,activity,session,signal){
       reset.textContent=loaded?'Use save':'Reset';
       li.dataset.done=row.done;
       li.dataset.state=row.status;
-      const source=loaded?labels[row.status]:'';
-      status.textContent=row.manual?['Manual',source==='Manual check'?'':source].filter(Boolean).join(' · '):source;
+      status.textContent=stepLabel(step,row,loaded);
       status.hidden=!status.textContent;
     };
   });

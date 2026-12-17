@@ -99,8 +99,8 @@
 }
 :is(.tracked-box,.reward-row) a { display:flex; align-items:center; min-height:44px; }
 .reward-count {
-  flex:none; display:grid; place-items:center; min-width:1.45rem; height:1.45rem;
-  background:var(--plum); color:var(--field); border-radius:50%; font-weight:700; font-size:.94rem;
+  flex:none; display:grid; place-items:center; min-width:1.45rem; height:1.45rem; padding-inline:.3em;
+  background:var(--plum); color:var(--field); border-radius:2rem; font-weight:700; font-size:.94rem;
 }
 #guide [data-questions] { margin-top:1.35rem; padding:1rem 1.2rem; background:var(--nav); border-radius:14px; }
 #guide [data-questions] h2 { font:400 1.65rem/1.26 var(--display-font); margin:0; }
@@ -114,6 +114,8 @@
 .reward-question>strong { flex:1 1 19rem; font-size:1rem; line-height:1.45; }
 #guide .reward-question .save-actions { margin:0; gap:.45rem; }
 #guide .reward-question .save-btn { min-width:44px; }
+#guide [data-review-more] { margin-top:.85rem; }
+#guide .reward-question .save-btn:focus-visible { outline-offset:2px; }
 #guide .reward-question .save-actions span { color:var(--plum); font-weight:700; }
 #guide [data-reward-totals] { display:flex; flex-wrap:wrap; gap:.5rem 1.2rem; color:var(--soft); }
 #guide [data-reward-totals] strong { color:var(--plum); font-variant-numeric:tabular-nums; }
@@ -167,6 +169,13 @@
   #guide .guide-search-clear { max-inline-size:44px; max-block-size:44px; padding:min(.3rem,8px); }
 }
 @container guide-topbar (width < 23rem) {
+  /* A two-digit count can leave room for only one letter of a checkpoint. */
+  #guide .story-control:has(.reward-count:not([hidden])) { max-width:none; flex:none; }
+  #guide .story-chip:has(.reward-count:not([hidden])) { padding-inline:5px; }
+  #guide .story-chip:has(.reward-count:not([hidden])) .story-prefix {
+    display:block; font-weight:700; color:var(--plum);
+  }
+  #guide .story-chip:has(.reward-count:not([hidden])) :is(svg,.story-short) { display:none; }
   #guide .guide-search-input:has(input:not(:placeholder-shown)) > svg { display:none; }
 }
 /* Leave room for enlarged query text and Clear on the smallest phones. */

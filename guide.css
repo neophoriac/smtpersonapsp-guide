@@ -1,3 +1,12 @@
+.guide-flutter {
+  position:fixed; inset:0; overflow:clip; pointer-events:none; z-index:1000;
+}
+.guide-flutter > div {
+  position:absolute; top:0; left:0; width:216px; height:216px; translate:-50% -50%;
+  background:no-repeat url("assets/butterfly-flutter.webp");
+  filter:brightness(1.63) saturate(1.13) drop-shadow(0 0 7px #c08affbc);
+}
+[data-guide-theme="light"] .guide-flutter > div { filter:drop-shadow(0 1px 5px #8143b961); }
 @font-face { font-family:"Source Sans 3"; font-weight:200 900; font-display:swap; src:url("assets/SourceSans3VF-Upright.woff2") format("woff2"); }
 @font-face { font-family:"Mikage Round"; font-weight:400; font-display:swap; src:url("assets/MikageRound-Regular.woff2") format("woff2"); }
 @font-face { font-family:Huninn; font-style:normal; font-weight:400; font-display:swap; src:url("assets/Huninn.woff2") format("woff2"); }
@@ -224,6 +233,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #map-view .atlas-selection-photo img { object-fit:contain; }
 #map-view .atlas-selection-links { flex-wrap:wrap; }
 #guide {
+  --scroll-top-clearance:calc(44px + 1.5rem + env(safe-area-inset-bottom));
   --guide-wide:88rem;
   --guide-detail:74rem;
   --reading-width:46.5rem;
@@ -261,12 +271,32 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .atlas-shell[data-sidebar-collapsed] #guide { padding-left:68px; }
 }
 #guide .sr-only { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#guide .guide-scroll-top {
+  position:fixed; z-index:35;
+  right:calc(1rem + env(safe-area-inset-right)); bottom:calc(1rem + env(safe-area-inset-bottom));
+  display:grid; place-items:center; width:44px; height:44px; padding:0;
+  border:0; border-radius:10px; color:var(--ink); background:var(--nav);
+  box-shadow:0 .25rem .75rem var(--overlay-shadow); cursor:pointer;
+}
+#guide .guide-scroll-top[inert] { opacity:0; visibility:hidden; pointer-events:none; }
+@media (prefers-reduced-motion:no-preference) {
+  #guide .guide-scroll-top { transition:opacity 160ms ease-out, visibility 160ms; }
+}
+#guide .guide-scroll-top:is(:hover,:focus-visible,:active) { background:var(--tint); color:var(--plum); }
+#guide .guide-scroll-top:focus-visible { outline:2px solid var(--plum); outline-offset:2px; }
+@media (max-width:48rem) {
+  .atlas-shell:not([data-sidebar-collapsed]) #guide .guide-scroll-top { display:none; }
+}
+@media print { #guide .guide-scroll-top { display:none; } }
 #guide a { color:var(--plum); }
 /* Reserve space above article stops only. Scroller padding would also move
    the article when revealing a control in the sticky bar itself. */
 #guide article :where(a,button,input,select,textarea,summary,[tabindex],[contenteditable]) {
   scroll-margin-top:var(--guide-bar-clearance,0px);
+  scroll-margin-bottom:var(--scroll-top-clearance);
 }
+/* Leave the last line clear of the arrow when there is no outer margin. */
+#guide:not([data-margin-art]) > article:not(.fz) { padding-bottom:var(--scroll-top-clearance); }
 #guide summary { color:var(--plum); font-weight:650; cursor:pointer; padding-block:.5rem; }
 /* Use one measure for the entire article. A ch width would grow again on
    larger introductory text. Data browsers opt into wider layouts separately. */
@@ -340,14 +370,10 @@ a { color:var(--plum); text-underline-offset:.18em; }
   margin-block:.5rem 1.25rem;
 }
 #guide .moves li { padding-block:.45rem; }
-#guide .on-map, .done { display:inline-flex; min-height:44px; align-items:center; gap:.4rem; font-size:1rem; }
-.done { cursor:pointer; margin-left:1.1rem; }
-.done input { width:1.1rem; height:1.1rem; }
-[data-walk-reset] { margin-inline-start:.85rem; }
+#guide .on-map { display:inline-flex; min-height:44px; align-items:center; font-size:1rem; }
 #guide .back, #guide .crumb { display:inline-block; padding-block:.8rem; font-weight:600; }
 #guide .back { margin-top:1rem; }
 #guide .crumb { margin-bottom:1.5rem; text-decoration:none; }
-#progress-note { font-size:1rem; color:var(--soft); }
 #guide article[data-page=guide] { padding:0 0 3rem; max-width:none; }
 .guide-cover {
   display:flex; flex-direction:column; justify-content:center;

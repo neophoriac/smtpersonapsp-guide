@@ -1,12 +1,14 @@
 import {mountAtlasProject,atlasLinkParams} from './atlas.mjs';
 import {decorateSidebar,updateSidebar,listenSidebar,collapseOnPhone,trackerShortcut,setupPartyShortcut} from './sidebar.js';
 import {createGuideView} from './guide-view.js';
+import {scheduleFlutter} from './guide-flutter.mjs';
 import {createReadingPlace} from './reading-place.js';
 import {setupStores} from './stores.js';
 import {setupInventory,revealInventory} from './inventory.js';
 import {setupCharacters} from './characters.js';
 import {setupSkills,openSkill} from './skills.js';
 import {setupDemons} from './demons.js';
+import {setupContactReplies} from './contact-replies.js';
 import {setupStats} from './stats-calc.js';
 import {setupPersonas,setupPersonaPage,setupDemonFusion} from './personas.js';
 import {setupConversations} from './conversations.js';
@@ -64,7 +66,7 @@ let openStores,characters;
 // #negotiation/ref and #negotiation-key/ref open a Demon Negotiation page at a section, from a demon page.
 // #stats-key/ref opens a Stats and Growth page at a section, such as the points calculator.
 // #igor/ref opens Igor's Advice at one of his topics, from the page's own topic list.
-const referenceHash=/^#(skills|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
+const referenceHash=/^#(skills|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
 // #demons/slug/tab and #personas/slug/tab open a demon or Persona page on one of its tabs (page-tabs.js).
 // The page's own address shows its main tab.
 const tabHash=/^#((?:demons|personas)\/[^/]+)\/([^/]+)$/;
@@ -189,6 +191,13 @@ function showArticle({focus=false,restore=true}={}) {
   if(page.dataset.page.startsWith('items-')) setupInventory(page,lifetime.signal);
   if(page.dataset.page==='characters') characters??=setupCharacters(page,lifetime.signal);
   if(page.dataset.page==='skills') setupSkills(page,lifetime.signal);
+  if(page.dataset.page==='statuses'){
+    // Keep the addressed row visible even if focus leaves the tab or Back
+    // restores a reading position instead of calling openReference again.
+    for(const row of page.querySelectorAll('[data-section]')){
+      row.toggleAttribute('data-addressed',location.hash==='#statuses/'+row.dataset.section);
+    }
+  }
   if(page.dataset.page==='demons') setupDemons(page,lifetime.signal);
   if(page.dataset.page==='personas') setupPersonas(page,lifetime.signal);
   if(page.dataset.page==='fusion'){
@@ -200,7 +209,10 @@ function showArticle({focus=false,restore=true}={}) {
   }
   if(page.dataset.page==='stats'||page.dataset.page.startsWith('stats-')) setupStats(page,lifetime.signal);
   if(page.dataset.page.startsWith('personas/')) setupPersonaPage(page,lifetime.signal);
-  if(page.dataset.page.startsWith('demons/')) setupDemonFusion(page,lifetime.signal);
+  if(page.dataset.page.startsWith('demons/')){
+    setupDemonFusion(page,lifetime.signal);
+    setupContactReplies(page,lifetime.signal);
+  }
   const restored=restore && place.restore(focus);
   if(!restored) openReference(page,focus);
   updateSidebar(guideView.layout,page.dataset.page,lastMap,arriving);
@@ -251,7 +263,7 @@ function openReference(page,focus) {
     if(member)focusReference(page,member,lifetime.signal);
     else page.querySelector('h1').focus({preventScroll:true});
   }
-  if(/^(casino|negotiation|stats|igor$)/.test(page.dataset.page)&&referenceHash.test(location.hash)){
+  if(/^(casino|negotiation|stats|statuses$|igor$)/.test(page.dataset.page)&&referenceHash.test(location.hash)){
     const ref=location.hash.split('/')[1];
     const target=Array.from(page.querySelectorAll('[data-section]')).find(el=>el.dataset.section===ref);
     if(target)focusReference(page,target,lifetime.signal);
@@ -461,5 +473,11 @@ if(hasPage(pageKey())) showArticle({focus:true});
 else if(!redirectShop()) {
   mountMap();
   showMapShell();
+}
+// One flight schedule for this document, independent of article and map navigation.
+// Comparison frames and the old interactive flight study supply their own.
+const flightStudy = new URLSearchParams(location.search).get('flight');
+if (guide && window.top === window && !['1','preview'].includes(flightStudy)) {
+  scheduleFlutter(lifetime.signal);
 }
 window.addEventListener('pagehide',e=>{ if(!e.persisted) lifetime.abort(); },events);

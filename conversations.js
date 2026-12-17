@@ -30,17 +30,20 @@ function section(label,style){
   return group;
 }
 
-// A script can have shared replies and conditional paths. Keep each variant
-// distinct, without claiming that the whole list happens on a single visit.
+// The game can change its answer on a second interaction without a room exit.
+// Keep those lines separate from the responses to the player's choices.
 function transcript(voice){
   const group=element('div','talk-pages');
+  const first=voice.pages[0].branch;
+  const extra=voice.pages.filter(p=>p.branch!==first&&!p.repeat);
+  const label=extra.every(p=>p.replyTo)?L.replies:extra.some(p=>p.replyTo)?L.mixed:L.conditions;
   let stream=group,other,reply,branch,speaker;
   for(const page of voice.pages){
-    if(branch!=null&&page.branch!==branch&&!other){
-      other=section(L.alt,'talk-other');
-      group.append(other);
-    }
     if(branch!==page.branch||page.replyTo!==reply){
+      if(page.branch!==first&&(!other||page.repeat)){
+        other=section(page.repeat?L.again:label,'talk-other');
+        group.append(other);
+      }
       stream=element('div','talk-part');
       (other||group).append(stream);
       branch=page.branch;
@@ -174,14 +177,16 @@ export function setupConversations(host,signal){
     open(room,params.get('pin'));
   },{signal,capture:true});
   // Also support copied links and opening a conversation in another tab.
-  function readHash(){
-    const params=new URLSearchParams(location.hash.slice(1));
+  function readHash(hash){
+    const params=new URLSearchParams(hash.slice(1));
     const room=rooms[params.get('talk')];
     if(room&&room.world===params.get('map'))open(room,params.get('pin'));
     else if(dialog.open)dismiss();
   }
-  window.addEventListener('hashchange',readHash,{signal});
-  queueMicrotask(()=>{if(!signal.aborted)readHash();});
+  // Map startup normalizes the URL to the selected pin before this task runs.
+  const initialHash=location.hash;
+  window.addEventListener('hashchange',()=>readHash(location.hash),{signal});
+  queueMicrotask(()=>{if(!signal.aborted)readHash(initialHash);});
   signal.addEventListener('abort',()=>{if(dialog.open)dismiss();dialog.remove();},{once:true});
   return {attachRoster};
 }

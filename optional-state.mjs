@@ -17,6 +17,12 @@ function readStep(activity,step,save,rewards){
     return status==='excluded'?'party':status==='claimed'?'recorded':status;
   }
   if(hit(step.evidence))return 'visited';
+  // Alice has a persistent defeat bit. Older snapshots may lack the bit
+  // entirely, which is different from reading a zero in a numbered save.
+  if(step.proof==='alice'){
+    const defeated=save.evidence?.alice;
+    return typeof defeated==='boolean'?(defeated?'defeated':'undefeated'):'unknown';
+  }
   if(step.proof&&save.evidence?.[step.proof])return conditional.has(step.proof)?'inferred':'recorded';
   if(step.bit!=null?hasBit(save.pickups,step.bit):hit(step.done)){
     if(step.payout)return hit(rewards.get(step.payout).done)?'paid':'won';
@@ -34,7 +40,7 @@ function readStep(activity,step,save,rewards){
   if(step.repeat)return 'visit';
   return step.done==null&&step.bit==null?'manual':'unknown';
 }
-const positive=new Set(['recorded','paid','opened','won','attempt','victory','visited','inferred','prior']);
+const positive=new Set(['recorded','defeated','paid','opened','won','attempt','victory','visited','inferred','prior']);
 // Hidden rows, and rows for another route or party, count only when marked by
 // hand. A page that shows some of the steps counts that part the same way.
 export function countRows(rows){
