@@ -1,0 +1,96 @@
+/* The Guide keeps one reading column. Header controls wrap independently
+   of the two-column lists so prices and gem pairs stay beside their items. */
+/* Deep links do their own alignment when the two guide fonts finish loading. */
+#guide [data-page="stores"] { overflow-wrap:anywhere; overflow-anchor:none; }
+.store-filter { margin:1.5rem 0 .75rem; }
+.store-filter label { display:block; font-size:1rem; font-weight:650; margin-bottom:.35rem; }
+.store-filter input {
+  width:100%; min-height:46px; font:inherit; font-size:1rem; background:var(--field); color:var(--ink);
+  border:1px solid var(--soft); border-radius:10px; padding:.5rem .85rem;
+}
+.store-contents { padding:.15rem 0; border-bottom:1px solid var(--hairline); }
+.store-contents summary,.store-sales summary { min-height:44px; }
+.store-sales[open] summary span:first-child,.store-sales:not([open]) summary span:last-child { display:none; }
+.store-contents nav { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr)); gap:0 1.5rem; }
+.store-contents a,.store-locations a,.stock-same a {
+  display:inline-flex; align-items:center; min-height:44px; padding:.35rem 0; font-size:1rem;
+}
+.shop-section { margin:2rem 0 0; }
+.shop-section > p,.stock-body > p,.store-milestone p { margin:0 0 .75rem; font-size:1.0625rem; }
+.store-entry,.store-milestone { border-top:1px solid var(--hairline); padding:.6rem 0; }
+.store-entry h3,.store-milestone h3 { margin:0; font:650 1.125rem/1.35 "Source Sans 3",sans-serif; }
+.stock-expand {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .6rem; padding:.45rem .35rem;
+  width:100%; min-height:46px; cursor:pointer; font:inherit; text-align:left;
+  border-radius:8px; background:transparent; color:var(--plum); border:0;
+}
+.stock-expand::before {
+  content:""; width:.42rem; height:.42rem; border:solid currentColor; border-width:0 2px 2px 0;
+  transform:rotate(-45deg); margin:0 .25rem; flex:none;
+}
+.stock-expand[aria-expanded="true"]::before { transform:rotate(45deg); }
+.stock-expand[aria-expanded="true"],.stock-expand:hover { background:var(--tint); }
+.stock-expand > span:first-child { flex:1 1 11rem; min-width:0; }
+.stock-count { color:var(--soft); font-size:.9375rem; font-weight:500; }
+.stock-badge {
+  color:var(--plum); background:var(--tint); font-size:.875rem; line-height:1.4;
+  font-weight:650; white-space:nowrap; padding:.1rem .42rem; border-radius:5px;
+}
+.store-locations { display:flex; flex-wrap:wrap; gap:0 1.25rem; padding-left:1.9rem; }
+.store-locations a { gap:.4rem; text-decoration-thickness:1px; }
+.store-locations a::before {
+  content:""; width:1rem; height:1rem; flex:none;
+  background:var(--plum); mask:url("../assets/icons/place.svg") center/contain no-repeat;
+}
+.store-locations a.guide-link::before { display:none; }
+.store-locations a.guide-link svg { flex:none; }
+.store-milestone .store-locations { padding-left:0; }
+.store-milestone .store-locations a::before { display:none; }
+.store-milestone h3 a { display:inline-block; padding:.55rem 0; }
+.stock-body { padding:.25rem 0 .75rem; }
+.stock-choices { display:flex; flex-wrap:wrap; gap:.4rem; margin:.35rem 0 .85rem; }
+.stock-choices button {
+  text-align:center; font:600 1rem/1.25 "Source Sans 3",sans-serif; flex:auto;
+  color:var(--plum); background:var(--field); border-radius:8px; cursor:pointer;
+  padding:.55rem .7rem; min-height:44px; border:1px solid var(--hairline);
+}
+.stock-choices button:hover { background:var(--tint); }
+.stock-choices button[aria-pressed=true] { color:var(--field); background:var(--plum); border-color:var(--plum); }
+.stock-table {
+  font-size:1rem; line-height:1.4; width:100%; table-layout:fixed; border-collapse:collapse; text-align:left;
+}
+.stock-table :is(td,th) { padding:.58rem .65rem; border-bottom:1px solid var(--hairline); }
+.stock-table th { background:var(--nav); font-weight:650; }
+.stock-table th[scope=rowgroup] { background:var(--tint); color:var(--plum); }
+.stock-table :is(th,td):last-child:not(:first-child) { width:38%; text-align:right; font-variant-numeric:tabular-nums; }
+.stock-item {
+  --size:1.5rem;
+  display:inline-flex; align-items:center; gap:.55rem; max-width:100%; vertical-align:middle;
+}
+/* The strip stores native frames 16–39 in order. The glyphs repeat the
+   adjacent names, so keep them out of the text and accessibility trees. */
+.stock-item::before {
+  content:""; flex:none; width:var(--size); height:var(--size);
+  background:url("../assets/item-sprites.png") no-repeat calc((var(--frame) - 16) * 100% / 23) center / 2400% 100%;
+}
+.stock-trade {
+  display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.2rem .35rem;
+}
+.stock-trade .stock-item { --size:1.125rem; gap:.25rem; min-width:0; }
+.stock-trade > span:last-child { display:inline-flex; align-items:center; gap:.3rem; max-width:100%; }
+.store-entry[data-entry=gem-counter] .stock-body { container-type:inline-size; }
+.store-entry[data-entry=gem-counter] .stock-table :is(th,td):last-child { width:50%; }
+@container (width < 30rem) {
+  .stock-trade { flex-direction:column; align-items:flex-end; }
+  .store-entry[data-entry=gem-counter] .stock-table :is(th,td):last-child { width:54%; }
+}
+.stock-table tr.stock-match { background:var(--tint); box-shadow:inset 3px 0 var(--plum); }
+@media (max-width:48rem) {
+  .stock-expand > span:first-child { flex-basis:calc(100% - 2rem); }
+  .stock-expand > span:nth-child(2) { margin-left:1.55rem; }
+  .stock-table :is(td,th) { padding:.55rem .4rem; }
+  .stock-item { --size:1.375rem; gap:.375rem; }
+}
+@media (forced-colors:active) {
+  .stock-choices button[aria-pressed=true],.stock-table tr.stock-match { outline:2px solid Highlight; outline-offset:-3px; }
+}

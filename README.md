@@ -62,11 +62,25 @@ To load a save once without syncing, use **Open save file** or **Open system sav
 - Sync history and checkmarks are stored in your browser for this site. Another browser, or a local copy of the site, keeps its own separate record.
 - Dropbox and WebDAV sign-in details are held in memory only and are not saved.
 
-## Notes
+## Finding your way around the repository
 
-- GitHub Pages serves the [built guide](docs/) directly. To run a local copy, serve `docs/` as the website root.
-- The site is static. The guide and tracker work on the public site and from a local copy.
-- No ROMs, game saves or emulator are included.
+GitHub Pages serves the [built guide](docs/) directly. To run a local copy, serve `docs/` as the website root. The [guide](docs/index.html) and [standalone map](docs/map.html) share the same files. No ROMs, game saves or emulator are included.
+
+| Folder | What you'll find |
+| --- | --- |
+| [guide](docs/guide/) | Start with [app.js](docs/guide/app.js) for page navigation. This folder also holds the sidebar, themes and tooltips. |
+| [search](docs/search/) | Search box, index and background worker |
+| [atlas](docs/atlas/) | Interactive map, directions, pin cards and room conversations |
+| [maps](docs/maps/) | Town artwork, floor plans and room images |
+| [tracker](docs/tracker/) | Progress, route choices and [checklists](docs/tracker/checklists/) for bosses, rewards and optional activities |
+| [saves](docs/saves/) | Save reading, history, local folders and the [Dropbox](docs/saves/dropbox/) and [WebDAV](docs/saves/webdav/) connections |
+| [party](docs/party/) | Party members, spell cards, inventory and Persona storage |
+| [compendium](docs/compendium/) | Personas, demons, bosses, skills, status effects and contact replies |
+| [fusion](docs/fusion/) | Fusion calculator, recipes, odds and inventory filters |
+| [reference](docs/reference/) | Shops, items, characters, casino and stat tools |
+| [assets](docs/assets/) | Portraits, sprites, fonts, icons and map libraries |
+
+The [pictures](pictures/) folder holds the screenshots in this README.
 
 ## Credits
 

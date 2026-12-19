@@ -8,7 +8,7 @@ import {createRovingList} from './roving-list.mjs';
 
 import {fusionData,readyRecipes} from './fusion-inventory.mjs';
 import {createItemPicker} from './item-picker.mjs';
-import {skillLink} from '../skill-links.mjs';
+import {skillLink} from '../compendium/skill-links.mjs';
 import D from './data.mjs';
 
 export function setupFusion(root,signal,observeSlot){

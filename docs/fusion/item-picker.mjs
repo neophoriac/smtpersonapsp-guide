@@ -1,6 +1,6 @@
 // The calculator owns the selected item. This control only owns the open menu,
 // query and highlighted row. Navigation previews a row until Enter or click.
-import {skillKey} from '../skill-links.mjs';
+import {skillKey} from '../compendium/skill-links.mjs';
 
 export function createItemPicker(button,onChoose,signal){
   const dialog=document.createElement('dialog');
