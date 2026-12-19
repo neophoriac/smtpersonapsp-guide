@@ -1,0 +1,102 @@
+import {activityProgress,countRows,hasStepResult} from './optional-state.mjs';
+
+const labels={
+  defeated:'Defeated',undefeated:'Not defeated',
+  unknown:'Not recorded', manual:'Manual check',recorded:'Recorded in save',visited:'Visit confirmed by shard',
+  route:'Other route',party:'Different party',missed:'Missed',past:'Window closed · manual check',
+  late:'Late attempt recorded',attempt:'Attempt recorded',access:'Access unlocked · confirm passage',
+  locked:'Access locked',visit:'No win this visit',victory:'Won this visit',
+  prior:'Won on an earlier visit',inferred:'Inferred from save',
+  paid:'Won · reward collected',won:'Won · return to the room',opened:'Won · passage open',
+};
+function stepLabel(step,row,loaded){
+  if(step.proof==='alice'){
+    if(row.manual)return row.done?'Marked done':'Marked incomplete';
+    return row.status==='unknown'?'Needs numbered save':labels[row.status];
+  }
+  const source=loaded?labels[row.status]:'';
+  if(!row.manual)return source;
+  if(row.status==='past')return row.done?'Confirmed by you':'Skipped by you';
+  return source&&source!=='Manual check'?'Manual · '+source:'Manual';
+}
+// A view on another guide page names the steps it covers. It shows read-only
+// ticks for the rows it has and counts only those steps. Full views show,
+// mark and count every step.
+function connect(root,activity,session,signal){
+  let history;
+  const count=root.querySelector('[data-side-count]');
+  const bar=root.querySelector('progress');
+  const fact=root.querySelector('.side-fact');
+  const part=root.dataset.sideSteps?.split(' ');
+  const drawRows=activity.checks.map(step=>{
+    const li=root.querySelector('[data-side-step="'+step.id+'"]');
+    if(!li){
+      if(part)return null;
+      throw new Error(activity.id+' has no row for '+step.id);
+    }
+    if(part){
+      const label=li.querySelector('[data-side-tick]');
+      return row=>{
+        li.dataset.done=row.done;
+        li.dataset.state=row.status;
+        label.textContent=row.done?' (ticked)':' (not ticked)';
+      };
+    }
+    const check=li.querySelector('input'),reset=li.querySelector('button'),status=li.querySelector('.side-state');
+    check.addEventListener('change',()=>session.mark(step.key,check.checked,history),{signal});
+    reset.addEventListener('click',()=>{
+      check.focus({preventScroll:true});
+      session.mark(step.key,null,history);
+    },{signal});
+    return (row,loaded)=>{
+      li.hidden=!!row.hidden;
+      check.checked=row.done;
+      reset.hidden=!row.manual;
+      reset.textContent=hasStepResult(row.status)?'Use save':'Clear mark';
+      li.dataset.done=row.done;
+      li.dataset.state=row.status;
+      status.textContent=stepLabel(step,row,loaded);
+      status.hidden=!status.textContent;
+    };
+  });
+  return (progress,loaded,route)=>{
+    history=route;
+    const {rows,medal,coins}=progress;
+    const {checked,max,excluded}=part?countRows(rows.filter(r=>part.includes(r.id))):progress;
+    const choices=!part&&(activity.alternatives||(activity.id==='ambrosia-exchanges'&&max===7));
+    const value=excluded?'Other route':choices?checked+' done':checked+' / '+max;
+    if(count&&count.textContent!==value)count.textContent=value;
+    if(bar){
+      bar.hidden=excluded||choices;
+      bar.max=max||1;
+      bar.value=checked;
+    }
+    if(fact){
+      fact.textContent=medal?'Medal in inventory':Number.isInteger(coins)?'Casino coins · '+coins.toLocaleString('en-US'):'';
+      fact.hidden=!fact.textContent;
+    }
+    rows.forEach((row,i)=>drawRows[i]?.(row,loaded));
+  };
+}
+
+// Both views stay mounted. Update controls in place so keyboard focus and
+// expanded groups survive an import or a change elsewhere on the map.
+export function setupOptional(guide,session,data,signal){
+  const rewards=new Map(data.rewards.map(r=>[r.id,r]));
+  const updates=data.activities.map(activity=>{
+    const [chapter,tracker]=['data-page','data-side-list'].map(attr=>
+      connect(guide.querySelector('['+attr+'="'+activity.id+'"]'),activity,session,signal));
+    // Story pages can show some steps of an activity. They read the same
+    // state as its own page, which is where steps are marked.
+    const parts=Array.from(guide.querySelectorAll('[data-side-part="'+activity.id+'"]'),
+      root=>connect(root,activity,session,signal));
+    return (state,view)=>{
+      const progress=activityProgress(activity,state,rewards);
+      chapter(progress,!!state.data);
+      for(const part of parts)part(progress,!!state.data);
+      const current=view.activities.get(activity.id);
+      tracker(current?.progress||progress,!!(current?.source||state).data,current?.source.history);
+    };
+  });
+  return (state,view)=>{for(const update of updates)update(state,view);};
+}

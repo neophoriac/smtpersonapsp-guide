@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Dropbox sign-in · Persona Guide</title>
+<p>Return to the Persona tracker. If sign-in didn’t finish, close this window and try again from the guide.</p>
+<script>
+  (() => {
+    const params=new URLSearchParams(location.search);
+    history.replaceState(null,'',location.pathname);
+    const state=params.get('state');
+    if(!state||!/^[\w-]{32}$/.test(state)||params.getAll('state').length!==1)return;
+    const code=!params.has('error')&&params.getAll('code').length===1?params.get('code'):null;
+    const channel=new BroadcastChannel('persona-dropbox-'+state);
+    channel.postMessage({state,code});
+    channel.close();
+    window.close();
+  })();
+</script>
+</html>

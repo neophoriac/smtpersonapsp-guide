@@ -64,6 +64,7 @@ To load a save once without syncing, use **Open save file** or **Open system sav
 
 ## Notes
 
+- GitHub Pages serves the [built guide](docs/) directly. To run a local copy, serve `docs/` as the website root.
 - The site is static. The guide and tracker work on the public site and from a local copy.
 - No ROMs, game saves or emulator are included.
 

@@ -1,0 +1,101 @@
+{
+  "package": "maplibre-gl",
+  "version": "6.19.0",
+  "registry": "https://registry.npmjs.org/maplibre-gl/6.19.0",
+  "tarball": "https://registry.npmjs.org/maplibre-gl/-/maplibre-gl-6.19.0.tgz",
+  "integrity": "sha512-3bOrnfddggUYudLGJFsYFvqulUyvSxy4iQzd/uURI7ZhgYEZifdSrECujRSghaCpc+v/ZsFI0Y6ZsGSilEtE+w==",
+  "tarballBytes": 6479144,
+  "registryMetadataSha256": "7771accee3102e4ac2d1ceed7321914d2ff48250851559d2eea7fc07804f4469",
+  "sourceTag": "https://github.com/maplibre/maplibre-gl-js/releases/tag/v6.19.0",
+  "license": "BSD-3-Clause",
+  "files": [
+    {
+      "file": "maplibre-gl.mjs",
+      "bytes": 1110776,
+      "sha256": "c6f29d955eb00033ccd5864414bec0fd00db43e559b600a714775025ecd61b57"
+    },
+    {
+      "file": "maplibre-gl-worker.mjs",
+      "bytes": 550754,
+      "sha256": "c8564c4a4147326a587c9cc4c2a871c4b02a6c37c3f1ea51da55be3220d4b112"
+    },
+    {
+      "file": "maplibre-gl.css",
+      "bytes": 71596,
+      "sha256": "a90798a1953017790e590f7e1bd35ff103a8a4263972cb47290b78adf86f8c20"
+    },
+    {
+      "file": "LICENSE.txt",
+      "bytes": 5984,
+      "sha256": "ee5fc05a0677eaf69601d2c7db0d9ecd6cc27c3abc1d0733bc9ed34707cf8ef2"
+    },
+    {
+      "file": "package.json",
+      "bytes": 6683,
+      "sha256": "2e4c0bd392fc68bc4103143e2ac10e45101b71f4dc5729b5f00998f20aa9749c"
+    }
+  ],
+  "scope": "MapLibre GL JS 6.19.0 with Atlas raster-order placement, glyph supersampling, dense symbol matching, packed icon opacity, opt-in pan duration, identity glide correction and continuous map label scaling in the main module. Worker, CSS, license and package metadata remain unchanged.",
+  "atlasPatch": {
+    "id": "atlas-raster-order-placement",
+    "recipe": "patches/raster-order/provenance.json",
+    "recipeSha256": "32517b0310eeb4db19f97e20bc6e2c598a256ad6190ddd5295a4655fbe85db64",
+    "upstreamMainSha256": "01590c9875ea5bb0e8cdc534479f607f7d1695ca5debbccaf730edf5fa5f39e5",
+    "sources": [
+      {
+        "source": "src/style/style.ts",
+        "officialSha256": "7515b1de1def21d221f07b85647126421fe245b73f54faf6cb27ad5383c041df",
+        "patchedSha256": "3d2c3d99de13c0cd3f4beb937e28d0c7c8fc29ed4e6e7e846447adc2cfc51ad2"
+      },
+      {
+        "source": "src/style/pauseable_placement.ts",
+        "officialSha256": "12cd2203c21a5f139b8738fc231fc250a9db1b070fadc6af81942cdb137b8781",
+        "patchedSha256": "20c1b15444eb33388603adef056d5bcf2a9444c85b475a8378ec59ca57074027"
+      },
+      {
+        "source": "src/render/glyph_manager.ts",
+        "officialSha256": "567873b40e5e1631b9bee69276435ad0fe18c94abb5810b013172d76e85e520b",
+        "patchedSha256": "9061728ddcbe2cff05ade9f4012cdd18d63371f345b3b342712c3d21dbeefdab"
+      },
+      {
+        "source": "src/symbol/cross_tile_symbol_index.ts",
+        "officialSha256": "44c3d65e2ce29926b87d821681e30f0bda6e8783fb67d9565877f1692073dade",
+        "patchedSha256": "9ecba15870901d3e22e03733e7ba6708cf5c4169aea974d110b1586f8da2722a"
+      },
+      {
+        "source": "src/symbol/placement.ts",
+        "officialSha256": "36f37bfe44b0f14c13d2a1872cf469cb373ff4e003892fde502e7adbcb3fa89c",
+        "patchedSha256": "0491459295032737963d42aea638de86eb6d5f43b93383aabbabf93706174a20"
+      },
+      {
+        "source": "src/ui/handler/shim/drag_pan.ts",
+        "officialSha256": "d21baeb5ceecdbad41cf3f21d9d7bb940658c8f05c64758dd113b3669e3182c5",
+        "patchedSha256": "b77da18890831f6c53a08cacd6f9e6d1ce90aa37f4e10f931aa61ea2143fc781"
+      },
+      {
+        "source": "src/ui/handler_inertia.ts",
+        "officialSha256": "31a04b70ce3999daa89c9c6ddc451433bb5de43dd9e9e56c00593d336971e5f4",
+        "patchedSha256": "a988f3a1a7ae526238cb0ef094db4fc4a9228b180987639ca9e63731b3341f91"
+      },
+      {
+        "source": "src/camera/mercator_camera_motions.ts",
+        "officialSha256": "50d8d0fbaded058953365fcde158ecdf84519bf3a63f02604ccc9326c0fed4d8",
+        "patchedSha256": "51252a96c36c1834ecf7acc8fa2b274cc773c31374fa382160bb59eeaabe7d5d"
+      },
+      {
+        "source": "src/symbol/symbol_size.ts",
+        "officialSha256": "c439fed6cc343a91fa274411375c78e25a9e412cd62e00f180daf753bd86da4f",
+        "patchedSha256": "6812fbba01991f35082c2e386121becf6801251e8e5793c21b2febed72a978c9"
+      },
+      {
+        "source": "src/webgl/draw/draw_symbol.ts",
+        "officialSha256": "e2bd83c8431730099468f18fddfbbd5538cc184ffeb79eb81563d3dfd16649b9",
+        "patchedSha256": "a7b1e4baea4fbeade2d58470d43ce744462ee217ef42ebfee35f83c3546fbb4c"
+      }
+    ],
+    "evidence": "patches/raster-order/README.md",
+    "acceptance": "Historical placement evidence is separate from the pin comparison. See the recipe README for scope and checks.",
+    "referencePaths": "recipe and evidence are relative to the directory containing this provenance.json. Each sources[].source is an upstream MapLibre module ID, not a path in the guide repository.",
+    "sourceBaseURL": "https://github.com/maplibre/maplibre-gl-js/blob/v6.19.0/"
+  }
+}

@@ -1,0 +1,76 @@
+/* Room dialogue shares the pin card palette and keeps the selected pin underneath. */
+.talk-room {
+  color:var(--ink); background:var(--field); border:0; border-radius:1rem;
+  inline-size:min(37rem,calc(100% - 1.5rem)); max-inline-size:none; max-block-size:min(88dvh,52rem);
+  margin:auto; padding:0; font:inherit; overflow:hidden; overflow-wrap:anywhere;
+}
+.talk-room[open] { display:flex; flex-direction:column; }
+.talk-room :is(summary,button,a) { -webkit-tap-highlight-color:transparent; }
+.talk-room :is(summary,button,a):active { background-color:var(--tint); }
+.talk-room :is(summary,button,a):focus-visible { outline:3px solid var(--plum); outline-offset:1px; }
+.talk-room::backdrop { background:rgb(18 13 31 / .65); }
+.talk-room header {
+  display:flex; align-items:center; justify-content:space-between; gap:.75rem;
+  background:var(--nav); padding:.85rem 1rem .85rem 1.25rem; border-bottom:1px solid var(--hairline);
+}
+.talk-room h2 { font-size:1.28rem; line-height:1.2; text-wrap:balance; }
+.talk-heading,.talk-speaker { color:var(--plum); font-weight:700; font-size:.96rem; }
+.talk-close {
+  background:var(--field); color:inherit; border:0; border-radius:50%; cursor:pointer;
+  font:500 1.75rem/1 "Source Sans 3", sans-serif; width:44px; height:44px; flex:none;
+}
+.talk-scroll { min-height:0; overflow:auto; overscroll-behavior:contain; scrollbar-color:var(--soft) var(--nav); }
+.talk-intro,.talk-note { color:var(--soft); font-size:.9625rem; line-height:1.38; }
+.talk-intro { margin:1rem 1.25rem; }
+.talk-list { padding:0 1.25rem .75rem; }
+.talk-person { border-top:1px solid var(--hairline); }
+.talk-room summary {
+  display:flex; align-items:center; cursor:pointer; gap:.6rem; list-style:none; padding:.55rem .25rem;
+  border-radius:.4rem; min-height:44px; line-height:1.28;
+}
+.talk-room summary::-webkit-details-marker { display:none; }
+.talk-room summary::after {
+  content:""; flex:none; margin:0 .6rem 0 auto; width:.5rem; height:.5rem; transform:rotate(45deg);
+  border-inline-end:2px solid var(--plum); border-block-start:2px solid var(--plum);
+}
+.talk-room details[open] > summary::after { transform:rotate(135deg); }
+.talk-face {
+  display:block; width:48px; height:56px; flex:none; image-rendering:pixelated;
+  background:url(assets/room-cast.webp) no-repeat;
+}
+.talk-face.talk-voice { background:url(assets/icons/chat.svg) center / 24px no-repeat var(--plum); border-radius:50%; width:36px; height:36px; margin:0 6px; }
+.talk-who { min-width:0; }
+.talk-who strong { color:var(--plum); font-size:1.12rem; }
+.talk-time { display:block; margin-top:.16rem; font-size:.94rem; color:var(--soft); }
+.talk-lines { padding:.35rem .25rem .65rem 3.85rem; }
+.talk-version { border-top:1px solid var(--hairline); }
+.talk-version .talk-pages { margin-block:.3rem .9rem; }
+.talk-pages { display:grid; gap:.65rem; }
+.talk-speaker { display:block; margin:.2rem 0; }
+.talk-field { color:var(--soft); font-style:italic; }
+.talk-part + .talk-part { border-top:1px solid var(--hairline); padding-top:.7rem; margin-top:.7rem; }
+.talk-pages p+p { margin-top:.5rem; }
+.talk-options { margin:.25rem 0 .75rem; padding-left:1.3rem; }
+.talk-reply,.talk-other > summary { color:var(--plum); font-weight:650; }
+.talk-other > summary { background:var(--nav); padding-inline:.8rem; }
+.talk-map-link { display:inline-flex; align-items:center; gap:.45rem; min-height:44px; font-weight:650; }
+.talk-map-link::after { content:"↗"; }
+@media (hover:hover) {
+  .talk-room summary:hover,.talk-close:hover { background-color:var(--tint); }
+}
+@media (max-width:36rem) {
+  #map-view .atlas-shell[data-artwork] #atlas-selection .detail-actions:has(.talk-roster) button {
+    align-self:stretch; padding-inline:.35rem; text-wrap:balance;
+  }
+  .talk-room { inline-size:100%; max-height:94dvh; margin:auto 0 0; border-radius:1rem 1rem 0 0; }
+  .talk-room header { padding:.75rem 1rem; }
+  .talk-intro { margin:.8rem 1rem; }
+  .talk-list { padding-inline:.8rem; padding-bottom:max(.75rem,env(safe-area-inset-bottom)); }
+  .talk-lines { padding-inline:.4rem; }
+  .talk-version .talk-pages { padding-inline:.4rem; }
+}
+@media (max-height:28rem) {
+  .talk-room { max-block-size:96dvh; }
+  .talk-room header { padding-block:.35rem; }
+  .talk-heading { display:none; }
+}

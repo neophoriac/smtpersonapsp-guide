@@ -1,0 +1,137 @@
+/* Party page. Meters reuse .save-meter (tracker.css) and item links reuse .stock-item (stores.css). */
+#guide .party-note { color:var(--soft); font-size:1rem; line-height:1.48; }
+#guide .party-roster { margin-top:1.5rem; }
+#guide .party-meta { color:var(--soft); font-size:1rem; line-height:1.4; margin:.15rem 0 0; font-variant-numeric:tabular-nums; }
+#guide .party-member h3 { font-size:1.12rem; line-height:1.3; margin:1.4rem 0 .5rem; color:var(--plum); }
+
+/* Member tabs */
+.party-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; }
+#guide .party-tab { display:grid; justify-items:center; align-content:start; gap:.35rem; padding:.5rem .25rem .55rem; border:1px solid transparent; border-radius:12px; background:none; color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
+.party-tab img { width:100%; max-width:4.25rem; aspect-ratio:1.1; object-fit:contain; object-position:bottom; background:var(--nav); border-radius:10px; }
+.party-tab strong { display:block; font-size:.9rem; line-height:1.2; font-weight:650; overflow-wrap:anywhere; }
+.party-tab small { display:block; color:var(--soft); font-size:.82rem; font-variant-numeric:tabular-nums; }
+.party-tab-short { display:none; }
+#guide .party-tab:hover { background:var(--nav); }
+#guide .party-tab[aria-selected=true] { background:var(--tint); border-color:var(--plum); }
+.party-tab[aria-selected=true] strong { color:var(--plum); }
+
+/* Character sheet: identity and stats beside the Personas, battle values and equipment below. */
+.party-member { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.15fr); gap:0 1.6rem; margin-top:1.1rem; padding-top:1rem; border-top:1px solid var(--hairline); }
+#guide .party-id h2 { font:400 1.75rem/1.15 var(--display-font); margin:0; overflow-wrap:anywhere; }
+#guide .party-id h2 a { color:inherit; text-decoration:none; }
+#guide .party-id h2 a:hover { text-decoration:underline; text-underline-offset:.2em; }
+.party-id .save-meter { margin-block:.6rem 0; }
+.party-id .save-meter + .party-meta { margin-top:.6rem; }
+#guide .party-id .party-note { margin:.5rem 0 0; font-size:.95rem; }
+.party-split { grid-column:1/-1; display:grid; grid-template-columns:1fr 1fr; gap:0 1.4rem; }
+
+.party-bars { display:grid; gap:.5rem; }
+.party-bar { display:grid; grid-template-columns:1.8rem 1fr 2rem; align-items:center; gap:.3rem .6rem; font-variant-numeric:tabular-nums; }
+.party-bar abbr { text-decoration:none; color:var(--soft); font-weight:650; font-size:.95rem; }
+.party-bar strong { text-align:right; }
+.party-bar small { grid-column:2/-1; margin-top:-.3rem; color:var(--soft); font-size:.82rem; }
+.party-track { position:relative; height:.55rem; border-radius:4px; background:var(--over); }
+.party-track i { position:absolute; inset:0 auto 0 0; border-radius:4px; background:var(--plum); }
+.party-track b { position:absolute; top:-.2rem; bottom:-.2rem; width:2px; margin-left:-1px; background:var(--ink); border-radius:1px; }
+
+.party-stats { width:100%; table-layout:fixed; border-collapse:collapse; text-align:center; font-variant-numeric:tabular-nums; }
+.party-stats th { font-weight:650; font-size:.95rem; color:var(--soft); padding:.2rem 0 .3rem; }
+.party-stats abbr { text-decoration:none; }
+.party-stats td { font-size:1.05rem; font-weight:650; padding:.15rem 0; }
+
+.party-battle, .party-gear, .party-facts { margin:0; font-variant-numeric:tabular-nums; }
+:is(.party-battle,.party-gear,.party-facts) > div { display:flex; justify-content:space-between; align-items:baseline; gap:.8rem; padding:.45rem 0; border-bottom:1px solid var(--hairline); }
+:is(.party-battle,.party-gear,.party-facts) dt { color:var(--soft); }
+:is(.party-battle,.party-gear,.party-facts) dd { margin:0; font-weight:650; text-align:right; min-width:0; }
+.party-gear > div { align-items:center; }
+.party-none { color:var(--soft); font-weight:400; }
+
+/* Personas: closed rows that open into cards. The equipped one starts open and keeps its tint. */
+.party-personas { container:personas / inline-size; align-self:start; }
+#guide .party-persona { border-bottom:1px solid var(--hairline); }
+#guide .party-persona[open] { margin-block:.35rem; padding:0 .9rem .9rem; border:1px solid var(--hairline); border-radius:12px; }
+#guide .party-persona[data-equipped][open] { border-color:var(--plum); background:var(--tint); }
+#guide .party-persona > summary { margin-inline:-.5rem; padding:.6rem .5rem; min-block-size:44px; border-radius:10px; color:var(--ink); font-weight:400; text-wrap:pretty; }
+#guide .party-persona[open] > summary { margin-inline:-.9rem; padding:.8rem .9rem .2rem; border-radius:12px 12px 0 0; }
+#guide .party-persona > summary::marker { color:var(--plum); }
+#guide .party-persona > summary:hover { background:var(--over); }
+#guide .party-persona[open] > summary:hover { background:none; }
+#guide .party-persona[open] > summary:hover .party-persona-name { text-decoration:underline; text-underline-offset:.2em; }
+#guide .party-persona > summary:focus-visible { outline-offset:-3px; }
+.party-persona-name { font:400 1.15rem/1.25 var(--display-font); margin-inline-end:.6rem; }
+#guide .party-persona[open] .party-persona-name { font-size:1.45rem; }
+#guide .party-persona > summary .party-meta { display:inline-block; }
+#guide .party-persona[open] > summary .party-meta { display:block; }
+.party-persona-skills { display:block; margin-top:.1rem; color:var(--soft); font-size:.95rem; }
+.party-persona[open] .party-persona-skills { display:none; }
+.party-badge { display:inline-block; vertical-align:.2em; font:650 .8rem/1 var(--body-font); padding:.28rem .55rem; border-radius:999px; background:var(--plum); color:var(--field); }
+.party-persona-body .party-facts { display:grid; grid-template-columns:1fr 1fr; column-gap:1.2rem; margin-top:.3rem; }
+.party-persona-body .party-facts > div { padding:.3rem 0; font-size:.95rem; }
+.party-persona-body .party-stats { margin:.6rem 0 .2rem; }
+.party-skills { display:flex; flex-wrap:wrap; gap:.35rem; list-style:none; margin:.55rem 0 0; padding:0; }
+#guide .party-skills li { padding:.22rem .6rem; border:0; border-radius:999px; background:var(--over); font-size:.95rem; line-height:1.35; }
+#guide .party-pending-label { color:var(--soft); font-size:.9rem; margin:.7rem 0 0; }
+#guide .party-pending li { padding-block:calc(.22rem - 1px); padding-inline:calc(.6rem - 1px); background:none; border:1px dashed var(--edge); color:var(--soft); }
+
+@container personas (width < 22rem) {
+  .party-persona-body .party-facts { grid-template-columns:1fr; }
+}
+@container (width < 38rem) {
+  .party-member, .party-split { grid-template-columns:1fr; }
+  .party-tab small, .party-tab-full { display:none; }
+  .party-tab-short { display:inline; }
+}
+@media (forced-colors:active) {
+  #guide .party-tab[aria-selected=true] { border:2px solid Highlight; }
+  #guide .party-persona[data-equipped][open] { border-width:2px; }
+  .party-badge { border:1px solid CanvasText; }
+  .party-track { outline:1px solid CanvasText; }
+  .party-track i, .party-track b { background:CanvasText; }
+}
+
+/* The outer tabs navigate collections. Character portraits stay inside Members. */
+@container (width < 32rem) {
+  #guide [data-page=party] > .page-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+  #guide [data-page=party] > .page-tabs button { padding-inline:.25rem; }
+}
+.collection-heading, .bag-balance { display:flex; flex-wrap:wrap; align-items:baseline; gap:.35rem 1rem; }
+.collection-heading { justify-content:space-between; margin:1.55rem 0 .85rem; }
+#guide .collection-heading h2 { font:650 1.25rem/1.35 var(--body-font); margin:0; }
+.collection-heading h2 span { color:var(--soft); margin-left:.25rem; font-size:1rem; font-weight:500; }
+.storage-jump { min-height:2.75rem; margin-block:-.5rem; padding:.45rem .65rem; font:inherit; font-weight:600; color:var(--plum); border:0; border-radius:8px; background:var(--nav); cursor:pointer; }
+.storage-jump:hover { background:var(--over); }
+.collection-heading a, .hand-card > a + a { font-size:.94rem; }
+.hand-grid, .owned-grid, .bag-grid { display:grid; gap:.875rem; grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); }
+.hand-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,9.75rem),1fr)); }
+.hand-card, .owned-tile { background:var(--nav); border-radius:12px; overflow-wrap:anywhere; }
+.hand-card { display:grid; grid-template-rows:1fr auto; text-align:center; }
+#guide .hand-card > a:first-child {
+  display:grid; grid-template-rows:6rem 1fr auto; gap:.3rem; padding:.75rem .45rem .6rem; border-radius:12px 12px 0 0;
+  background:radial-gradient(ellipse at 50% 35%,var(--tint),transparent 70%); text-decoration:none;
+}
+.hand-card img { width:100%; height:100%; object-fit:contain; image-rendering:pixelated; }
+#guide .hand-card > a:first-child:hover strong { text-decoration:underline; }
+.hand-card > a + a { border-top:1px solid var(--hairline); padding:.65rem .25rem; }
+.hand-card small, .owned-tile small, .bag-row small { display:block; font-size:.9rem; color:var(--soft); }
+.owned-grid { grid-template-columns:repeat(auto-fill,minmax(min(100%,24rem),1fr)); }
+.owned-tile { --portrait:5rem; position:relative; padding:1rem 1rem 1rem calc(var(--portrait) + 2rem); min-height:calc(var(--portrait) * 1.5 + 2rem); line-height:1.45; }
+.owned-tile img { position:absolute; width:var(--portrait); height:auto; left:1rem; top:1rem; border-radius:4px; }
+.owned-tile strong { font-size:1.12rem; }
+.owned-tile small { margin:.12rem 0 .5rem; }
+.owned-tile div > div { font-size:.94rem; margin-top:.3rem; }
+.owned-tile div > span:not(.party-badge) { color:var(--soft); margin-right:.25rem; }
+.owned-carrier { display:flex; flex-wrap:wrap; align-items:center; gap:.25rem .4rem; }
+.bag-balance { margin-top:1.5rem; font-size:1.2rem; }
+.bag-balance strong + strong { color:var(--plum); }
+.bag-balance, .bag-row strong, .collection-heading span { font-variant-numeric:tabular-nums; }
+.bag-controls { display:flex; flex-wrap:wrap; gap:.625rem; margin-top:1rem; }
+.bag-controls :is(input,select) { min-width:0; min-height:2.75rem; flex:1 1 11rem; padding:.5rem .75rem; font:inherit; border:1px solid var(--edge); border-radius:8px; background:var(--nav); color:var(--ink); }
+.bag-controls input { flex:2 1 16rem; }
+.bag-grid { gap:0 1.5rem; }
+.bag-row { display:grid; grid-template-columns:1fr auto; align-content:start; align-items:center; gap:.2rem .5rem; padding-block:.7rem; border-top:1px solid var(--hairline); }
+.bag-row small { grid-column:1/-1; padding-left:2.05rem; }
+.bag-row a { justify-self:start; overflow-wrap:anywhere; }
+@container (width < 23rem) {
+  .hand-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:.625rem; }
+  .owned-tile { --portrait:4rem; }
+}
