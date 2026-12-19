@@ -12,6 +12,7 @@ import {setupContactReplies} from './contact-replies.js';
 import {setupStats} from './stats-calc.js';
 import {setupPersonas,setupPersonaPage,setupDemonFusion} from './personas.js';
 import {setupConversations} from './conversations.js';
+import {setupDirections} from './directions.mjs';
 import {setupTracker} from './tracker.mjs';
 import {openPartyMember} from './party.mjs';
 import {focusReference} from './anchor.js';
@@ -70,7 +71,8 @@ const referenceHash=/^#(skills|statuses|stores|characters|tracker|party|casinos|
 // #demons/slug/tab and #personas/slug/tab open a demon or Persona page on one of its tabs (page-tabs.js).
 // The page's own address shows its main tab.
 const tabHash=/^#((?:demons|personas)\/[^/]+)\/([^/]+)$/;
-const pageKey=()=>fusionHash.test(location.hash)?'fusion':
+// Only the full guide owns the bare URL. The standalone map starts at its chooser.
+const pageKey=()=>guide&&!location.hash?'guide':fusionHash.test(location.hash)?'fusion':
   tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1);
 const starts=JSON.parse(document.getElementById('starts').textContent);
 // One sidebar state for every map world and the Guide (guide-view.js).
@@ -111,7 +113,17 @@ const tracker=setupTracker(guide,lifetime.signal,()=>{
 },guideView && trackerShortcut(guideView.layout));
 if(guideView)setupPartyShortcut(guideView.layout,tracker.observeSlot,lifetime.signal);
 const place=guideView && createReadingPlace(guide,lifetime.signal);
-const adapters=Object.fromEntries([...state.maps.keys()].map(id=>[id,tracker.adapter(id)]));
+const directions=setupDirections(host,lifetime.signal,()=>{
+  // An edited route must not be replaced by the original walkthrough on return.
+  const params=new URLSearchParams(location.hash.slice(1));
+  if(!params.has('from')||!params.has('to'))return;
+  lastMap='#map='+mapWorld();
+  history.replaceState(history.state,'',lastMap);
+  host.querySelector('.town').href=lastMap;
+});
+const adapters=Object.fromEntries([...state.maps.keys()].map(id=>[id,{
+  ...tracker.adapter(id),travelRoutes:directions.adapter(id)
+}]));
 let mapLifetime;
 
 function mountMap() {
@@ -216,7 +228,7 @@ function showArticle({focus=false,restore=true}={}) {
   const restored=restore && place.restore(focus);
   if(!restored) openReference(page,focus);
   updateSidebar(guideView.layout,page.dataset.page,lastMap,arriving);
-  document.title=heading.textContent+' · Shin Megami Tensei Persona';
+  document.title=location.hash?heading.textContent+' · Shin Megami Tensei Persona':startTitle;
   return restored;
 }
 
@@ -313,18 +325,24 @@ function leaveGuide() {
 function showMapShell() {
   const shell=host.querySelector('.atlas-shell');
   if(!shell) {
-    document.title=guide && !location.hash ? startTitle : 'Choose a map · Shin Megami Tensei Persona';
+    document.title='Choose a map · Shin Megami Tensei Persona';
     return;
   }
   const id=shell.dataset.world;
   lastMap=location.hash||'#map='+id;
   updateSidebar(shell,undefined,lastMap);
+  const planner=directions.render(shell);
+  const params=new URLSearchParams(lastMap.slice(1));
+  if(params.get('map')===id&&params.has('from')&&params.has('to')){
+    planner.follow(params.get('from'),params.get('to'),params.get('roads'),lastMap);
+  }
   document.title=starts[id].label+' · Shin Megami Tensei Persona';
 }
 
 function mapRouted() {
   const params=new URLSearchParams(location.hash.slice(1));
-  if(params.get('map') && [...params.keys()].length===1 && host.querySelector('#atlas-selection:not([hidden])')) {
+  if(params.get('map') && ([...params.keys()].length===1 || params.has('from')&&params.has('to')) &&
+    host.querySelector('#atlas-selection:not([hidden])')) {
     host.querySelector('#atlas-clear-selection')?.click();
   }
   showMapShell();
@@ -332,9 +350,10 @@ function mapRouted() {
 }
 
 if(guide) {
+  project.querySelector('[data-atlas-show-landing]').href='#maps';
   guide.addEventListener('click',event=>{
     if(!event.button&&!event.ctrlKey&&!event.metaKey&&!event.shiftKey&&!event.altKey)
-      stepLink=event.target.closest('.side-links a');
+      stepLink=event.target.closest('.side-links a,.walk-route');
   },events);
   listenSidebar(guideView.layout,lifetime.signal);
   // A tab the reader picks takes the entry's address in place, so Back still
@@ -409,7 +428,7 @@ window.addEventListener('hashchange',event=>{
     const article=pageFor(pageKey());
     if(stepLink&&article.contains(stepLink)&&new URL(event.oldURL).hash.startsWith('#map=')){
       if(restored) stepLink.focus({preventScroll:true});
-      else focusReference(article,stepLink.closest('li'),lifetime.signal,stepLink);
+      else focusReference(article,stepLink.closest('li')||stepLink,lifetime.signal,stepLink);
     }
     stepLink=null;
     routing=false;
@@ -427,7 +446,10 @@ host.addEventListener('atlas-selection-change',({target:shell,detail:{link}})=>{
   activeLinks.set(shell,link);
   const area=link?.area || (link?.location?.startsWith('area:') && link.location.slice(5));
   if(link?.place)queueMicrotask(()=>{
-    if(activeLinks.get(shell)===link)tracker.decoratePin(shell,link.place);
+    if(activeLinks.get(shell)===link){
+      tracker.decoratePin(shell,link.place);
+      directions.decoratePin(shell,link.place);
+    }
   });
   shell.toggleAttribute('data-artwork',!!area);
   const entrances=area && starts[shell.dataset.world].returns[area];
@@ -458,7 +480,12 @@ host.addEventListener('atlas-selection-change',({detail})=>{
 },events);
 
 function projectClicked(event) {
-  if(!projectAction(event)) return;
+  const action=projectAction(event);
+  if(!action) return;
+  // Atlas clears the hash for All maps. Keep its history entry and focus,
+  // but use the chooser's own address so reload and Back can distinguish it.
+  if(guide && action.hasAttribute('data-atlas-show-landing'))
+    history.replaceState(history.state,'',action.hash);
   const shell=host.querySelector('.atlas-shell');
   const restored=shell && activeLinks.get(shell);
   if(restored) {
@@ -471,8 +498,10 @@ function projectClicked(event) {
 document.getElementById('guide-intro')?.remove();
 if(hasPage(pageKey())) showArticle({focus:true});
 else if(!redirectShop()) {
+  // Atlas clears its selection on startup. Keep the requested route in the URL.
+  routing=true;
   mountMap();
-  showMapShell();
+  mapRouted();
 }
 // One flight schedule for this document, independent of article and map navigation.
 // Comparison frames and the old interactive flight study supply their own.

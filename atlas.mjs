@@ -5891,6 +5891,49 @@ function routeStepZoomRatio(from, to, world) {
   return 1 - 0.68 * fraction * (2 - fraction);
 }
 
+// route-reveal.js
+function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, invalidate }) {
+  let pending, timer, fade;
+  function cancel() {
+    clearTimeout(timer);
+    if (pending || fade) invalidate();
+    timer = pending = fade = void 0;
+  }
+  for (const type of ["pointerdown", "wheel", "keydown"]) {
+    viewport.addEventListener(type, cancel, { signal, capture: true, passive: true });
+  }
+  signal.addEventListener("abort", cancel, { once: true });
+  reducedMotion.addEventListener("change", cancel, { signal });
+  return {
+    cancel,
+    markerReveal() {
+      if (pending) return "hidden";
+      if (!camera.hasFlight) fade = void 0;
+      return fade;
+    },
+    queue(points) {
+      cancel();
+      if (!signal.aborted) {
+        pending = points;
+        invalidate();
+      }
+    },
+    painted() {
+      if (!pending || timer !== void 0) return;
+      timer = setTimeout(() => {
+        const points = pending;
+        cancel();
+        if (signal.aborted || !viewport.getClientRects().length) return;
+        const start = camera.pose.scale;
+        focus(points);
+        if (!camera.hasFlight || signal.aborted) return;
+        const end = camera.flightGoal.scale;
+        if (end > start * 1.01) fade = Object.freeze({ from: start * (end / start) ** 0.42, to: end });
+      }, 1e3);
+    }
+  };
+}
+
 // camera-flight.js
 function planCameraFlight(start, destination, viewport, minimumFitScale, { fly = false, stepZoomRatio } = {}) {
   const viewportWidth = viewport.width, viewportHeight = viewport.height;
@@ -6817,10 +6860,11 @@ var ClickSelectionSurface = class {
     this.#naturalSize = void 0;
     if (this.#hold) this.#hold.stale = true;
   }
+  // The panel is itself observed. Leave height and position writes to the
+  // view's next draw so they cannot resize it inside its own notification.
   panelsChanged() {
     if (!this.#active()) return;
     if (!this.#nodes.panel.style.getPropertyValue("--atlas-popover-room")) this.#naturalSize = void 0;
-    this.position();
   }
   destroy() {
     if (this.#disposed) return;
@@ -7424,7 +7468,7 @@ function prepareAtlasPanels(panels, toLngLat, style = atlasPanelStyle()) {
   }
   return panelFeatures;
 }
-function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat) {
+function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor } = {}) {
   const routeFeatures = [];
   const appearance = prepareAtlasRouteAppearance(routes);
   const routeGeometry = {
@@ -7440,14 +7484,17 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat) {
     const end = toAreaWorld(route.to[0], route.to.slice(1));
     const points = [start, ...route.via ?? [], end];
     const override = appearance.overrides[index];
-    const prepared = atlasCanvasDashPolyline(
+    const prepared = highContrast ? void 0 : atlasCanvasDashPolyline(
       points,
       override?.dash?.[0] ?? (route.class === "story-gate" ? 3 : 7),
       override?.dash?.[1] ?? (route.class === "story-gate" ? 6 : 8),
       Math.min(routeGeometry.perRouteVertexLimit, routeGeometry.totalVertexLimit - routeGeometry.preparedVertices)
     );
-    const worldDashed = Boolean(prepared.lines);
-    if (worldDashed) {
+    const worldDashed = Boolean(prepared?.lines);
+    if (highContrast) {
+      routeGeometry.preparedRoutes++;
+      routeGeometry.preparedVertices += points.length;
+    } else if (worldDashed) {
       routeGeometry.preparedRoutes++;
       routeGeometry.preparedVertices += prepared.vertices;
     } else {
@@ -7459,13 +7506,30 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat) {
     if (override?.lineColor !== void 0) properties.routeLineColor = override.lineColor;
     if (override?.endpointColor !== void 0) properties.routeEndpointColor = override.endpointColor;
     if (override?.key !== void 0) properties.routeDashKey = override.key;
-    if (worldDashed ? prepared.lines.length : points.length > 1) routeFeatures.push(atlasSceneFeature(
+    if (highContrast) {
+      routeFeatures.push(atlasSceneFeature(
+        "travel-route:" + index,
+        { type: "LineString", coordinates: points.map(toLngLat) },
+        { atlasKind: "route-path", atlasLayer: "routes", routeLineColor: override?.lineColor ?? "#50eaff" }
+      ));
+    } else if (worldDashed ? prepared.lines.length : points.length > 1) routeFeatures.push(atlasSceneFeature(
       "travel-route:" + index,
       worldDashed ? { type: "MultiLineString", coordinates: prepared.lines.map((line) => line.map(toLngLat)) } : { type: "LineString", coordinates: points.map(toLngLat) },
       properties
     ));
-    for (const [p, point] of [start, end].entries()) routeFeatures.push(atlasSceneFeature(`route-end:${index}:${p}`, { type: "Point", coordinates: toLngLat(point) }, properties));
-    if (route.oneWay) {
+    const ends = highContrast && start[0] === end[0] && start[1] === end[1] ? [start] : [start, end];
+    for (const [p, point] of ends.entries()) routeFeatures.push(atlasSceneFeature(
+      `route-end:${index}:${p}`,
+      { type: "Point", coordinates: toLngLat(point) },
+      highContrast ? { ...properties, atlasKind: "route-dot" } : properties
+    ));
+    if (highContrast && index === routes.length - 1) {
+      routeFeatures.push(atlasSceneFeature(
+        "route-destination",
+        { type: "Point", coordinates: toLngLat(end) },
+        { atlasKind: "route-destination", atlasLayer: "routes" }
+      ));
+    } else if (!highContrast && route.oneWay) {
       const previous = route.via?.at(-1) ?? start;
       routeFeatures.push(atlasSceneFeature("route-arrow:" + index, { type: "Point", coordinates: toLngLat(end) }, {
         ...properties,
@@ -7477,6 +7541,10 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat) {
   const result = { features: routeFeatures, routeGeometry };
   if (appearance.lineColor || appearance.endpointColor || appearance.patterns.length) {
     result.appearance = { lineColor: appearance.lineColor, endpointColor: appearance.endpointColor, patterns: appearance.patterns };
+  }
+  if (highContrast && typeof outlineColor === "string" && /^#[0-9a-f]{6}$/i.test(outlineColor)) {
+    result.appearance ??= { lineColor: false, endpointColor: false, patterns: [] };
+    result.appearance.outlineColor = outlineColor;
   }
   return result;
 }
@@ -7681,6 +7749,9 @@ function tileURL(descriptor, index, x, y) {
   const grid = level.grid;
   return new URL(grid.source.replace(/\{([xyz])\}/g, (_, axis) => axis === "z" ? grid.zoom : axis === "x" ? grid.originX + x : grid.originY + y), descriptor.imageBase).href;
 }
+function coversViewport(topLeft, bottomRight, width, height) {
+  return width > 0 && height > 0 && topLeft.x <= -1 && topLeft.y <= -1 && bottomRight.x >= width + 1 && bottomRight.y >= height + 1;
+}
 function selectLevel(descriptor, camera, width, height, ratio = 1) {
   const pixels = descriptor.world.width * camera.scale * ratio;
   const fitsWhole = descriptor.wholeViewCoverage && Math.min(1, width / (descriptor.world.width * camera.scale)) * Math.min(1, height / (descriptor.world.height * camera.scale)) >= descriptor.wholeViewCoverage;
@@ -7698,6 +7769,152 @@ function retainedDetailIndices(records, nextIndex, previousIndex) {
   return [...keep];
 }
 var AtlasSceneNativeRasterMath = { inspect, tileURL, selectLevel, nativeTileSize, imageDimensions, validateTileImage, readTileResponse, maximumResponseBytes, retainedDetailIndices };
+
+// native-raster-motion.js
+function failed(state) {
+  return state && (state.nativeError || state.failureOverflow || state.failedTiles.size);
+}
+function inwardTarget(actual, ahead, current, density, ready, maxLevel) {
+  if (ahead == null || !current || actual >= maxLevel) return actual;
+  if (current < actual && (!ready || actual - current > 1)) return actual;
+  if (ready && density >= 1.7 && current <= actual && ahead <= current + 1) return current;
+  return Math.min(actual + 1, Math.max(actual, ahead));
+}
+function returnTarget(actual, current, warm, underlay, density) {
+  if (actual < 2 || warm || !underlay?.shown || !underlay.everReady || failed(underlay)) return actual;
+  if (current !== actual + 1 && current !== actual - 1) return actual;
+  return density >= 1.3 ? actual - 1 : actual;
+}
+function lowerCoverage(states, index) {
+  const score = (state) => Math.abs(index - 2 - state.index) + (state.shown ? 0 : 2);
+  return states.filter((state) => state.index > 0 && state.index < index && (state.shown || state.everReady) && !failed(state)).sort((a, b) => score(a) - score(b))[0];
+}
+function prepareCoverage(index, projected, lower) {
+  const last = lower?.index ?? index;
+  if (last <= 1 || projected == null || projected >= last) return;
+  return Math.min(last - 1, Math.max(2, last - 3));
+}
+function projectedScale(scale, growth, elapsed) {
+  const perMs = Math.log2(growth) / elapsed;
+  const lead = perMs < -2e-3 ? 680 : 250;
+  return scale * 2 ** Math.max(-3, perMs * lead);
+}
+function planDetail(actual, motion, current, states, levels, ready) {
+  const active = current?.index;
+  const density = (index2) => levels[index2]?.width / motion.size;
+  const index = motion.retreating ? returnTarget(actual, active, states.has(actual), states.get(actual - 1), density(actual - 1)) : inwardTarget(actual, motion.ahead, active, density(active), ready, levels.length - 1);
+  const outward = motion.outward != null || index < active;
+  const backing = outward ? lowerCoverage([...states.values()], index) : void 0;
+  const candidate = prepareCoverage(index, motion.outward, backing);
+  const wider = failed(states.get(candidate)) ? void 0 : candidate;
+  const adjacent = motion.ahead != null && active === index - 1 && current.everReady && !failed(current);
+  return {
+    index,
+    lower: backing ?? (adjacent ? current : void 0),
+    prepare: backing ? void 0 : wider,
+    reserve: backing ? wider : void 0
+  };
+}
+
+// native-raster-pacing.js
+var inwardWait = 260;
+var outwardWait = 130;
+var idleWait = 60;
+var startsPerMove = 3;
+var NativeRasterPacing = class {
+  #last;
+  #pending = /* @__PURE__ */ new Set();
+  #timer;
+  #left = 0;
+  get queued() {
+    return this.#pending.size;
+  }
+  get widening() {
+    return this.#last?.outward != null;
+  }
+  get moving() {
+    return !!(this.#last?.next || this.widening);
+  }
+  view(camera, width, height, ratio, zooming, worldWidth, select, now = performance.now()) {
+    if (!zooming || ratio < 2) {
+      this.release();
+      return;
+    }
+    const old = this.#last;
+    const size = camera.scale * worldWidth, { x, y } = camera;
+    const elapsed = now - (old?.time ?? now);
+    const frame = { x, y, width, height, size, time: now };
+    const valid = elapsed > 0 && elapsed < 90 && width === old.width && height === old.height;
+    const growth = valid ? size / old.size : 1;
+    const delta = growth - 1;
+    if (delta > 1e-4) {
+      if (Math.log2(growth) * 1e3 >= (old.ahead != null ? 0.55 : 1.1) * elapsed) {
+        const ahead = select(camera.scale * Math.min(Math.SQRT2, growth ** (360 / elapsed)));
+        frame.ahead = Math.max(ahead, old.ahead ?? 0);
+      }
+      const factor = Math.min(inwardWait / elapsed, 0.42 / delta);
+      frame.next = { x: x + (x - old.x) * factor, y: y + (y - old.y) * factor, size: size * (1 + delta * factor) };
+      this.#left = startsPerMove;
+    } else if (delta < -1e-4) {
+      frame.retreating = -Math.log2(growth) * 1e3 >= (old.retreating ? 0.55 : 1.1) * elapsed;
+      frame.until = select(camera.scale * Math.max(0.8, 1 + delta * outwardWait / elapsed));
+      frame.outward = select(projectedScale(camera.scale, growth, elapsed));
+    }
+    this.#last = frame;
+    for (const job of this.#pending) {
+      if (now >= job.deadline || this.#ready(job.level, job.x, job.y)) job.resume();
+    }
+    if (this.#pending.size) this.#watch();
+    if (this.moving) return frame;
+  }
+  #ready(level, x, y) {
+    const view = this.#last;
+    if (!level || !view) return true;
+    if (level > view.until) return false;
+    if (!view.next) return true;
+    const { next, width, height } = view, edge = next.size / 2 ** level;
+    if (this.#left <= 0 || next.x + (x + 1) * edge <= 0 || next.y + (y + 1) * edge <= 0 || next.x + x * edge >= width || next.y + y * edge >= height) return false;
+    this.#left--;
+    return true;
+  }
+  hold(level, x, y, signal) {
+    const now = performance.now();
+    if (signal.aborted || !this.moving || now - this.#last.time > idleWait || this.#ready(level, x, y)) return;
+    return new Promise((resolve, reject) => {
+      const done = () => {
+        this.#pending.delete(job);
+        signal.removeEventListener("abort", cancel);
+        if (!this.#pending.size) clearTimeout(this.#timer);
+      };
+      const cancel = () => {
+        done();
+        reject(new DOMException("Atlas tile request canceled.", "AbortError"));
+      };
+      const deadline = now + (this.#last.next ? inwardWait : outwardWait);
+      const job = { level, x, y, deadline, resume: () => {
+        done();
+        resolve();
+      } };
+      try {
+        signal.addEventListener("abort", cancel, { once: true });
+      } catch (error) {
+        done();
+        throw error;
+      }
+      this.#pending.add(job);
+      if (this.#pending.size === 1) this.#watch();
+    });
+  }
+  #watch() {
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => this.release(), idleWait);
+  }
+  release() {
+    clearTimeout(this.#timer);
+    this.#last = void 0;
+    for (const job of this.#pending) job.resume();
+  }
+};
 
 // tile-byte-cache.js
 function createAtlasTileByteCache({
@@ -20056,6 +20273,7 @@ function createNativeRasterRequests({ descriptor, signal, tileTransport }) {
   const encodedCache = tileStream ? createAtlasTileByteCache() : void 0;
   const immutableCacheControl = "public,max-age=31536000,immutable";
   const requestLimit = tileStream ? 16 : 6;
+  const pacing = !tileTransport && descriptor.tileSize === 256 && descriptor.maxLevel >= 3 && descriptor.sampling !== "nearest" ? new NativeRasterPacing() : void 0;
   const jobs = /* @__PURE__ */ new Map(), waiting = [], requestedByLevel = /* @__PURE__ */ new Map();
   const counters = { protocolRequests: 0, requests: 0, completed: 0, canceled: 0, requestBytes: 0, peakRequests: 0 };
   let activeRequests = 0, deliveryClosed = false;
@@ -20132,6 +20350,8 @@ function createNativeRasterRequests({ descriptor, signal, tileTransport }) {
     if (nativeSignal.aborted || availability.destroyed) controller.abort();
     let acquired = false;
     try {
+      const deferred = pacing?.hold(index, x, y, controller.signal);
+      if (deferred) await deferred;
       await waitSlot(controller, index);
       acquired = true;
       if (!demand.allows(index)) {
@@ -20175,6 +20395,7 @@ function createNativeRasterRequests({ descriptor, signal, tileTransport }) {
   } };
   return {
     protocolOwner,
+    pacing,
     connectHistory(ports) {
       demand = ports.demand;
       outcomes = ports.outcomes;
@@ -20189,6 +20410,7 @@ function createNativeRasterRequests({ descriptor, signal, tileTransport }) {
     closeDelivery() {
       if (deliveryClosed) return;
       deliveryClosed = true;
+      pacing?.release();
       encodedCache?.destroy();
       tileStream?.destroy();
     },
@@ -20199,7 +20421,12 @@ function createNativeRasterRequests({ descriptor, signal, tileTransport }) {
       encodedCache?.invalidateLevel(index);
     },
     readDiagnostics() {
-      return { requestsByLevel: Object.fromEntries(requestedByLevel), loading: activeRequests, queued: waiting.length, counters: { ...counters } };
+      return {
+        requestsByLevel: Object.fromEntries(requestedByLevel),
+        loading: activeRequests,
+        queued: waiting.length + (pacing?.queued ?? 0),
+        counters: { ...counters }
+      };
     },
     readTransportStats() {
       return tileStream?.getStats() ?? { kind: "direct-http", requestLimit };
@@ -20352,7 +20579,7 @@ var NativeRasterHistory = class {
     this.#requestPorts = {
       demand: { allows: (index) => owner.#requestAllowed(index), priority: (index) => owner.#requestPriority(index) },
       outcomes: {
-        tileResult: (index, key, failed) => owner.#markTileFailure(index, key, failed),
+        tileResult: (index, key, failed2) => owner.#markTileFailure(index, key, failed2),
         failure: (error, extra) => owner.#logFailure(error, extra)
       },
       availability: { get destroyed() {
@@ -20370,7 +20597,9 @@ var NativeRasterHistory = class {
     return index === 0 || index === this.#current?.index || index < this.#current?.index && this.#states.get(index)?.shown;
   }
   #requestPriority(index) {
-    return index === 0 ? 0 : index === this.#current?.index ? 1 : 2;
+    if (index === 0) return 0;
+    const first = this.#requests.pacing?.widening ? index < this.#current?.index : index === this.#current?.index;
+    return first ? 1 : 2;
   }
   #emit(value) {
     if (!this.#destroyed && !this.#signal?.aborted) {
@@ -20383,10 +20612,10 @@ var NativeRasterHistory = class {
     if (this.#failures.length < 24) this.#failures.push({ message: String(error?.message ?? error), ...extra });
     this.#emit({ type: "asset-error", message: String(error?.message ?? error) });
   }
-  #markTileFailure(index, key, failed) {
+  #markTileFailure(index, key, failed2) {
     const state = this.#states.get(index);
     if (!state) return;
-    if (!failed) state.failedTiles.delete(key);
+    if (!failed2) state.failedTiles.delete(key);
     else if (state.failedTiles.size < 128) state.failedTiles.add(key);
     else if (!state.failedTiles.has(key)) state.failureOverflow = true;
   }
@@ -20456,6 +20685,15 @@ var NativeRasterHistory = class {
   #ready(state) {
     return !!(state && state.shown && state.readinessFrame && !state.failedTiles.size && !state.failureOverflow && !state.nativeError && this.#map.getSource(state.sourceId) && this.#map.isSourceLoaded(state.sourceId));
   }
+  // Only the native lane guarantees an opaque, full-world square. Level zero
+  // covers detail gaps, but only once it has actually rendered.
+  #backdrop(rendered) {
+    const map = this.#map, scene = map.getContainer?.();
+    if (!scene?.toggleAttribute) return;
+    const base = this.#states.get(0);
+    const covered = rendered && !this.#contextLost && this.#ready(base) && !!map.getLayer(base.layerId) && !map.getBearing() && !map.getPitch() && coversViewport(map.project([-90, 90]), map.project([90, -90]), scene.clientWidth, scene.clientHeight);
+    scene.toggleAttribute("data-atlas-opaque-cover", covered);
+  }
   #nativeInsertionAnchor(index) {
     return [...this.#states.values()].filter((state) => state.index > index && this.#map.getLayer(state.layerId)).sort((a, b) => a.index - b.index)[0]?.layerId ?? this.#insertionAnchor();
   }
@@ -20474,7 +20712,9 @@ var NativeRasterHistory = class {
   }
   #insertionAnchor() {
     if (this.#beforeId && this.#map.getLayer(this.#beforeId)) return this.#beforeId;
-    return this.#map.getStyle()?.layers.find((layer) => layer.type !== "background" && !["atlas-canvas-background", "atlas-panels-fill", "atlas-panels-outline", "atlas-panel-titles"].includes(layer.id) && ![...this.#states.values()].some((state) => state.layerId === layer.id))?.id;
+    const underlay = /* @__PURE__ */ new Set(["atlas-canvas-background", "atlas-panels-fill", "atlas-panels-outline", "atlas-panel-titles"]);
+    for (const state of this.#states.values()) underlay.add(state.layerId);
+    return this.#map.getLayersOrder().find((id) => !underlay.has(id) && this.#map.getLayer(id)?.type !== "background");
   }
   #checkReady() {
     if (!this.#attached || this.#destroyed || this.#changing || !this.#current) return;
@@ -20482,23 +20722,43 @@ var NativeRasterHistory = class {
     if (this.#ready(this.#current)) {
       const firstReady = !this.#current.everReady;
       this.#current.everReady = true;
-      const keepLowerCoverage = this.#previous?.everReady && this.#previous.index <= this.#current.index - 2 && !this.#previous.failedTiles.size && !this.#previous.failureOverflow && !this.#previous.nativeError;
+      const keepLowerCoverage = this.#previous && this.#previous.index < this.#current.index && (this.#requests.pacing?.moving || this.#previous.everReady && this.#previous.index <= this.#current.index - 2) && !this.#previous.failedTiles.size && !this.#previous.failureOverflow && !this.#previous.nativeError;
       if (this.#previous?.index !== 0 && !keepLowerCoverage) this.#show(this.#previous, false);
+      if (this.#requests.pacing && !this.#requests.pacing.moving && this.#states.size === 4) {
+        for (const state of this.#states.values()) {
+          if (state.index && state.shown && state !== this.#current && state !== this.#previous) this.#show(state, false);
+        }
+      }
       if (firstReady) this.#emit({ type: "native-detail-ready", level: this.#current.index });
     }
   }
-  #synchronize() {
+  #synchronize(stopped = false) {
     if (!this.#attached || this.#destroyed || this.#contextLost || this.#changing || !this.#map.getLayer(this.#layerId(0))) return;
     const canvas = this.#map.getCanvas(), width = canvas.clientWidth, height = canvas.clientHeight;
-    if (!(width > 0 && height > 0)) return;
+    const pacing = this.#requests.pacing;
+    if (!(width > 0 && height > 0)) {
+      pacing?.release();
+      return;
+    }
     this.#currentRatio = canvas.width / width || 1;
     const camera = cameraFromMap(
       this.#map,
       this.#descriptor.world,
       ([x, y]) => [180 * x / this.#descriptor.world.width - 90, 90 - 180 * y / this.#descriptor.world.height]
     );
-    const index = AtlasSceneNativeRasterMath.selectLevel(this.#descriptor, camera, width, height, this.#currentRatio);
-    if (this.#current?.index === index) {
+    const actual = AtlasSceneNativeRasterMath.selectLevel(this.#descriptor, camera, width, height, this.#currentRatio);
+    const finishingOutward = pacing?.widening && actual < this.#current?.index;
+    const motion = pacing?.view(
+      camera,
+      width,
+      height,
+      this.#currentRatio,
+      !stopped && this.#map.isZooming?.() && !this.#map.getPitch() && !this.#map.getBearing(),
+      this.#descriptor.world.width,
+      (scale) => AtlasSceneNativeRasterMath.selectLevel(this.#descriptor, { scale }, width, height, this.#currentRatio)
+    );
+    const { index, lower, prepare, reserve } = motion ? planDetail(actual, motion, this.#current, this.#states, this.#descriptor.levels, motion.ahead != null && this.#ready(this.#current)) : { index: actual, lower: finishingOutward ? lowerCoverage([...this.#states.values()], actual) : void 0 };
+    if (this.#current?.index === index && !prepare && (!lower || lower.shown) && (!reserve || this.#states.get(reserve)?.shown)) {
       this.#checkReady();
       return;
     }
@@ -20506,14 +20766,14 @@ var NativeRasterHistory = class {
     try {
       const old = this.#current, oldPrevious = this.#previous;
       let next = this.#states.get(index);
-      const retainedLower = [...this.#states.values()].filter((state) => state.index > 0 && state.index <= index - 2 && state.everReady && !state.failedTiles.size && !state.failureOverflow && !state.nativeError).sort((a, b) => b.index - a.index)[0];
+      const retainedLower = lower ?? [...this.#states.values()].filter((state) => state.index > 0 && state.index <= index - 2 && state.everReady && !state.failedTiles.size && !state.failureOverflow && !state.nativeError).sort((a, b) => b.index - a.index)[0];
       this.#previous = retainedLower ?? (old?.index !== 0 && old?.everReady && old !== next ? old : oldPrevious !== next ? oldPrevious : void 0);
-      const keep = new Set(AtlasSceneNativeRasterMath.retainedDetailIndices([...this.#states.values()].map((state) => ({
+      const keep = reserve ? /* @__PURE__ */ new Set([index, lower.index, reserve]) : new Set(AtlasSceneNativeRasterMath.retainedDetailIndices([...this.#states.values()].map((state) => ({
         index: state.index,
         everReady: state.everReady,
         lastUsed: state.lastUsed,
         failed: !!(state.failedTiles.size || state.failureOverflow || state.nativeError)
-      })), index, this.#previous?.index));
+      })), index, prepare ?? this.#previous?.index));
       for (const state of [...this.#states.values()]) if (state.index !== 0 && !keep.has(state.index)) {
         if (state.everReady) this.#counters.historyEvictions++;
         this.#remove(state);
@@ -20522,15 +20782,21 @@ var NativeRasterHistory = class {
       this.#current = next ?? this.#ensure(index);
       this.#ensure(0);
       this.#current.lastUsed = ++this.#levelUseSequence;
-      for (const state of this.#states.values()) if (state.index !== 0 && state !== this.#current && state !== this.#previous) this.#show(state, false);
+      if (prepare) this.#previous = this.#ensure(prepare);
+      if (reserve) this.#show(this.#ensure(reserve), true);
+      for (const state of this.#states.values()) {
+        if (state.index !== 0 && state !== this.#current && state !== this.#previous && state.index !== reserve) this.#show(state, false);
+      }
       this.#show(this.#states.get(0), true);
       this.#show(this.#previous, true);
       this.#show(this.#current, true);
       this.#placement();
       if (this.#previous?.index > this.#current.index && this.#ready(this.#states.get(0))) this.#show(this.#previous, false);
       this.#requests.abortObsolete();
-      this.#counters.levelChanges++;
-      this.#emit({ type: "native-detail-loading", level: index });
+      if (this.#current !== old) {
+        this.#counters.levelChanges++;
+        this.#emit({ type: "native-detail-loading", level: index });
+      }
     } finally {
       this.#changing = false;
     }
@@ -20538,6 +20804,7 @@ var NativeRasterHistory = class {
   }
   #restore() {
     if (!this.#attached || this.#destroyed) return;
+    this.#backdrop(false);
     if (!this.#map.getStyle()) {
       this.#map.off("style.load", this.#restoreCallback);
       if (this.#destroyed) return;
@@ -20578,6 +20845,7 @@ var NativeRasterHistory = class {
   #destroy(fromRemove = false) {
     if (this.#destroyed) return;
     this.#destroyed = true;
+    this.#backdrop(false);
     this.#requests.closeDelivery();
     this.#signal?.removeEventListener("abort", this.#aborted);
     for (const [event, listener] of this.#listeners) this.#map.off(event, listener);
@@ -20622,9 +20890,11 @@ var NativeRasterHistory = class {
     try {
       this.#ensure(0);
       if (!this.#listen("move", this.#synchronizeCallback)) return this.#control;
+      if (this.#requests.pacing && typeof this.#map.isZooming === "function" && !this.#listen("zoomend", () => this.#synchronize(true))) return this.#control;
       if (!this.#listen("resize", this.#synchronizeCallback)) return this.#control;
       if (!this.#listen("sourcedata", (event) => {
-        if ([...this.#states.values()].some((state) => state.sourceId === event.sourceId)) this.#synchronize();
+        if (event.isSourceLoaded === false) return;
+        if (event.sourceId === this.#current?.sourceId || event.sourceId === this.#sourceId(0)) this.#checkReady();
       })) return this.#control;
       if (!this.#listen("error", (event) => {
         const state = [...this.#states.values()].find((state2) => state2.sourceId === event.sourceId);
@@ -20635,10 +20905,13 @@ var NativeRasterHistory = class {
       })) return this.#control;
       if (!this.#listen("render", () => {
         for (const state of this.#states.values()) if (state.shown && this.#map.getSource(state.sourceId)?.loaded()) state.readinessFrame = true;
+        this.#backdrop(true);
         this.#checkReady();
       })) return this.#control;
       if (!this.#listen("webglcontextlost", () => {
         this.#contextLost = true;
+        this.#requests.pacing?.release();
+        this.#backdrop(false);
       })) return this.#control;
       const destroy = this.#destroyCallback;
       if (!this.#listen("remove", () => destroy(true))) return this.#control;
@@ -21406,6 +21679,11 @@ async function prepareGroupedNativeRasterSource(originalDescriptor, { renderTile
 
 // raster-math.js
 var intersects = (a, b, margin = 0) => a.x + a.w > b.x - margin && a.x < b.x + b.w + margin && a.y + a.h > b.y - margin && a.y < b.y + b.h + margin;
+function passingZoom(scale, previous, touch) {
+  if (!(previous > 0)) return false;
+  const delta = (scale - previous) / previous;
+  return delta < -1e-9 || !!touch && delta > 1e-9;
+}
 function subtractRectangles(rectangle, cutouts) {
   let pieces = [{ ...rectangle }];
   for (const cut of cutouts) {
@@ -21513,11 +21791,144 @@ async function decodeWebP(blob, options, signal, browser) {
   }
 }
 
+// artwork-decoder.js
+function isAppleWebKit(browser = globalThis) {
+  return browser.navigator?.vendor === "Apple Computer, Inc." && /AppleWebKit\//.test(browser.navigator?.userAgent);
+}
+var workerSource = `
+// A row selection on a large ImageBitmap can still make WebKit process the
+// full source. Give GL physically smaller inputs, at the original resolution.
+function sendStrips(id, bitmap, bands) {
+  const { width, height } = bitmap;
+  const bytes = width * height * 4;
+  if (!bands || typeof OffscreenCanvas !== 'function' ||
+      width > bands.edge || height > bands.edge || bytes > bands.maxBytes || bytes <= bands.minBytes) return false;
+  const rows = Math.max(1, Math.floor(bands.pixels / width));
+  const strips = [];
+  let canvas;
+  try {
+    canvas = new OffscreenCanvas(width, rows);
+    const ctx = canvas.getContext('2d', { alpha: true });
+    if (!ctx || !canvas.transferToImageBitmap) return false;
+    for (let y = 0; y < height; y += rows) {
+      const count = Math.min(height - y, rows);
+      if (canvas.height !== count) canvas.height = count;
+      // Avoid createImageBitmap(bitmap, x, y, w, h). It changes translucent
+      // pixels in WebKit. Each transfer leaves the canvas blank for reuse.
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bitmap, 0, -y);
+      const strip = canvas.transferToImageBitmap();
+      strips.push(strip);
+      if (strip.width !== width || strip.height !== count) throw Error('Unexpected artwork strip size');
+    }
+    self.postMessage({ id, strips, width, height }, strips);
+    return true;
+  } catch {
+    for (const strip of strips) strip.close();
+    return false;
+  } finally {
+    if (canvas) canvas.width = 0;
+  }
+}
+self.onmessage = async ({ data: { id, blob, options, bands } }) => {
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(blob, options);
+    if (sendStrips(id, bitmap, bands)) bitmap.close();
+    else self.postMessage({ id, bitmap }, [bitmap]);
+  } catch {
+    bitmap?.close();
+    self.postMessage({ id });
+  }
+};`;
+var ArtworkDecoder = class {
+  #browser;
+  #worker;
+  #url;
+  #disabled = false;
+  #closed = false;
+  #next = 0;
+  #pending = /* @__PURE__ */ new Map();
+  constructor(browser = globalThis) {
+    this.#browser = browser;
+    this.#disabled = !isAppleWebKit(browser) || typeof browser.Worker !== "function" || typeof browser.URL?.createObjectURL !== "function" || typeof browser.URL?.revokeObjectURL !== "function";
+  }
+  decode(blob, options, signal, bands) {
+    if (this.#closed) return Promise.reject(new DOMException("Artwork closed.", "AbortError"));
+    if (this.#disabled || blob.type !== "image/webp" || blob.size < 32768) {
+      return decodeArtworkBitmap(blob, options, signal, this.#browser);
+    }
+    return this.#transfer(blob, options, signal, bands);
+  }
+  async #transfer(blob, options, signal, bands) {
+    signal.throwIfAborted();
+    const bitmap = await new Promise((resolve) => {
+      const id = ++this.#next;
+      this.#pending.set(id, { resolve, timer: setTimeout(() => this.#stop(), 3500) });
+      try {
+        if (!this.#worker) this.#open();
+        this.#worker.postMessage({ id, blob, options, bands });
+      } catch {
+        this.#stop();
+      }
+    });
+    if (this.#closed || signal.aborted) {
+      bitmap?.close();
+      throw new DOMException("Artwork request canceled.", "AbortError");
+    }
+    return bitmap ?? decodeArtworkBitmap(blob, options, signal, this.#browser);
+  }
+  #open() {
+    const browser = this.#browser;
+    this.#url = browser.URL.createObjectURL(new browser.Blob([workerSource], { type: "text/javascript" }));
+    const worker = this.#worker = new browser.Worker(this.#url);
+    worker.onmessage = ({ data: { id, bitmap, strips, width, height } }) => {
+      if (strips) bitmap = { width, height, strips, close() {
+        for (const strip of strips) strip?.close();
+      } };
+      const job = this.#pending.get(id);
+      if (!job) {
+        bitmap?.close();
+        return;
+      }
+      this.#pending.delete(id);
+      clearTimeout(job.timer);
+      job.resolve(bitmap);
+      if (!bitmap) this.#disabled = true;
+      if (this.#disabled && !this.#pending.size) this.#stop();
+    };
+    worker.onmessageerror = () => this.#stop();
+    worker.onerror = (event) => {
+      event.preventDefault();
+      this.#stop();
+    };
+  }
+  #stop() {
+    this.#disabled = true;
+    this.#worker?.terminate();
+    this.#worker = void 0;
+    if (this.#url) this.#browser.URL.revokeObjectURL(this.#url);
+    this.#url = void 0;
+    for (const job of this.#pending.values()) {
+      clearTimeout(job.timer);
+      job.resolve();
+    }
+    this.#pending.clear();
+  }
+  close() {
+    this.#closed = true;
+    this.#stop();
+  }
+};
+
 // artwork-residency.js
 var maxDecodes = 6;
 var maxUploads = 2;
 var hardBudget = 256 * 1024 * 1024;
+var bandPixels = 384 * 1024;
+var minBandBytes = 2 * 1024 * 1024;
 var ArtworkResidency = class {
+  #decoder = new ArtworkDecoder();
   #imageBase;
   #lifetime;
   #announcePort;
@@ -21528,6 +21939,9 @@ var ArtworkResidency = class {
   #recordsByHandle = /* @__PURE__ */ new WeakMap();
   #maximumTextureEdge = 4096;
   #activeDecodes = 0;
+  #pacePan = false;
+  #bandUploads = isAppleWebKit();
+  #staged;
   #textureBytes = 0;
   #decodedBytes = 0;
   #desiredBudget = 64 * 1024 * 1024;
@@ -21617,7 +22031,8 @@ var ArtworkResidency = class {
     resource.lastUsed = this.#now();
     resource.rank = Math.min(resource.rank, 2.5);
   }
-  endPlan() {
+  endPlan(pacePan = false) {
+    this.#pacePan = pacePan;
     for (const resource of this.#resources.values()) {
       if (resource.wanted) continue;
       if (resource.state === "queued") {
@@ -21673,7 +22088,14 @@ var ArtworkResidency = class {
     }
     return resource;
   }
+  #discardStage() {
+    if (!this.#staged) return;
+    if (!this.#lifetime.contextLost && !this.#gl.isContextLost()) this.#gl.deleteTexture(this.#staged.texture);
+    this.#textureBytes -= this.#staged.resource.bitmapBytes;
+    this.#staged = void 0;
+  }
   #closeBitmap(resource) {
+    if (this.#staged?.resource === resource) this.#discardStage();
     if (resource.bitmap) {
       this.#decodedBytes -= resource.bitmapBytes ?? 0;
       resource.bitmap.close?.();
@@ -21755,7 +22177,13 @@ var ArtworkResidency = class {
         decodeOptions.resizeQuality = "high";
         resource.downsampled = true;
       }
-      let bitmap = await decodeArtworkBitmap(blob, decodeOptions, controller.signal);
+      const bands = this.#canBand() ? {
+        edge: maximumEdge,
+        maxBytes: maximumImageBytes,
+        minBytes: minBandBytes,
+        pixels: bandPixels
+      } : void 0;
+      let bitmap = await this.#decoder.decode(blob, decodeOptions, controller.signal, bands);
       const actual = decodeSize(bitmap.width, bitmap.height, maximumEdge);
       if (actual) {
         const original = bitmap;
@@ -21826,7 +22254,8 @@ var ArtworkResidency = class {
   }
   #pump() {
     if (this.#lifetime.disposed || this.#lifetime.contextLost) return;
-    while (this.#queue.size && this.#activeDecodes < maxDecodes && this.#decodedBytes < Math.max(8 * 1024 * 1024, this.#samplingBudget * 0.35)) {
+    const limit = this.#pacePan ? 1 : maxDecodes;
+    while (this.#queue.size && this.#activeDecodes < limit && this.#decodedBytes < Math.max(8 * 1024 * 1024, this.#samplingBudget * 0.35)) {
       let chosen;
       for (const resource of this.#queue) if (!chosen || resource.rank < chosen.rank || resource.rank === chosen.rank && resource.distance < chosen.distance) chosen = resource;
       this.#queue.delete(chosen);
@@ -21837,44 +22266,105 @@ var ArtworkResidency = class {
       void this.#decode(chosen, this.#lifetime.generation);
     }
   }
+  #canBand() {
+    const gl = this.#gl;
+    return this.#pacePan && this.#bandUploads && gl?.texStorage2D && gl.texSubImage2D && gl.UNPACK_SKIP_ROWS !== void 0;
+  }
+  #uploadRows(resource) {
+    if (resource.bitmap.strips) return resource.bitmap.strips[this.#staged?.nextStrip ?? 0].height;
+    if (!this.#staged && (!this.#canBand() || resource.bitmapBytes <= minBandBytes)) return 0;
+    const remaining = resource.bitmap.height - (this.#staged?.y ?? 0);
+    const pixels = this.#pacePan ? bandPixels : bandPixels * 2;
+    return Math.min(remaining, Math.max(1, Math.floor(pixels / resource.bitmap.width)));
+  }
+  // Charge the complete allocation up front. A partial texture stays private
+  // until its final row is present, even if the camera changes mid-transfer.
+  #uploadPiece(resource, rows) {
+    const gl = this.#gl, bitmap = resource.bitmap;
+    const starting = !this.#staged;
+    if (starting) {
+      const texture = gl.createTexture();
+      if (!texture) throw new Error("Could not allocate an artwork texture.");
+      this.#staged = { resource, texture, y: 0, nextStrip: 0 };
+      this.#textureBytes += resource.bitmapBytes;
+    }
+    const stage = this.#staged;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, stage.texture);
+    if (starting) {
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      if (rows) {
+        gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, bitmap.width, bitmap.height);
+        return false;
+      }
+    }
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    if (rows) {
+      if (bitmap.strips) {
+        const strip = bitmap.strips[stage.nextStrip];
+        gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, stage.y, gl.RGBA, gl.UNSIGNED_BYTE, strip);
+        strip.close();
+        bitmap.strips[stage.nextStrip++] = void 0;
+      } else {
+        gl.pixelStorei(gl.UNPACK_SKIP_ROWS, stage.y);
+        try {
+          gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, stage.y, bitmap.width, rows, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+        } finally {
+          gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+        }
+      }
+      stage.y += rows;
+      if (stage.y < bitmap.height) return false;
+    } else {
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, bitmap);
+    }
+    resource.texture = stage.texture;
+    resource.bytes = resource.bitmapBytes;
+    this.#staged = void 0;
+    return true;
+  }
   uploadReady() {
-    const ready = [...this.#resources.values()].filter((resource) => resource.wanted && resource.state === "decoded" && resource.bitmap).sort((a, b) => a.rank - b.rank || a.distance - b.distance);
+    const ready = [...this.#resources.values()].filter((resource) => resource.wanted && resource.state === "decoded" && resource.bitmap).sort((a, b) => Number(b === this.#staged?.resource) - Number(a === this.#staged?.resource) || a.rank - b.rank || a.distance - b.distance);
     let count3 = 0, bytesThisFrame = 0;
     for (const resource of ready) {
-      const bytes = resource.bitmap.width * resource.bitmap.height * 4;
+      const bytes = resource.bitmapBytes;
       if (count3 >= maxUploads || count3 && bytesThisFrame + bytes > Math.max(4 * 1024 * 1024, this.#samplingBudget * 0.1)) break;
-      if (!this.#evictFor(bytes, resource)) {
+      const rows = this.#uploadRows(resource);
+      if (count3 && rows) break;
+      if (!this.#staged && !this.#evictFor(bytes, resource)) {
         this.#defer(resource, bytes);
         continue;
       }
-      let texture;
+      let partial = false;
       try {
-        texture = this.#gl.createTexture();
-        this.#gl.activeTexture(this.#gl.TEXTURE0);
-        this.#gl.bindTexture(this.#gl.TEXTURE_2D, texture);
-        this.#gl.texParameteri(this.#gl.TEXTURE_2D, this.#gl.TEXTURE_WRAP_S, this.#gl.CLAMP_TO_EDGE);
-        this.#gl.texParameteri(this.#gl.TEXTURE_2D, this.#gl.TEXTURE_WRAP_T, this.#gl.CLAMP_TO_EDGE);
-        this.#gl.texParameteri(this.#gl.TEXTURE_2D, this.#gl.TEXTURE_MIN_FILTER, this.#gl.LINEAR);
-        this.#gl.texParameteri(this.#gl.TEXTURE_2D, this.#gl.TEXTURE_MAG_FILTER, this.#gl.LINEAR);
-        this.#gl.pixelStorei(this.#gl.UNPACK_FLIP_Y_WEBGL, false);
-        this.#gl.pixelStorei(this.#gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
-        this.#gl.texImage2D(this.#gl.TEXTURE_2D, 0, this.#gl.RGBA, this.#gl.RGBA, this.#gl.UNSIGNED_BYTE, resource.bitmap);
-        resource.texture = texture;
-        resource.bytes = bytes;
-        this.#textureBytes += bytes;
+        partial = !this.#uploadPiece(resource, rows);
+        if (partial) break;
         resource.state = "ready";
         resource.lastUsed = this.#now();
         this.#counters.uploads++;
         count3++;
         bytesThisFrame += bytes;
+        if (rows) break;
       } catch (error) {
-        if (texture) this.#gl.deleteTexture(texture);
+        if (rows) {
+          this.#discardStage();
+          this.#bandUploads = false;
+          if (resource.bitmap.strips) {
+            resource.state = "idle";
+            this.#repaint();
+          } else partial = true;
+          break;
+        }
         resource.state = "idle";
         resource.retryAt = Infinity;
         this.#counters.failures++;
         this.#announce({ type: "upload-error", url: resource.url, message: String(error?.message ?? error) });
       } finally {
-        this.#closeBitmap(resource);
+        if (!partial) this.#closeBitmap(resource);
       }
     }
     this.#pump();
@@ -21894,6 +22384,7 @@ var ArtworkResidency = class {
     this.#textureBytes = 0;
   }
   cleanupResources() {
+    this.#decoder.close();
     clearTimeout(this.#retryTimer);
     this.#queue.clear();
     for (const resource of this.#resources.values()) {
@@ -21922,7 +22413,7 @@ var ArtworkResidency = class {
       protectedBytes: this.#protectedBytes(),
       deferredBytes: deferred.reduce((sum, resource) => sum + (resource.decodedByteEstimate ?? 0), 0),
       resources: this.#resources.size,
-      textures: [...this.#resources.values()].filter((resource) => resource.texture).length,
+      textures: [...this.#resources.values()].filter((resource) => resource.texture).length + (this.#staged ? 1 : 0),
       queued: this.#queue.size,
       loading: this.#activeDecodes,
       decodedBytes: this.#decodedBytes,
@@ -22672,8 +23163,9 @@ var ArtworkPlanner = class {
     });
     this.#lastArtwork = artwork;
   }
-  #material(source, rectangle, dimensions, rank, distance, sampling) {
-    const material = { resource: this.#residency.need(source, dimensions, rank, distance), rectangle, imageRectangle: rectangle };
+  #material(source, rectangle, dimensions, rank, distance, sampling, residentOnly) {
+    const resource = residentOnly && (!source || !this.#residency.peek(source)?.texture) ? void 0 : this.#residency.need(source, dimensions, rank, distance);
+    const material = { resource, rectangle, imageRectangle: rectangle };
     if (sampling !== void 0) material.sampling = sampling;
     return material;
   }
@@ -22693,9 +23185,10 @@ var ArtworkPlanner = class {
       h: (height + 2 * margin) / camera.scale
     };
   }
-  plan(worldCamera, viewportWidth, viewportHeight, ratio) {
+  plan(worldCamera, viewportWidth, viewportHeight, ratio, deferDetail = false, pacePan = false) {
     if (this.#readArtwork) this.#syncArtwork();
     const worldView = this.#viewportRectangle(worldCamera, viewportWidth, viewportHeight, 96);
+    const worldViewport = this.#viewportRectangle(worldCamera, viewportWidth, viewportHeight);
     const samplingBudget2 = this.#residency.beginPlan(viewportWidth, viewportHeight, ratio);
     let overview, overviewDensity = 0;
     if (this.#overviews.length) {
@@ -22717,6 +23210,7 @@ var ArtworkPlanner = class {
       };
       if (overview) this.#residency.protectCoverage(overview.resource);
     }
+    const residentOnly = deferDetail && Boolean(overview);
     const areaMaterials = [];
     const placements = this.#readArtwork ? [] : void 0;
     for (const area2 of this.#areas) {
@@ -22728,11 +23222,15 @@ var ArtworkPlanner = class {
       const centerY = camera.y + (area2.y + area2.h / 2) * camera.scale - height / 2;
       const distance = centerX * centerX + centerY * centerY;
       if (overviewDensity && camera.scale * ratio <= overviewDensity * 1.25) continue;
+      const viewport = local ? this.#viewportRectangle(camera, width, height) : worldViewport;
+      const onScreen = intersects(area2.bounds, viewport);
+      const preload = overview && !onScreen;
+      const detailRank = preload ? 3 : 2;
       const fallbackSource = area2.pyramid?.fallback ?? area2.sources?.preview ?? area2.sources?.medium ?? area2.sources?.detail ?? area2.source;
       const first = area2.pyramid?.levels[0];
       const fallbackDimensions = first?.whole === fallbackSource ? first : area2.placement && fallbackSource === area2.sources?.detail ? area2 : void 0;
-      const fallback = this.#material(fallbackSource, area2.bounds, fallbackDimensions, 1, distance, area2.sampling);
-      if (fallback.resource) this.#residency.markSafetyFallback(fallback.resource);
+      const fallback = this.#material(fallbackSource, area2.bounds, fallbackDimensions, preload ? 3 : 1, distance, area2.sampling, residentOnly);
+      if (fallback.resource && !preload) this.#residency.markSafetyFallback(fallback.resource);
       const materials = [];
       areaMaterials.push(materials);
       placements?.push(area2.placement);
@@ -22740,27 +23238,27 @@ var ArtworkPlanner = class {
       if (area2.pyramid) {
         const level = chooseLevel(area2.pyramid, area2.bounds, camera, viewportWidth, viewportHeight, ratio);
         if (!level) continue;
-        const descriptors = level.whole ? [this.#material(level.whole, area2.bounds, level, 2, distance, area2.sampling)] : visiblePyramidTiles(level, area2.bounds, camera, width, height, area2.pyramid.preloadMargin).map(({ tile, onScreen, distance: cellDistance }) => this.#material(
+        const descriptors = level.whole ? [this.#material(level.whole, area2.bounds, level, detailRank, distance, area2.sampling, residentOnly)] : visiblePyramidTiles(level, area2.bounds, camera, width, height, area2.pyramid.preloadMargin).map(({ tile, onScreen: onScreen2, distance: cellDistance }) => this.#material(
           tile.source,
           this.#worldRectangle(area2, level, tile),
           { width: tile.w, height: tile.h },
-          onScreen ? 2 : 3,
+          onScreen2 ? 2 : 3,
           cellDistance,
-          area2.sampling
+          area2.sampling,
+          residentOnly
         ));
         if (area2.level !== level) {
           area2.previous = [...new Map([...area2.previous, ...area2.descriptors].filter((item) => item.resource?.texture).map((item) => [item.resource.url, item])).values()];
           area2.level = level;
         }
         area2.descriptors = descriptors;
-        const viewport = this.#viewportRectangle(camera, width, height);
         const visibleTargets = descriptors.filter((item) => intersects(item.rectangle, viewport));
         const visibleReady = visibleTargets.every((item) => item.resource?.texture);
         if (visibleReady) area2.previous = [];
         if (!fallback.resource?.texture && !overview?.resource.texture) {
           for (const item of visibleTargets) if (item.resource?.texture) this.#residency.protectCoverage(item.resource);
         }
-        if (fallback.resource?.texture && !overview?.resource.texture && intersects(area2.bounds, viewport) && (!visibleReady || visibleTargets.every((item) => item.resource === fallback.resource))) this.#residency.protectCoverage(fallback.resource);
+        if (fallback.resource?.texture && !overview?.resource.texture && onScreen && (!visibleReady || visibleTargets.every((item) => item.resource === fallback.resource))) this.#residency.protectCoverage(fallback.resource);
         area2.previous = area2.previous.filter((item) => item.resource?.texture && intersects(item.rectangle, view));
         for (const previous of area2.previous) {
           if (previous.resource?.texture && intersects(previous.rectangle, view)) {
@@ -22774,13 +23272,14 @@ var ArtworkPlanner = class {
       } else {
         const pixels = Math.max(area2.w, area2.h) * camera.scale * ratio;
         const source = pixels >= 512 ? area2.sources?.detail ?? area2.source : pixels >= 208 ? area2.sources?.medium ?? area2.sources?.detail ?? area2.source : area2.sources?.preview ?? area2.sources?.medium ?? area2.sources?.detail ?? area2.source;
-        const detail = this.#material(source, area2.bounds, source === area2.sources?.detail || source === area2.source ? { width: area2.width, height: area2.height } : void 0, 2, distance, area2.sampling);
-        if (detail.resource?.texture && !fallback.resource?.texture && !overview?.resource.texture && intersects(area2.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(detail.resource);
-        if (fallback.resource?.texture && !overview?.resource.texture && (!detail.resource?.texture || detail.resource === fallback.resource) && intersects(area2.bounds, this.#viewportRectangle(camera, width, height))) this.#residency.protectCoverage(fallback.resource);
+        const detail = this.#material(source, area2.bounds, source === area2.sources?.detail || source === area2.source ? { width: area2.width, height: area2.height } : void 0, detailRank, distance, area2.sampling, residentOnly);
+        if (detail.resource?.texture && !fallback.resource?.texture && !overview?.resource.texture && onScreen)
+          this.#residency.protectCoverage(detail.resource);
+        if (fallback.resource?.texture && !overview?.resource.texture && (!detail.resource?.texture || detail.resource === fallback.resource) && onScreen) this.#residency.protectCoverage(fallback.resource);
         if (detail.resource?.texture && detail.resource !== fallback.resource) materials.push(detail);
       }
     }
-    this.#residency.endPlan();
+    this.#residency.endPlan(pacePan && Boolean(overview));
     return { overview, areaMaterials, placements };
   }
 };
@@ -22942,7 +23441,7 @@ var ArtworkMesh = class {
   }
   #acquireNearestSampler(gl, generation) {
     if (this.#nearestSampler?.gl === gl) return this.#nearestSampler.handle;
-    let candidate, failed = false;
+    let candidate, failed2 = false;
     try {
       candidate = gl.createSampler();
       if (!candidate) throw new Error("Atlas artwork could not create a nearest sampler.");
@@ -22961,14 +23460,14 @@ var ArtworkMesh = class {
       candidate = void 0;
       return handle;
     } catch (error) {
-      failed = true;
+      failed2 = true;
       throw error;
     } finally {
       if (candidate) {
         try {
           if (!gl.isContextLost()) gl.deleteSampler(candidate);
         } catch (error) {
-          if (!failed) throw error;
+          if (!failed2) throw error;
         }
       }
     }
@@ -22979,7 +23478,7 @@ var ArtworkMesh = class {
     return completed && this.#samplingCurrent(gl, generation);
   }
   #sampledInterval(gl, generation, start, firstTexture, firstSampling) {
-    let borrowed = false, previous, failed = false;
+    let borrowed = false, previous, failed2 = false;
     try {
       if (!this.#samplingCurrent(gl, generation)) return false;
       gl.activeTexture(gl.TEXTURE0);
@@ -23013,14 +23512,14 @@ var ArtworkMesh = class {
       this.#gl.bindTexture(this.#gl.TEXTURE_2D, null);
       return this.#samplingCurrent(gl, generation);
     } catch (error) {
-      failed = true;
+      failed2 = true;
       throw error;
     } finally {
       if (borrowed) {
         try {
           if (!gl.isContextLost()) gl.bindSampler(0, previous);
         } catch (error) {
-          if (!failed) throw error;
+          if (!failed2) throw error;
         }
       }
     }
@@ -23087,6 +23586,8 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
   const worldToUnit = options.worldToUnit ?? ((point) => [point[0] / size, point[1] / size]);
   const worldToLngLat = options.worldToLngLat ?? ((point) => [180 * point[0] / size - 90, 90 - 180 * point[1] / size]);
   const signal = options.signal;
+  const motion = options.motion;
+  const touch = motion && globalThis.matchMedia?.("(pointer: coarse)");
   const imageBase = options.imageBase ?? (typeof document === "object" ? document.baseURI : "http://atlas.invalid/");
   const lifetime = {
     get disposed() {
@@ -23164,8 +23665,12 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
       const ratio = canvas.width / width || 1;
       const camera = cameraFromMap(map, world, worldToLngLat);
       if (!(camera.scale > 0) || ![camera.x, camera.y, camera.scale].every(Number.isFinite)) return;
-      let framePlan = planner.plan(camera, width, height, ratio);
-      if (residency.uploadReady()) framePlan = planner.plan(camera, width, height, ratio);
+      const previousScale = lastFrame?.camera.scale;
+      const deferDetail = motion?.zooming && passingZoom(camera.scale, previousScale, touch?.matches);
+      const pacePan = touch?.matches && motion.moving && !motion.zooming && map.isMoving?.();
+      let framePlan = planner.plan(camera, width, height, ratio, deferDetail, pacePan);
+      if (residency.uploadReady()) framePlan = planner.plan(camera, width, height, ratio, deferDetail, pacePan);
+      if (deferDetail && framePlan.overview) repaint();
       mesh.updateGeometry(framePlan);
       lastFrame = { camera, width, height, ratio };
       if (mesh.draw(args) && !loadingReported) {
@@ -24198,6 +24703,29 @@ function atlasCanvasRouteArrowImage() {
   pen.fill();
   return pen.getImageData(0, 0, 24, 24);
 }
+function atlasCanvasDestinationImage(outlineColor) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 56;
+  canvas.height = 72;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  if (!pen) throw new Error("Canvas destination generation is unavailable.");
+  pen.scale(2, 2);
+  const pin = new Path2D("M14 34C11 29 2 21 2 14a12 12 0 1 1 24 0C26 21 17 29 14 34Z");
+  pen.lineJoin = "round";
+  pen.strokeStyle = "#fff";
+  pen.lineWidth = 3;
+  pen.stroke(pin);
+  pen.fillStyle = outlineColor ?? "#007f98";
+  pen.fill(pin);
+  pen.strokeStyle = outlineColor ? "#00000040" : "#00566f";
+  pen.lineWidth = 1;
+  pen.stroke(pin);
+  pen.beginPath();
+  pen.arc(14, 14, 5, 0, Math.PI * 2);
+  pen.fillStyle = "#fff";
+  pen.fill();
+  return pen.getImageData(0, 0, 56, 72);
+}
 
 // validation/contracts.js
 function checked(contract, validator, value, semantic) {
@@ -24442,6 +24970,28 @@ function readNativeCamera(map, projection, flags) {
 function nativeMaximumZoom(projection, maximum, readDefaultMaximumScale) {
   return Math.min(24, projection.zoomAtScale(maximum ?? readDefaultMaximumScale()));
 }
+var wheelRate = 1 / 150;
+function wheelZoomRate(event) {
+  if (event.deltaMode !== 1 || event.ctrlKey) return wheelRate;
+  const ticks = -event.wheelDeltaY / 120;
+  const lines = event.deltaY;
+  if (!Number.isInteger(ticks) || !(ticks * lines > 0)) return wheelRate;
+  return wheelRate * (100 * ticks) / (40 * lines);
+}
+var viewerDragPan = Object.freeze({
+  linearity: 0.8,
+  deceleration: 3200,
+  maxSpeed: 3840,
+  easing: (t) => 1 - (1 - t) ** 3,
+  // The SDK scales distance by the same ratio, keeping release speed.
+  // Blend out of fine placement over 192–480 px/s. At 1,600 px/s the
+  // existing glide already lasts half a second and takes over again.
+  panDuration(ms) {
+    if (ms <= 60 || ms >= 500) return ms;
+    const t = Math.min(1, (ms - 60) / 90);
+    return ms + (500 - ms) * t * t * (3 - 2 * t);
+  }
+});
 var NativeCameraBridge = class {
   #world;
   #projection;
@@ -24567,8 +25117,10 @@ var NativeCameraBridge = class {
     }
     return true;
   }
-  #interruptCameraInput = (event) => {
-    if (!this.#attached() || !this.#frameMotion) return;
+  #handleCameraInput = (event) => {
+    if (!this.#attached()) return;
+    if (event.type === "wheel") this.#map.scrollZoom.setWheelZoomRate(wheelZoomRate(event));
+    if (!this.#frameMotion) return;
     if (event.type === "pointerdown" && event.button !== 0 || event.type === "wheel" && !event.deltaX && !event.deltaY) return;
     this.stopCameraAnimation(event);
   };
@@ -24608,7 +25160,7 @@ var NativeCameraBridge = class {
     if (map.getMinZoom() !== min) map.setMinZoom(min);
     if (this.#attached(map)) this.notifyCamera();
   };
-  attach(map) {
+  attach(map, { viewerPan = false } = {}) {
     if (!this.#active() || this.#map) return false;
     this.#map = map;
     const signal = this.#signal;
@@ -24622,14 +25174,14 @@ var NativeCameraBridge = class {
       if (this.#interactive) for (const type of ["pointerdown", "wheel", "touchstart"]) {
         const container = this.#container;
         this.#inputTypes.push(type);
-        container.addEventListener(type, this.#interruptCameraInput, { capture: true, passive: true });
+        container.addEventListener(type, this.#handleCameraInput, { capture: true, passive: true });
         if (!this.#attached(map)) {
-          container.removeEventListener(type, this.#interruptCameraInput, true);
+          container.removeEventListener(type, this.#handleCameraInput, true);
           this.destroy();
           return false;
         }
       }
-      const registrations = [
+      const registrations2 = [
         ["movestart", (event) => this.#startMotion("moving", event)],
         ["move", (event) => this.notifyCamera(event)],
         ["moveend", (event) => {
@@ -24659,7 +25211,19 @@ var NativeCameraBridge = class {
         }],
         ["resize", this.#resize]
       ];
-      for (const [type, handler] of registrations) if (!this.#listen(type, handler)) {
+      if (viewerPan && this.#interactive) {
+        let stopClick = false;
+        registrations2.push(
+          ["mousedown", (event) => {
+            stopClick = event.originalEvent?.detail === 2 && this.#moving && !this.#dragging && !this.#zooming && !this.#frameMotion;
+          }],
+          ["dblclick", (event) => {
+            if (stopClick && this.#attached()) event.preventDefault();
+            stopClick = false;
+          }]
+        );
+      }
+      for (const [type, handler] of registrations2) if (!this.#listen(type, handler)) {
         this.destroy();
         return false;
       }
@@ -24797,7 +25361,7 @@ var NativeCameraBridge = class {
     this.#frameMotion = void 0;
     const map = this.#map, container = this.#container;
     this.#signal?.removeEventListener("abort", this.#abort);
-    for (const type of this.#inputTypes) container.removeEventListener(type, this.#interruptCameraInput, true);
+    for (const type of this.#inputTypes) container.removeEventListener(type, this.#handleCameraInput, true);
     for (const [type, handler] of this.#listeners) map.off(type, handler);
     if (this.#constraintInstalled) map.setTransformCameraUpdate(null);
     this.#inputTypes = [];
@@ -24858,6 +25422,66 @@ var SceneRecordIndex = class {
     this.#fragments.clear();
   }
 };
+
+// place-tiles.js
+var registrations = /* @__PURE__ */ new WeakMap();
+var placeTileType = "atlas-place-tiles-v1";
+function placeTiles(GeoJSONSource) {
+  return class PlaceTiles extends GeoJSONSource {
+    #motion;
+    #pending = /* @__PURE__ */ new Map();
+    #timer;
+    #closed = false;
+    constructor(id, { motion, ...options }, dispatcher, parent) {
+      super(id, { ...options, type: "geojson" }, dispatcher, parent);
+      this.#motion = motion;
+    }
+    loadTile(tile) {
+      if (this.#closed) return Promise.resolve();
+      const prior = this.#pending.get(tile);
+      if (prior) return prior.promise;
+      if (!this.#motion?.zooming) return super.loadTile(tile);
+      let release;
+      const promise = new Promise((resolve) => {
+        release = resolve;
+      });
+      this.#pending.set(tile, { promise, release });
+      if (this.#timer === void 0) this.#dispatch();
+      return promise;
+    }
+    #dispatch = () => {
+      this.#timer = void 0;
+      while (this.#pending.size) {
+        const [tile, job] = this.#pending.entries().next().value;
+        this.#pending.delete(tile);
+        if (this.#motion.zooming) this.#timer = setTimeout(this.#dispatch, 7);
+        job.release(super.loadTile(tile));
+        if (this.#timer !== void 0 || this.#closed) break;
+      }
+    };
+    abortTile(tile) {
+      this.#pending.get(tile)?.release();
+      this.#pending.delete(tile);
+      return super.abortTile(tile);
+    }
+    onRemove(map) {
+      this.#closed = true;
+      clearTimeout(this.#timer);
+      for (const job of this.#pending.values()) job.release();
+      this.#pending.clear();
+      this.#motion = void 0;
+      return super.onRemove(map);
+    }
+  };
+}
+function registerPlaceTiles(lib) {
+  if (!lib.GeoJSONSource || !lib.addSourceType) return void 0;
+  if (!registrations.has(lib)) {
+    const registration = Promise.resolve().then(() => lib.addSourceType(placeTileType, placeTiles(lib.GeoJSONSource))).then(() => placeTileType, () => void 0);
+    registrations.set(lib, registration);
+  }
+  return registrations.get(lib);
+}
 
 // scene-sources.js
 var collection = (features) => ({ type: "FeatureCollection", features });
@@ -25647,6 +26271,15 @@ function atlasSceneFontScale(size, cap, scaleAtZoom, lastUncappedZoom = -1) {
   const stops = [-2, output(-2)];
   for (let zoom = lastUncappedZoom; zoom <= 24; zoom++) stops.push(zoom, output(zoom));
   return ["interpolate", ["exponential", 2], ["zoom"], ...stops];
+}
+function routeMarkerOpacity(reveal, zoomAtScale, threshold = -2) {
+  if (reveal === "hidden") return 0;
+  const normal = threshold <= -2 ? 1 : ["step", ["zoom"], 0, threshold, 1];
+  if (!reveal) return normal;
+  const from = Math.max(zoomAtScale(reveal.from), threshold);
+  const to = zoomAtScale(reveal.to);
+  if (to <= from) return normal;
+  return ["interpolate", ["linear"], ["zoom"], from, 0, to, 1];
 }
 function atlasSceneColorOpacity(color2, opacity) {
   return ["let", "components", ["to-rgba", color2], [
@@ -26535,6 +27168,7 @@ var MarkerScene = class {
   #connectorCount = 0;
   #layerOrderCount = 0;
   #styledSelections = /* @__PURE__ */ new Set();
+  #routeReveal;
   #thresholds = /* @__PURE__ */ new Map();
   #placeOffsets = /* @__PURE__ */ new Map();
   #dynamicOffsets = /* @__PURE__ */ new Map();
@@ -26597,7 +27231,31 @@ var MarkerScene = class {
     return Math.max(-2, Number.isFinite(record.minScale) && record.minScale > 0 ? this.#projection.zoomAtScale(record.minScale) : -2);
   }
   #thresholdPaint(zoom) {
-    return zoom <= -2 ? {} : { "icon-opacity": ["step", ["zoom"], 0, zoom, 1] };
+    return {
+      "icon-opacity-transition": { duration: 0 },
+      "icon-opacity": routeMarkerOpacity(this.#routeReveal, this.#projection.zoomAtScale, zoom)
+    };
+  }
+  hiddenForRoute(scale) {
+    return this.#routeReveal === "hidden" || scale <= this.#routeReveal?.from;
+  }
+  setRouteReveal(reveal, contextLost) {
+    if (!this.#active() || this.#routeReveal === reveal) return;
+    this.#routeReveal = reveal;
+    if (!contextLost) this.restoreRoutePaint();
+  }
+  restoreRoutePaint() {
+    const opacity = routeMarkerOpacity(this.#routeReveal, this.#projection.zoomAtScale);
+    this.#map.setPaintProperty("atlas-marker-connector-lines", "line-opacity", opacity);
+    if (!this.#active()) return;
+    this.#map.setPaintProperty("atlas-selection-icons", "icon-opacity", opacity);
+    for (const { ids, zoom } of this.#thresholds.values()) {
+      const value = routeMarkerOpacity(this.#routeReveal, this.#projection.zoomAtScale, zoom);
+      for (const id of ids) {
+        if (!this.#active()) return;
+        this.#map.setPaintProperty(id, "icon-opacity", value);
+      }
+    }
   }
   #offsetExpression() {
     const entries = new Map([...this.#placeOffsets, ...this.#dynamicOffsets, ...this.#selectionOffsets]);
@@ -26644,17 +27302,18 @@ var MarkerScene = class {
   get layerOrderCount() {
     return this.#layerOrderCount;
   }
-  installBase() {
+  installBase(placeOptions) {
     if (!this.#active()) return false;
     for (const id of ["atlas-places", "atlas-dynamic-markers", "atlas-marker-selection", "atlas-marker-connectors"]) {
-      this.#sources.add(id);
+      if (id === "atlas-places" && placeOptions) this.#sources.add(id, [], placeOptions);
+      else this.#sources.add(id);
       if (!this.#active()) return false;
     }
     this.#addLayer({
       id: "atlas-marker-connector-lines",
       source: "atlas-marker-connectors",
       type: "line",
-      paint: { "line-color": ["get", "color"], "line-width": ["get", "width"] }
+      paint: { "line-color": ["get", "color"], "line-width": ["get", "width"], "line-opacity-transition": { duration: 0 } }
     });
     return this.#active();
   }
@@ -26664,6 +27323,7 @@ var MarkerScene = class {
       id: "atlas-selection-icons",
       type: "symbol",
       source: "atlas-marker-selection",
+      paint: this.#thresholdPaint(-2),
       layout: {
         "icon-image": ["get", "sprite"],
         "icon-anchor": ["get", "anchor"],
@@ -26926,6 +27586,94 @@ var MarkerScene = class {
   }
 };
 
+// idle-task.js
+var IdleTask = class {
+  #run;
+  #host;
+  #minimum;
+  #delay;
+  #timeout;
+  #signal;
+  #pending;
+  #now;
+  #due;
+  // when a timed task must run, from its first schedule until it runs
+  #onAbort = () => this.destroy();
+  #disposed = false;
+  constructor({
+    run: run2,
+    signal,
+    minimumIdleMs = 12,
+    fallbackDelayMs = 250,
+    timeoutMs,
+    host = globalThis,
+    now = () => host.performance?.now?.() ?? Date.now()
+  }) {
+    if (typeof run2 !== "function") throw new TypeError("IdleTask needs a run callback.");
+    this.#run = run2;
+    this.#host = host;
+    this.#minimum = minimumIdleMs;
+    this.#delay = fallbackDelayMs;
+    this.#timeout = timeoutMs > 0 ? timeoutMs : void 0;
+    this.#now = now;
+    if (signal?.aborted) {
+      this.destroy();
+      return;
+    }
+    this.#signal = signal;
+    signal?.addEventListener("abort", this.#onAbort, { once: true });
+  }
+  get pending() {
+    return this.#pending !== void 0;
+  }
+  schedule() {
+    if (this.#disposed || this.#pending) return false;
+    const pending = this.#pending = {};
+    const fire = (deadline) => {
+      if (this.#pending !== pending) return;
+      this.#pending = void 0;
+      this.#fire(deadline);
+    };
+    const host = this.#host;
+    if (typeof host.requestIdleCallback === "function") {
+      let options;
+      if (this.#timeout) {
+        this.#due ??= this.#now() + this.#timeout;
+        options = { timeout: Math.max(1, Math.ceil(this.#due - this.#now())) };
+      }
+      const id = host.requestIdleCallback(fire, options);
+      pending.cancel = () => host.cancelIdleCallback(id);
+    } else {
+      const id = host.setTimeout(() => fire(void 0), this.#delay);
+      pending.cancel = () => host.clearTimeout(id);
+    }
+    return true;
+  }
+  cancel() {
+    const pending = this.#pending;
+    this.#pending = void 0;
+    this.#due = void 0;
+    pending?.cancel?.();
+  }
+  destroy() {
+    if (this.#disposed) return;
+    this.#disposed = true;
+    this.cancel();
+    this.#signal?.removeEventListener("abort", this.#onAbort);
+    this.#run = this.#host = this.#signal = void 0;
+  }
+  #fire(deadline) {
+    if (this.#disposed) return;
+    const overdue = deadline?.didTimeout || this.#due !== void 0 && this.#now() >= this.#due;
+    if (deadline && !overdue && deadline.timeRemaining() < this.#minimum) {
+      this.schedule();
+      return;
+    }
+    this.#due = void 0;
+    if (this.#run() === false) this.schedule();
+  }
+};
+
 // sprite-atlas.js
 var styledSlotPrefix = "atlas-styled-sprite-";
 var inactiveStyledBudget = 128;
@@ -26947,6 +27695,8 @@ var SpriteAtlas = class {
   #iconJobs = /* @__PURE__ */ new Map();
   #cancels = /* @__PURE__ */ new Set();
   #imageErrors = 0;
+  #warmup;
+  #motion;
   #cancelled = false;
   #disposed = false;
   #resolver = (id) => this.#ensureImage(id);
@@ -26967,7 +27717,8 @@ var SpriteAtlas = class {
       excess--;
     }
   };
-  constructor({ map, signal, availability, readBaseURL, readOrigin }) {
+  constructor({ map, signal, availability, readBaseURL, readOrigin, motion }) {
+    this.#motion = motion;
     this.#map = map;
     this.#signal = signal;
     this.#availability = availability;
@@ -27017,7 +27768,9 @@ var SpriteAtlas = class {
   // scans sprites. Native idle lets the preceding worker buckets finish before
   // unused editable images are removed from the style.
   noteSource(id, features) {
-    if (this.#closed() || !this.#styledSlots.size) return;
+    if (this.#closed()) return;
+    if (this.#motion && !this.#warmup && id === "atlas-places" && features.length >= 512) this.#warmOverview();
+    if (!this.#styledSlots.size) return;
     const current = /* @__PURE__ */ new Set();
     for (const { properties } of features) {
       const name = properties.sprite;
@@ -27025,6 +27778,34 @@ var SpriteAtlas = class {
     }
     this.#styledSourceNames.set(id, current);
     this.#queuePrune();
+  }
+  // A zoom-out can request most of a dense map's icons in one worker
+  // reply. Prepare a bounded set of shared local images in idle slices.
+  // Visible icons still resolve immediately via the usual missing-image path.
+  #warmOverview() {
+    const styles = this.#definitions.entries();
+    let remaining = 96;
+    this.#warmup = new IdleTask({ signal: this.#signal, minimumIdleMs: 4, fallbackDelayMs: 80, run: () => {
+      if (this.#closed() || this.#availability.contextLost) return;
+      if (this.#motion.moving) return false;
+      for (let i = 0; i < 4 && remaining > 0; i++, remaining--) {
+        const entry = styles.next();
+        if (entry.done) return;
+        const [id, style] = entry.value;
+        if (!style.iconURL || style.variant || style.width > 48 || style.height > 64) continue;
+        let url;
+        try {
+          url = new URL(style.iconURL, this.#readBaseURL());
+        } catch {
+          continue;
+        }
+        if (!["https:", "http:"].includes(url.protocol) || url.origin !== this.#readOrigin()) continue;
+        this.#ensureImage(id);
+        if (this.#closed() || this.#availability.contextLost) return;
+      }
+      return remaining === 0;
+    } });
+    this.#warmup.schedule();
   }
   #queuePrune() {
     if (this.#pruneQueued || this.#availability.contextLost || this.#styledSlots.size <= inactiveStyledBudget) return;
@@ -27141,6 +27922,8 @@ var SpriteAtlas = class {
   cancelPendingIcons() {
     if (this.#cancelled) return;
     this.#cancelled = true;
+    this.#warmup?.destroy();
+    this.#motion = void 0;
     if (this.#pruneQueued) this.#map.off("idle", this.#pruneStyled);
     this.#pruneQueued = false;
     for (const cancel of [...this.#cancels]) cancel();
@@ -27561,6 +28344,7 @@ var ScenePicking = class {
     const projection = this.#projection, selection = this.#selection;
     const visibility = this.#visibility, metadata = this.#metadata;
     const p = projection.pointXY(point), scale = projection.scaleAtZoom(map.getZoom());
+    const hideMarkers = metadata.markersHidden?.(scale);
     const seen = /* @__PURE__ */ new Set(), result = [];
     const features = map.queryRenderedFeatures(
       [[p[0] - radius, p[1] - radius], [p[0] + radius, p[1] + radius]],
@@ -27575,7 +28359,7 @@ var ScenePicking = class {
     for (const item of features) {
       if (geometry.acceptsNativeCaptionHit?.(item.properties) === false) continue;
       const id = String(item.properties?.atlasId ?? item.id);
-      if (seen.has(id)) continue;
+      if (seen.has(id) || hideMarkers && index.marker(id)) continue;
       const record = index.resolve(id);
       if (!record) continue;
       const forced = selection.selections.has(id) || selection.highlighted === id || visibility.selectedLocation === id;
@@ -27746,6 +28530,9 @@ var atlasTravelRouteLayerIds = Object.freeze([
   "atlas-travel-story-routes",
   "atlas-travel-routes-fallback",
   "atlas-travel-story-routes-fallback",
+  "atlas-travel-casing",
+  "atlas-travel-path",
+  "atlas-travel-dots",
   "atlas-travel-route-ends",
   "atlas-travel-route-arrows"
 ]);
@@ -27880,7 +28667,17 @@ async function createAtlasCanvasRenderer(options) {
       throw error;
     }
   }
+  const overviewViewer = !editing && !readArtwork && !nativeArtwork.eligible && scene.tiles?.length > 1 && scene.overviewImages?.length > 0;
+  let placeType;
+  if (overviewViewer) {
+    placeType = await registerPlaceTiles(lib);
+    if (signal?.aborted) throw abortError2();
+    sceneExtent();
+  }
   const nativeLayout = preparedNativeRasterSource?.layout ?? nativeArtwork.descriptor;
+  const touchRaster = nativeArtwork.eligible && observedPixelRatio >= 2 && globalThis.matchMedia?.("(pointer: coarse) and (prefers-reduced-motion: no-preference)")?.matches;
+  const symbolFade = editing ? 150 : touchRaster ? 500 : 300;
+  const viewerPan = interactive && !editing;
   const nativeInactiveTileLimit = nativeArtwork.eligible ? Math.max(1, Math.min(640, Math.floor(160 * 1024 * 1024 / (nativeLayout.tileSize ** 2 * 4)))) : void 0;
   const nativeInactiveCacheBudget = nativeArtwork.eligible ? Object.freeze({
     tileEdge: nativeLayout.tileSize,
@@ -27910,19 +28707,18 @@ async function createAtlasCanvasRenderer(options) {
       touchZoomRotate: true,
       touchPitch: false,
       renderWorldCopies: false,
+      ...viewerPan ? { dragPan: viewerDragPan } : {},
       attributionControl: false,
       maplibreLogo: false,
       hash: false,
-      // Native symbol fade also controls placement recency in the pinned SDK.
-      // Use its 300ms viewer default instead of requesting more frequent placement;
-      // preserve the Editor's shorter feedback when authors add or edit objects.
       interactive,
       keyboard: false,
-      fadeDuration: editing ? 150 : 300,
+      fadeDuration: symbolFade,
       trackResize: true,
       // Native raster cache size is otherwise derived from source tileSize.
       // Quality-clamped sources can use a small logical tileSize, so keep the
       // inactive cache bounded explicitly. Visible native tiles are separate.
+      ...overviewViewer ? { maxTileCacheZoomLevels: 10, maxTileCacheSize: 128 } : {},
       ...nativeArtwork.eligible ? { maxTileCacheSize: nativeInactiveTileLimit, maxTileCacheZoomLevels: 2 } : {}
     });
   } catch (error) {
@@ -27960,7 +28756,23 @@ async function createAtlasCanvasRenderer(options) {
     return control;
   }
   try {
-    let refreshSelection = function(preparedMarkers) {
+    let publishRoutes = function() {
+      const signature = JSON.stringify(routeAppearance);
+      if (installedAppearance !== signature) {
+        for (const [id, color2, dash] of [["atlas-travel-routes", "#c0ac7e", [2.33, 2.67]], ["atlas-travel-story-routes", "#8ccbd5", [1, 2]]]) {
+          map.setPaintProperty(id, "line-color", routeLineColor(color2));
+          map.setPaintProperty(id + "-fallback", "line-color", routeLineColor(color2));
+          map.setPaintProperty(id + "-fallback", "line-dasharray", routeDashes(dash));
+        }
+        map.setPaintProperty("atlas-travel-route-ends", "circle-color", routeEndColor());
+        const outline = routeAppearance?.outlineColor ?? rim;
+        map.setPaintProperty("atlas-travel-casing", "line-color", outline);
+        map.setPaintProperty("atlas-travel-dots", "circle-stroke-color", outline);
+        if (map.hasImage("atlas-route-destination")) map.updateImage("atlas-route-destination", destinationImage());
+        installedAppearance = signature;
+      }
+      sources.set("atlas-routes", routeFeatures);
+    }, refreshSelection = function(preparedMarkers) {
       if (destroyed || signal?.aborted || !markerScene.beginSelectionProjection()) return false;
       const markerFeatures = [], geometryFeatures = [];
       for (const id of markerScene.selectedIds()) {
@@ -27980,14 +28792,17 @@ async function createAtlasCanvasRenderer(options) {
       if (destroyed || signal?.aborted) return false;
       geometryScene.syncCaptions();
       const order = markerScene.layerOrderCount, finished = markerScene.finishSelectionProjection();
-      if (markerScene.layerOrderCount !== order) sceneGlass?.raise();
+      if (finished && markerScene.layerOrderCount !== order) {
+        map.moveLayer("atlas-travel-destination", "atlas-selection-icons");
+        sceneGlass?.raise();
+      }
       return finished;
     }, applyVisibility = function() {
       if (!markerScene.applyVisibility()) return;
       geometryScene.applyVisibility();
       map.setLayoutProperty("atlas-panel-titles", "visibility", visibility.areaNamesVisible ? "visible" : "none");
       geometryScene.syncCaptions();
-      for (const id of atlasTravelRouteLayerIds) {
+      for (const id of [...atlasTravelRouteLayerIds, "atlas-travel-destination"]) {
         map.setLayoutProperty(id, "visibility", visibility.routesVisible && (visibility.layers === void 0 || visibility.layers.has("routes")) ? "visible" : "none");
       }
     }, installLocationGeometry = function() {
@@ -28001,14 +28816,24 @@ async function createAtlasCanvasRenderer(options) {
       return picking.query(point, radius);
     };
     sources = new SceneSources({ map, canWrite: () => !destroyed && !contextLost });
-    map.scrollZoom.setWheelZoomRate(1 / 150);
     map.touchZoomRotate.disableRotation();
     watchPixelRatio();
     window.addEventListener("resize", syncPixelRatio);
-    if (!nativeCamera.attach(map)) throw abortError2();
+    if (!nativeCamera.attach(map, { viewerPan })) throw abortError2();
     listen("render", () => {
       renderCount++;
     });
+    if (overviewViewer) {
+      let overviewPending = false;
+      listen("zoomend", () => {
+        overviewPending = true;
+      });
+      listen("idle", () => {
+        if (!overviewPending || destroyed || contextLost || signal?.aborted || nativeCamera.motionFlags.moving) return;
+        overviewPending = false;
+        if (map.getZoom() <= map.getMinZoom() + 1e-6) map.triggerRepaint();
+      });
+    }
     listen("webglcontextlost", () => {
       contextLost = true;
       status("lost");
@@ -28041,7 +28866,7 @@ async function createAtlasCanvasRenderer(options) {
         cleanup();
         resolve();
       };
-      const failed = (event) => {
+      const failed2 = (event) => {
         cleanup();
         reject(event.error ?? new Error("MapLibre could not initialize."));
       };
@@ -28051,11 +28876,11 @@ async function createAtlasCanvasRenderer(options) {
       };
       const cleanup = () => {
         map.off("load", loaded);
-        map.off("error", failed);
+        map.off("error", failed2);
         signal?.removeEventListener("abort", aborted2);
       };
       map.once("load", loaded);
-      map.once("error", failed);
+      map.once("error", failed2);
       signal?.addEventListener("abort", aborted2, { once: true });
       if (map.loaded()) loaded();
     });
@@ -28199,6 +29024,7 @@ async function createAtlasCanvasRenderer(options) {
         worldToLngLat,
         signal,
         readArtwork,
+        motion: overviewViewer ? nativeCamera.motionFlags : void 0,
         assetsBase: base.href,
         onStatus: (value) => status("artwork", { artwork: value })
       });
@@ -28211,7 +29037,7 @@ async function createAtlasCanvasRenderer(options) {
     const captions = await geometryScene.beginCaptions();
     if (!geometryScene.adoptCaptions(captions)) throw abortError2();
     geometryScene.installNormal();
-    const { features: routeFeatures, routeGeometry, appearance: routeAppearance } = prepareAtlasTravelRoutes(scene.routes, localWorld, worldToLngLat);
+    let { features: routeFeatures, routeGeometry, appearance: routeAppearance } = prepareAtlasTravelRoutes(scene.routes, localWorld, worldToLngLat);
     addSource("atlas-routes", routeFeatures, { tolerance: 0 });
     const routeLineColor = (fallback) => routeAppearance?.lineColor ? ["coalesce", ["get", "routeLineColor"], fallback] : fallback;
     const routeDashes = (fallback) => routeAppearance?.patterns.length ? ["match", ["get", "routeDashKey"], ...routeAppearance.patterns.flatMap((pair, key) => [key, ["literal", pair]]), ["literal", fallback]] : fallback;
@@ -28253,18 +29079,53 @@ async function createAtlasCanvasRenderer(options) {
       layout: { "line-cap": "round", "line-join": "round" },
       paint: { "line-color": routeLineColor("#8ccbd5"), "line-width": fontScale(3), "line-dasharray": routeDashes([1, 2]) }
     });
+    const routeSize = (small, large) => [
+      "interpolate",
+      ["linear"],
+      ["zoom"],
+      Math.log2(0.6 / scaleAtZoom(0)),
+      small,
+      Math.log2(3 / scaleAtZoom(0)),
+      large
+    ];
+    const rim = "#0086a1";
+    for (const [id, width2, color2] of [["atlas-travel-casing", routeSize(7, 14), rim], ["atlas-travel-path", routeSize(4, 10), ["get", "routeLineColor"]]]) {
+      addLayer({
+        id,
+        source: "atlas-routes",
+        type: "line",
+        filter: atlasSceneKindFilter("route-path"),
+        layout: { "line-cap": "round", "line-join": "round" },
+        paint: { "line-color": color2, "line-width": width2 }
+      });
+    }
+    addLayer({
+      id: "atlas-travel-dots",
+      source: "atlas-routes",
+      type: "circle",
+      filter: atlasSceneKindFilter("route-dot"),
+      paint: {
+        "circle-color": ["coalesce", ["get", "routeEndpointColor"], "#fff"],
+        "circle-radius": routeSize(5, 8.5),
+        "circle-stroke-width": 2,
+        "circle-stroke-color": rim
+      }
+    });
+    const routeEndColor = () => routeAppearance?.endpointColor ? ["coalesce", ["get", "routeEndpointColor"], ["case", ["get", "storyGate"], "#b4e2eb", "#f2d492"]] : ["case", ["get", "storyGate"], "#b4e2eb", "#f2d492"];
     addLayer({
       id: "atlas-travel-route-ends",
       source: "atlas-routes",
       type: "circle",
       filter: ["all", ["==", ["geometry-type"], "Point"], atlasSceneKindFilter("route")],
       paint: {
-        "circle-color": routeAppearance?.endpointColor ? ["coalesce", ["get", "routeEndpointColor"], ["case", ["get", "storyGate"], "#b4e2eb", "#f2d492"]] : ["case", ["get", "storyGate"], "#b4e2eb", "#f2d492"],
+        "circle-color": routeEndColor(),
         "circle-radius": fontScale(3.5),
         "circle-stroke-width": fontScale(1.2),
         "circle-stroke-color": "#352f26"
       }
     });
+    let installedAppearance = JSON.stringify(routeAppearance);
+    const destinationImage = () => atlasCanvasDestinationImage(routeAppearance?.outlineColor);
     map.addImage("atlas-route-arrow", atlasCanvasRouteArrowImage(), { pixelRatio: 2 });
     addLayer({
       id: "atlas-travel-route-arrows",
@@ -28315,10 +29176,28 @@ async function createAtlasCanvasRenderer(options) {
       readCameraScale: () => getCamera().scale,
       readBaseURL: () => document.baseURI
     });
-    if (!markerScene.installBase()) throw abortError2();
+    const placeOptions = placeType ? { type: placeType, motion: nativeCamera.motionFlags } : void 0;
+    if (!markerScene.installBase(placeOptions)) throw abortError2();
+    map.addImage("atlas-route-destination", destinationImage(), { pixelRatio: 2 });
+    addLayer({
+      id: "atlas-travel-destination",
+      source: "atlas-routes",
+      type: "symbol",
+      filter: atlasSceneKindFilter("route-destination"),
+      layout: {
+        "icon-image": "atlas-route-destination",
+        "icon-anchor": "bottom",
+        "icon-offset": [0, -8],
+        "icon-rotation-alignment": "viewport",
+        "icon-pitch-alignment": "viewport",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true
+      }
+    });
     spriteAtlas = new SpriteAtlas({
       map,
       signal,
+      motion: overviewViewer ? nativeCamera.motionFlags : void 0,
       availability: { get destroyed() {
         return destroyed;
       }, get contextLost() {
@@ -28347,13 +29226,16 @@ async function createAtlasCanvasRenderer(options) {
     }
     restoreScene = () => {
       sources.invalidateSignatures();
+      publishRoutes();
       if (rasterLayer?.kind === "native-raster") rasterLayer.restore?.();
       else if (!map.getLayer(rasterLayer?.id)) mountRaster();
       if (!spriteAtlas.installResolver()) return false;
+      if (!map.hasImage("atlas-route-destination")) map.addImage("atlas-route-destination", destinationImage(), { pixelRatio: 2 });
       if (!map.hasImage("atlas-route-arrow")) map.addImage("atlas-route-arrow", atlasCanvasRouteArrowImage(), { pixelRatio: 2 });
       if (geometryScene.dirty) installLocationGeometry();
       geometryScene.applyFeatureState();
       if (!markerScene.restoreRecords()) return;
+      markerScene.restoreRoutePaint();
       geometryScene.restoreCaptions();
       geometryScene.publishGeometry();
       if (destroyed || signal?.aborted || !markerScene.refreshConnectors()) return;
@@ -28372,7 +29254,7 @@ async function createAtlasCanvasRenderer(options) {
       visibility,
       metadata: { get config() {
         return scene.config;
-      } },
+      }, markersHidden: (scale) => markerScene.hiddenForRoute(scale) },
       camera: nativeCamera,
       availability: {
         get ready() {
@@ -28496,6 +29378,24 @@ async function createAtlasCanvasRenderer(options) {
         geometryScene.syncCaptions();
         return control;
       },
+      setRouteMarkerReveal(reveal) {
+        if (destroyed || signal?.aborted) return control;
+        if (reveal !== void 0 && reveal !== "hidden" && !(Number.isFinite(reveal?.from) && reveal.from > 0 && Number.isFinite(reveal.to) && reveal.to > reveal.from)) {
+          throw new TypeError("Expected an increasing route scale range.");
+        }
+        markerScene.setRouteReveal(reveal, contextLost);
+        return control;
+      },
+      setTravelRoutes(routes, options2) {
+        if (destroyed || signal?.aborted) return control;
+        validateScene({ ...scene, routes });
+        const next = prepareAtlasTravelRoutes(routes, localWorld, worldToLngLat, options2);
+        routeFeatures = next.features;
+        routeGeometry = next.routeGeometry;
+        routeAppearance = next.appearance;
+        if (!contextLost) publishRoutes();
+        return control;
+      },
       setLayers(ids, options2 = {}) {
         if (destroyed || signal?.aborted) return control;
         const stage = visibility.prepareLayers(ids, options2);
@@ -28602,7 +29502,7 @@ async function createAtlasCanvasRenderer(options) {
         settled = true;
         clearTimeout(timer);
         map.off("render", rendered);
-        map.off("error", failed);
+        map.off("error", failed2);
         signal?.removeEventListener("abort", aborted2);
         error ? reject(error) : resolve();
       };
@@ -28614,14 +29514,14 @@ async function createAtlasCanvasRenderer(options) {
         }
         finish();
       };
-      const failed = (event) => {
+      const failed2 = (event) => {
         const error = initializationFailure(event);
         if (error) finish(error);
       };
       const aborted2 = () => finish(abortError2());
       const timer = setTimeout(() => finish(new Error("Atlas scene worker did not finish initializing.")), 2e4);
       map.on("render", rendered);
-      map.on("error", failed);
+      map.on("error", failed2);
       signal?.addEventListener("abort", aborted2, { once: true });
       if (destroyed || signal?.aborted) finish(abortError2());
       else if (initializationError) finish(initializationError);
@@ -28672,7 +29572,7 @@ function objectsStatus(pins, objects) {
 }
 function createAtlasSceneObjectBrowser({ viewport, toolbar, signal, getRecords, select, highlight, onSelected, mobileMenu }) {
   let button, dialog, field, status, list, results, windowed;
-  let records = [], matches = [], returnTarget, picked = false;
+  let records = [], matches = [], returnTarget2, picked = false;
   let documents = /* @__PURE__ */ new Map();
   function adoptRecords(next) {
     records = next;
@@ -28720,7 +29620,7 @@ function createAtlasSceneObjectBrowser({ viewport, toolbar, signal, getRecords, 
       button = dialog = field = status = list = results = windowed = void 0;
       records = matches = [];
       documents.clear();
-      returnTarget = void 0;
+      returnTarget2 = void 0;
       viewport = toolbar = signal = parentSignal = getRecords = select = highlight = onSelected = mobileMenu = void 0;
     }
   }
@@ -28808,7 +29708,7 @@ function createAtlasSceneObjectBrowser({ viewport, toolbar, signal, getRecords, 
     if (disposed) return;
     adoptRecords(nextRecords);
     field.value = "";
-    returnTarget = document.activeElement;
+    returnTarget2 = document.activeElement;
     if (!render(true)) return;
     if (mobileMenu?.openSearch(mobileProvider)) return;
     dialog.showModal();
@@ -28918,7 +29818,7 @@ function createAtlasSceneObjectBrowser({ viewport, toolbar, signal, getRecords, 
         notifySelected();
       } else {
         picked = false;
-        if (!disposed) (returnTarget?.isConnected ? returnTarget : viewport).focus({ preventScroll: true });
+        if (!disposed) (returnTarget2?.isConnected ? returnTarget2 : viewport).focus({ preventScroll: true });
       }
     })) return api;
     if (!listen(viewport, "keydown", (event) => {
@@ -29845,7 +30745,7 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
     dock.append(actions2);
   }
   dock.append(fieldHost, closeButton, dropdown);
-  let auxiliaryMode, activeProvider, defaultProvider, returnTarget, disposed = false, destroying = false, generation = 0;
+  let auxiliaryMode, activeProvider, defaultProvider, returnTarget2, disposed = false, destroying = false, generation = 0;
   let loans = [];
   let actionObserver;
   let fieldLoan, fieldProvider, unsubscribeQuery, queryAttachment = 0;
@@ -29929,8 +30829,8 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
         if (all) sidebar.closeOnMobile();
         if (!disposed && generation === closing) {
           syncRetainedField();
-          if (restoreFocus && returnTarget?.isConnected) {
-            const target = fieldHost.contains(returnTarget) || shell.hasAttribute("data-mobile-search-retained") && returnTarget.matches?.(".atlas-object-browser-button") ? shell.querySelector("#atlas-map") : returnTarget;
+          if (restoreFocus && returnTarget2?.isConnected) {
+            const target = fieldHost.contains(returnTarget2) || shell.hasAttribute("data-mobile-search-retained") && returnTarget2.matches?.(".atlas-object-browser-button") ? shell.querySelector("#atlas-map") : returnTarget2;
             target?.focus({ preventScroll: true });
           }
           if (wasOpen) changed();
@@ -29944,7 +30844,7 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
     close();
     if (disposed || destroying || signal.aborted) return false;
     const opening = ++generation;
-    returnTarget = document2.activeElement;
+    returnTarget2 = document2.activeElement;
     sidebar.closeOnMobile();
     if (disposed || destroying || signal.aborted || generation !== opening) return false;
     auxiliaryMode = mode;
@@ -30134,7 +31034,7 @@ function createMobileMapMenu({ shell, sidebar, signal, progressFilter, onChange 
         else filterButton.setAttribute(name, value);
       }
       shell.style.removeProperty("--atlas-mobile-menu-room");
-      defaultProvider = returnTarget = void 0;
+      defaultProvider = returnTarget2 = void 0;
     }
   }
   return {
@@ -30321,28 +31221,26 @@ var DrawnFrame = class {
   #now() {
     return this.#timeline?.currentTime ?? null;
   }
-  // Posts the tasks that end the window; false where there is no way to,
+  // Posts one task to end the window; false where there is no way to,
   // so no window opens.
   #post() {
     const view = this.#view;
-    let posted = false;
+    if (typeof view.setTimeout === "function") {
+      this.#timer = view.setTimeout(() => {
+        this.#timer = null;
+        this.#end();
+      }, 0);
+      return true;
+    }
     if (typeof view.MessageChannel === "function") {
       if (!this.#channel) {
         this.#channel = new view.MessageChannel();
         this.#channel.port1.onmessage = () => this.#end();
       }
       this.#channel.port2.postMessage(null);
-      posted = true;
+      return true;
     }
-    if (typeof view.setTimeout === "function") {
-      if (this.#timer !== null) view.clearTimeout?.(this.#timer);
-      this.#timer = view.setTimeout(() => {
-        this.#timer = null;
-        this.#end();
-      }, 0);
-      posted = true;
-    }
-    return posted;
+    return false;
   }
   #end() {
     this.#open = false;
@@ -30358,94 +31256,6 @@ var DrawnFrame = class {
       this.#channel.port2.close();
     }
     this.#channel = null;
-  }
-};
-
-// idle-task.js
-var IdleTask = class {
-  #run;
-  #host;
-  #minimum;
-  #delay;
-  #timeout;
-  #signal;
-  #pending;
-  #now;
-  #due;
-  // when a timed task must run, from its first schedule until it runs
-  #onAbort = () => this.destroy();
-  #disposed = false;
-  constructor({
-    run: run2,
-    signal,
-    minimumIdleMs = 12,
-    fallbackDelayMs = 250,
-    timeoutMs,
-    host = globalThis,
-    now = () => host.performance?.now?.() ?? Date.now()
-  }) {
-    if (typeof run2 !== "function") throw new TypeError("IdleTask needs a run callback.");
-    this.#run = run2;
-    this.#host = host;
-    this.#minimum = minimumIdleMs;
-    this.#delay = fallbackDelayMs;
-    this.#timeout = timeoutMs > 0 ? timeoutMs : void 0;
-    this.#now = now;
-    if (signal?.aborted) {
-      this.destroy();
-      return;
-    }
-    this.#signal = signal;
-    signal?.addEventListener("abort", this.#onAbort, { once: true });
-  }
-  get pending() {
-    return this.#pending !== void 0;
-  }
-  schedule() {
-    if (this.#disposed || this.#pending) return false;
-    const pending = this.#pending = {};
-    const fire = (deadline) => {
-      if (this.#pending !== pending) return;
-      this.#pending = void 0;
-      this.#fire(deadline);
-    };
-    const host = this.#host;
-    if (typeof host.requestIdleCallback === "function") {
-      let options;
-      if (this.#timeout) {
-        this.#due ??= this.#now() + this.#timeout;
-        options = { timeout: Math.max(1, Math.ceil(this.#due - this.#now())) };
-      }
-      const id = host.requestIdleCallback(fire, options);
-      pending.cancel = () => host.cancelIdleCallback(id);
-    } else {
-      const id = host.setTimeout(() => fire(void 0), this.#delay);
-      pending.cancel = () => host.clearTimeout(id);
-    }
-    return true;
-  }
-  cancel() {
-    const pending = this.#pending;
-    this.#pending = void 0;
-    this.#due = void 0;
-    pending?.cancel?.();
-  }
-  destroy() {
-    if (this.#disposed) return;
-    this.#disposed = true;
-    this.cancel();
-    this.#signal?.removeEventListener("abort", this.#onAbort);
-    this.#run = this.#host = this.#signal = void 0;
-  }
-  #fire(deadline) {
-    if (this.#disposed) return;
-    const overdue = deadline?.didTimeout || this.#due !== void 0 && this.#now() >= this.#due;
-    if (deadline && !overdue && deadline.timeRemaining() < this.#minimum) {
-      this.schedule();
-      return;
-    }
-    this.#due = void 0;
-    if (this.#run() === false) this.schedule();
   }
 };
 
@@ -32833,10 +33643,10 @@ var UserPinWriter = class {
     if (token !== void 0) this.#synced = token;
     return done.then(() => {
       if (this.#closed) return;
-      const failed = this.#failed;
+      const failed2 = this.#failed;
       this.#failed = false;
       this.#conflicts = 0;
-      if (failed && this.#dirty.size) this.#start();
+      if (failed2 && this.#dirty.size) this.#start();
       this.#onChange();
     });
   }
@@ -37026,8 +37836,8 @@ var UserPinChanges = class {
     changed();
     if (this.#signal.aborted) return result.status === "ok" ? "deleted" : "failed";
     if (result.status !== "ok") {
-      const failed = this.#on.failed;
-      failed(id);
+      const failed2 = this.#on.failed;
+      failed2(id);
       return "failed";
     }
     const deleted = this.#on.deleted;
@@ -39213,6 +40023,14 @@ function mountAtlasView(root, {
     now: () => performance.now(),
     reducedMotion: () => reducedMotion.matches
   });
+  const travelReveal = adapter.travelRoutes && createRouteReveal({
+    viewport,
+    signal: viewSignal,
+    reducedMotion,
+    camera: cameraController,
+    invalidate: requestPan,
+    focus: (points) => frameLocations(points, false)
+  });
   let frame;
   viewSignal.addEventListener("abort", () => {
     if (frame !== void 0) cancelAnimationFrame(frame);
@@ -39581,6 +40399,7 @@ function mountAtlasView(root, {
   }
   let cameraCommandReason;
   function moveCamera(destination, animate, options = {}) {
+    travelReveal?.cancel();
     popoverPresentation?.cameraCommand(cameraCommandReason);
     const moved2 = cameraController.moveTo(destination, animate, options);
     mobileSheet.refreshHint();
@@ -39772,12 +40591,15 @@ function mountAtlasView(root, {
       requestDraw();
     }
   }
-  function fitQuestSteps(locations2, fly = true) {
-    if (viewSignal.aborted) return;
+  function frameLocations(locations2, fly, animate = true) {
     const points = Object.values(locations2).map((point) => markers.worldPoint(point));
     const fit2 = pointBoundsFit(points, availableMapFrame(), coarse.matches);
     overview = false;
-    centerAt(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetY, true, void 0, fit2.targetX, fit2.scale, fly);
+    centerAt(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetY, animate, void 0, fit2.targetX, fit2.scale, fly);
+  }
+  function fitQuestSteps(locations2, fly = true) {
+    if (viewSignal.aborted) return;
+    frameLocations(locations2, fly);
     fittedSteps = { locations: locations2, fly };
   }
   function updateGuideNote(questId) {
@@ -40468,7 +41290,21 @@ function mountAtlasView(root, {
     }
     hoverLabels.show(record, preview);
   }
+  const deliveredRoutes = /* @__PURE__ */ new WeakMap();
+  function publishTravelRoutes() {
+    const renderer = rendererHost?.activeRenderer;
+    if (viewSignal.aborted || !renderer || !adapter.travelRoutes) return;
+    renderer.setRouteMarkerReveal(travelReveal.markerReveal());
+    const routes = adapter.travelRoutes.current();
+    if (deliveredRoutes.get(renderer) === routes) return;
+    renderer.setTravelRoutes(routes, {
+      highContrast: adapter.travelRoutes.highContrast === true,
+      outlineColor: adapter.travelRoutes.outlineColor
+    });
+    deliveredRoutes.set(renderer, routes);
+  }
   function renderCanvasScene() {
+    if (adapter.travelRoutes) publishTravelRoutes();
     if (markers.placesDirty) {
       const places2 = markers.preparePlaces({
         selection: markerSelectionInput(),
@@ -40523,6 +41359,7 @@ function mountAtlasView(root, {
       viewport.toggleAttribute("data-zooming", next.zooming);
       cameraController.acknowledgeNativeMotion(next.moving);
       if (next.moving) hoverLabels.hide();
+      if (next.dragging || next.userInteraction || next.interrupted) travelReveal?.cancel();
       if (next.dragging || next.userInteraction) {
         userPinReopen?.clear();
         cameraController.interrupt();
@@ -40559,7 +41396,11 @@ function mountAtlasView(root, {
   }
   function draw(now) {
     frame = void 0;
-    if (viewSignal.aborted || !layout.width || !layout.height || !rendererHost.activeRenderer) return;
+    if (viewSignal.aborted || !layout.width || !layout.height) return;
+    if (!rendererHost.activeRenderer) {
+      if (clickSurface.popover) clickSurface.position();
+      return;
+    }
     if (cameraController.hasFlight) {
       cameraController.advance(now);
       if (cameraController.hasFlight) requestPan();
@@ -40567,6 +41408,7 @@ function mountAtlasView(root, {
     mobileSheet.refreshHint();
     popoverPresentation?.refresh();
     renderCanvasScene();
+    travelReveal?.painted();
     clickSurface.position();
   }
   function userPinMarkerInput() {
@@ -41104,6 +41946,7 @@ function mountAtlasView(root, {
       }
       if (clickSurface.popover) {
         clickSurface.panelsChanged();
+        requestPan();
         return;
       }
       if (fittedSteps) fitQuestSteps(fittedSteps.locations, fittedSteps.fly);
@@ -41177,6 +42020,29 @@ function mountAtlasView(root, {
     userPinPanel?.render();
   }
   updateLayers(false);
+  adapter.travelRoutes?.subscribe((request) => {
+    if (viewSignal.aborted) return;
+    travelReveal.cancel();
+    publishTravelRoutes();
+    const points = request?.fit;
+    const valid = (list) => Array.isArray(list) && list.length && list.every((p) => byArea.has(p.area) && Number.isFinite(p.x) && Number.isFinite(p.y));
+    if (!valid(points)) return;
+    mobileMenu.closePanels();
+    if (!selectionPanel.hidden) clearQuestSelection({ currentTarget: clearMapSelection });
+    if (viewSignal.aborted) return;
+    const layer = layerOptions.findIndex((input) => input.dataset.layer === "routes");
+    if (layer >= 0 && !preferences.layerChecked(layer)) {
+      preferences.setLayerChecked(layer, true);
+      renderLayerChecks();
+      updateLayers();
+    }
+    layout.invalidatePanels();
+    if (!reducedMotion.matches && valid(request.overview)) {
+      frameLocations(request.overview, false, false);
+      travelReveal.queue(points);
+    } else frameLocations(points, false);
+    if (compact.matches) viewport.focus({ preventScroll: true });
+  }, viewSignal);
   placeProgress?.subscribe((ids) => {
     if (!viewSignal.aborted && progress.replaceCollectedPlaces(ids)) refreshBrowseProgress();
   }, viewSignal);

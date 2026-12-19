@@ -23,6 +23,8 @@
 .side-links { margin-top:.25rem; gap:0 1.15rem; }
 #guide .side-links a,.side-tracker-list details>a { display:inline-flex; align-items:center; gap:.35rem; min-height:44px; font-size:1rem; font-weight:600; }
 .side-links svg { flex:none; }
+.side-stop { display:inline-flex; align-items:center; max-width:100%; gap:.25rem; }
+#guide .side-stop .walk-route { flex:none; width:2.5rem; min-height:44px; margin:0; }
 /* Steps shown on a story page: a count, or read-only ticks in place of bullets. */
 #guide .side-score { margin-block:.6rem .3rem; }
 #guide .side-answers { list-style:none; padding-left:0; }

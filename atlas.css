@@ -153,6 +153,9 @@
 .atlas-shell { display: grid; grid-template: minmax(0, 1fr) / var(--sidebar-track, 18rem) minmax(0, 1fr); height: var(--atlas-height, 100dvh); }
 .atlas-stage { grid-column: 2; grid-row: 1; position: relative; width: auto; min-width: 0; min-height: 0; padding: 0; background: var(--map); }
 #atlas-map { position: absolute; inset: 0; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; cursor: grab; background: radial-gradient(circle, #ffffff15 1px, transparent 1px) 0 0 / 26px 26px; }
+/* Skip repainting hidden dots in WebKit. Keep the gradient and its size
+   available to the glass backdrop model when the map uncovers an edge. */
+#atlas-map:has(> .atlas-scene[data-atlas-opaque-cover]) { background-repeat: no-repeat; background-position: -26px -26px; }
 #atlas-map[data-dragging] { cursor: grabbing; }
 #atlas-map:focus-visible { outline-offset: -4px; outline-color: #ebd7a2; }
 .atlas-scene { position: absolute; inset: 0; z-index: 0; overflow: hidden; }

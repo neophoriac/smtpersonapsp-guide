@@ -322,6 +322,22 @@ a { color:var(--plum); text-underline-offset:.18em; }
 }
 #guide .lead { font-size:1.125rem; line-height:1.45; margin:1rem 0 1.5rem; }
 #guide article p+p { margin-top:.8rem; }
+
+/* Keep the icon next to its destination without increasing paragraph leading. */
+/* A word joiner prevents a line break before the inline-flex link. */
+#guide .walk-bind { white-space:nowrap; }
+#guide .walk-bind::before { content:"\2060"; }
+#guide .walk-route {
+  display:inline-flex; justify-content:center; align-items:center;
+  inline-size:1.75rem; block-size:1.5rem; margin-inline-start:.125rem;
+  vertical-align:middle; border-radius:.375rem; text-decoration:none;
+}
+#guide .walk-route svg { flex:none; width:1.125rem; height:1.125rem; }
+#guide .walk-route:is(:hover,:focus-visible) { color:var(--ink); background:var(--over); }
+#guide .walk-route:focus-visible { outline:2px solid var(--plum); outline-offset:1px; }
+@media (pointer:coarse) {
+  #guide .walk-route { inline-size:2rem; block-size:1.75rem; }
+}
 #guide .detour {
   --inset:clamp(.75rem,4cqi,1rem);
   margin-block:1rem;
@@ -853,3 +869,82 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .atlas-project-landing .atlas-project-title img { height:clamp(4.5rem,10vh,6rem); }
   .atlas-project-landing .atlas-project-intro p { margin-top:1.1rem; font-size:clamp(1.5rem,8vw,2rem); gap:.7rem; }
 }
+/* Directions stays in the map dock. The article sidebar has its own layout. */
+.atlas-shell .directions {
+  color:var(--ink);font:normal .9375rem/1.35 var(--body-font);
+  border-block:1px solid var(--hairline);min-width:0;
+}
+.directions summary {
+  display:flex;align-items:center;gap:.55rem;min-height:42px;
+  cursor:pointer;padding:4px;font-weight:700;list-style:none;
+}
+.directions summary::-webkit-details-marker {display:none}
+.directions summary span {
+  flex:1;text-align:right;color:var(--plum);font-size:.875rem;font-weight:400;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.directions summary::after {
+  content:"";width:7px;height:7px;margin:0 6px 4px 0;border:solid currentColor;
+  border-width:0 2px 2px 0;transform:rotate(45deg);
+}
+.directions[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
+.directions summary:hover,.directions summary svg {color:var(--plum)}
+.dir-body {padding:2px 4px 8px;overflow:auto;max-height:clamp(140px,43dvh,400px);overscroll-behavior:contain}
+.dir-fields {display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:6px;align-items:center}
+.dir-row {display:grid;grid-template-columns:2.5rem minmax(0,1fr);align-items:center;font-size:.875rem}
+.dir-input {position:relative;min-width:0}
+.directions :is(input,select) {
+  min-width:0;width:100%;height:39px;padding:0 .5rem;background:var(--field);color:var(--ink);
+  font:1rem var(--body-font);border:1px solid var(--edge);border-radius:8px;text-overflow:ellipsis;
+}
+#map-view :is(.directions,.dir-pin) button {
+  background:transparent;border:0;border-radius:8px;color:var(--plum);cursor:pointer;
+  font:700 .9375rem var(--body-font);padding:5px 8px;min-height:36px;
+}
+#map-view .directions input {padding-inline-end:40px}
+.directions input::-webkit-search-cancel-button {display:none}
+#map-view .dir-input .dir-remove {
+  display:grid;place-items:center;position:absolute;inset-block:1px;inset-inline-end:1px;
+  width:37px;min-height:0;padding:0;color:var(--soft);border-radius:7px;
+}
+#map-view .dir-input input:placeholder-shown + .dir-remove {display:none}
+#map-view .directions .dir-swap {grid-column:2;grid-row:1/3;display:grid;place-items:center;min-height:42px}
+#map-view .directions button:disabled {color:var(--soft);opacity:.55;cursor:default}
+.dir-results {max-height:23dvh;overflow:auto;overscroll-behavior:contain;margin-top:6px}
+#map-view .dir-results button {display:block;text-align:left;width:100%;color:var(--ink)}
+.dir-results small {display:block;font-weight:400;color:var(--soft);font-size:.8125rem}
+.dir-status,.dir-results,.dir-pin small,.dir-tools {font-size:.875rem;color:var(--soft);overflow-wrap:anywhere}
+.dir-status p {margin:7px 0 0;font:inherit;color:inherit}
+.dir-legs {margin-top:7px;line-height:1.75}
+.dir-status a {color:var(--plum);text-decoration:underline;text-underline-offset:3px}
+.dir-legs a {display:inline-block;max-width:100%;padding-block:.2rem}
+.dir-legs a[aria-current] {font-weight:700;color:var(--ink);text-decoration-thickness:2px;text-decoration-color:var(--plum)}
+@media (pointer:coarse) {
+  .dir-legs a {min-height:44px;padding-block:10px}
+}
+.dir-legs a+a::before {content:"→";display:inline-block;padding-inline:.35em;color:var(--soft)}
+.dir-tools,.dir-pin {display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.dir-tools select {width:auto;font-size:.875rem;margin-left:4px;height:34px}
+.dir-tools label:not([hidden]) {display:flex;align-items:center}
+.dir-tools:has(> :not([hidden])) {margin-top:8px}
+#map-view .directions .dir-show:not([hidden]) {
+  padding-inline:12px;background:var(--plum);color:var(--field);
+}
+#map-view .directions .dir-show:not([hidden]):hover {background:var(--plum);filter:brightness(1.09)}
+#map-view .directions .dir-show:focus-visible {outline-color:var(--field);outline-offset:-4px}
+@container atlas-sidebar-pane (width < 24rem) {
+  .dir-tools label:not([hidden]) {flex-basis:100%}
+}
+@media (pointer:coarse) {
+  #map-view .directions :is(input,select,button) {min-height:44px}
+  #map-view .directions input {padding-inline-end:46px}
+  #map-view .dir-input .dir-remove {inset-block:0;width:44px}
+  .dir-fields {grid-template-columns:minmax(0,1fr) 44px}
+}
+.dir-clear {margin-left:auto}
+.dir-pin {margin-block:.65rem}
+.dir-pin small {font-size:.8125rem}
+#map-view .dir-pin button[aria-pressed=true] {background:var(--plum);color:var(--field)}
+#map-view .dir-pin button {background:var(--tint);padding-inline:.85rem;min-height:40px}
+#map-view :is(.directions,.dir-pin) button:enabled:not([aria-pressed=true]):hover {background:var(--over)}
+:is(.directions,.dir-pin) :focus-visible {outline:2px solid var(--plum);outline-offset:-2px}

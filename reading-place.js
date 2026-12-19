@@ -132,7 +132,7 @@ export function createReadingPlace(scroller,signal) {
     resume() {
       if(!last) return false;
       const id=newEntry();
-      history.pushState({...history.state,[key]:id},'',last.hash);
+      history.pushState({...history.state,[key]:id},'',last.hash||'#guide');
       positions.set(id,last.place);
       return true;
     },
