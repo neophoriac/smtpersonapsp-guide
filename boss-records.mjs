@@ -1,8 +1,9 @@
-import {node,mapLink,button} from './tracker-dom.mjs';
+import {node,mapLink,button,link} from './tracker-dom.mjs';
 
-function bossRow(entry){
+function bossRow(entry,profiles){
   const row=node('div',null,'record-row boss-row');
   row.dataset.boss=entry.id;
+  row.dataset.bossProfile=entry.statsKey;
   row.dataset.opened=entry.done;
   row.dataset.counted=entry.counted;
   const title=node('div',null,'boss-name');
@@ -14,10 +15,13 @@ function bossRow(entry){
   }else{
     const place=entry.links[0];
     const a=mapLink({...place,label:entry.name});
-    a.title=place.label;
+    a.dataset.tip=place.label;
     title.append(a);
   }
-  row.append(title,node('span',entry.status,'record-result'));
+  const stats=link('Stats',profiles[entry.statsKey]);
+  stats.setAttribute('aria-label','Stats for '+entry.name);
+  stats.className='boss-stats';
+  row.append(title,stats,node('span',entry.status,'record-result'));
   return row;
 }
 
@@ -43,7 +47,7 @@ export function setupBossRecords(panel,data){
       const counted=rows.filter(r=>r.counted);
       const result=counted.length?counted.filter(r=>r.done).length+' / '+counted.length:'—';
       summary.prepend(node('span',result));
-      group.append(summary,...rows.map(bossRow));
+      group.append(summary,...rows.map(entry=>bossRow(entry,data.bossProfiles)));
       return group;
     }));
     if(focus){

@@ -7,7 +7,9 @@ import {setupStores} from './stores.js';
 import {setupInventory,revealInventory} from './inventory.js';
 import {setupCharacters} from './characters.js';
 import {setupSkills,openSkill} from './skills.js';
+import {setupTooltips} from './tooltips.js';
 import {setupDemons} from './demons.js';
+import {setupBossIndex} from './boss-index.js';
 import {setupContactReplies} from './contact-replies.js';
 import {setupStats} from './stats-calc.js';
 import {setupPersonas,setupPersonaPage,setupDemonFusion} from './personas.js';
@@ -31,6 +33,7 @@ function pageFor(key) {
   return pages.get(key);
 }
 const lifetime=new AbortController();
+setupTooltips(lifetime.signal);
 
 // Keep selections on return visits. Load the calculator only on its first visit.
 let fusionLoad,fusion,fusionVisit;
@@ -68,9 +71,9 @@ let openStores,characters;
 // #stats-key/ref opens a Stats and Growth page at a section, such as the points calculator.
 // #igor/ref opens Igor's Advice at one of his topics, from the page's own topic list.
 const referenceHash=/^#(skills|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
-// #demons/slug/tab and #personas/slug/tab open a demon or Persona page on one of its tabs (page-tabs.js).
+// Profile URLs can open a specific tab, including a boss form or companion.
 // The page's own address shows its main tab.
-const tabHash=/^#((?:demons|personas)\/[^/]+)\/([^/]+)$/;
+const tabHash=/^#((?:demons|personas|bosses)\/[^/]+)\/([^/]+)$/;
 // Only the full guide owns the bare URL. The standalone map starts at its chooser.
 const pageKey=()=>guide&&!location.hash?'guide':fusionHash.test(location.hash)?'fusion':
   tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1);
@@ -211,6 +214,7 @@ function showArticle({focus=false,restore=true}={}) {
     }
   }
   if(page.dataset.page==='demons') setupDemons(page,lifetime.signal);
+  if(page.dataset.page==='bosses') setupBossIndex(page,lifetime.signal);
   if(page.dataset.page==='personas') setupPersonas(page,lifetime.signal);
   if(page.dataset.page==='fusion'){
     // Back from a reference page should keep the pair and item the reader
@@ -261,7 +265,7 @@ function openReference(page,focus) {
   if(page.dataset.page==='tracker'&&referenceHash.test(location.hash)){
     const key=location.hash.slice('#tracker/'.length);
     const group=Array.from(page.querySelectorAll('[data-side-list]')).find(el=>el.dataset.sideList===key);
-    if(/^boss-(alice|[0-9]+)$/.test(key)){
+    if(/^boss-(alice|lady-snow|lady-masquerade|[0-9]+)$/.test(key)){
       focusReference(page,tracker.showBoss(key.slice(5)),lifetime.signal);
     }else if(group){
       tracker.showOptional(group);

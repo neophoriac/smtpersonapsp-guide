@@ -105,7 +105,11 @@
 .fz-row { position:relative; }
 .fz-choose { font:inherit; text-align:start; color:inherit; background:none; padding:0; border:0; cursor:pointer; }
 .fz-choose::after { content:""; position:absolute; inset:0; }
-.fz-row .skill-link { position:relative; }
+.fz-row :is(.skill-link,.fz-mark) { position:relative; }
+:is(.fz,.persona-recipes) :is(.skill-link,.fz-mark),.items-menu :is(.item-skill-link,[data-skill-tip]) {
+  -webkit-touch-callout:none;
+}
+#guide .fz-skills .skill-link { justify-self:start; }
 .fz-row:hover { background:var(--over); }
 .fz-row:has(> .fz-choose[aria-current=true]) { background:var(--selected); }
 .fz-row.is-off { cursor:default; }

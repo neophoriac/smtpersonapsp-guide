@@ -7468,7 +7468,7 @@ function prepareAtlasPanels(panels, toLngLat, style = atlasPanelStyle()) {
   }
   return panelFeatures;
 }
-function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor } = {}) {
+function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor, alternative } = {}) {
   const routeFeatures = [];
   const appearance = prepareAtlasRouteAppearance(routes);
   const routeGeometry = {
@@ -7479,6 +7479,22 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
     nativeFallbackRoutes: 0,
     fallbackReasons: {}
   };
+  if (highContrast && routes?.length && alternative?.length) {
+    for (const [index, route] of alternative.entries()) {
+      const start = toAreaWorld(route.from[0], route.from.slice(1));
+      const end = toAreaWorld(route.to[0], route.to.slice(1));
+      if (!route.via?.length && start[0] === end[0] && start[1] === end[1]) continue;
+      const points = [start, ...route.via ?? [], end];
+      routeFeatures.push(atlasSceneFeature(
+        "travel-alternative:" + index,
+        { type: "LineString", coordinates: points.map(toLngLat) },
+        { atlasKind: "route-alternative", atlasLayer: "routes" }
+      ));
+      routeGeometry.preparedRoutes++;
+      routeGeometry.preparedVertices += points.length;
+    }
+    if (routeFeatures.length) routeGeometry.alternativeSegments = routeFeatures.length;
+  }
   for (const [index, route] of (routes ?? []).entries()) {
     const start = toAreaWorld(route.from[0], route.from.slice(1));
     const end = toAreaWorld(route.to[0], route.to.slice(1));
@@ -23821,11 +23837,11 @@ var ATLAS_GLASS_OPTICS = Object.freeze({
   thickness: 20,
   // bevel height, CSS px
   clarity: 1,
-  // share of the bevel that shows the sharp, bent map
+  // share of the bevel that shows the refracted view
   clearRim: 0,
   // how much the tint thins across the bevel
   edgeLift: 0.5,
-  // how far dimming tone steps move back toward 1 on the clear edge
+  // how far dimming tone steps move back toward 1 on the bevel
   rim: 0.7,
   // fixed rim light strength
   light: 0.9,
@@ -23956,11 +23972,14 @@ vec4 toned(vec4 b, mat3 m, vec3 o) {
   vec3 c = b.a > 0.0 ? b.rgb / b.a : vec3(0.0);
   return vec4(clamp(m * c + o, 0.0, 1.0) * b.a, b.a);
 }
+// Both rays see the same frost. Only the sample position and tone vary at the bevel.
+vec4 frost(vec2 local) {
+  vec2 texel = local / u_step;
+  return u_smooth == 1 ? bspline(u_blur, texel) : texture(u_blur, texel / vec2(textureSize(u_blur, 0)));
+}
 void main() {
-  vec2 local = gl_FragCoord.xy - u_origin, lowTexel = local / u_step;
-  vec2 lowSize = vec2(textureSize(u_blur, 0)), originalSize = vec2(textureSize(u_original, 0));
-  vec4 blurred = u_smooth == 1 ? bspline(u_blur, lowTexel) : texture(u_blur, lowTexel / lowSize);
-  vec4 b = toned(behind(blurred, gl_FragCoord.xy), u_tone, u_toneOffset);
+  vec2 local = gl_FragCoord.xy - u_origin;
+  vec4 b = toned(behind(frost(local), gl_FragCoord.xy), u_tone, u_toneOffset);
   vec2 rel = gl_FragCoord.xy - u_rect.xy;
   // GL's y points up: the top corners are where rel.y > 0.
   float corner = rel.y > 0.0 ? (rel.x < 0.0 ? u_radii.x : u_radii.y) : (rel.x < 0.0 ? u_radii.w : u_radii.z);
@@ -23974,17 +23993,16 @@ void main() {
       /* The rim is a convex squircle bevel, h(x) = T (1 - (1 - x)^4)^(1/4). Light
          through its tilted surface bends by Snell's law, so the map under each
          rim pixel is seen from T h tan(t1 - t2) further in along the edge's
-         normal. Near the edge the glass is clear: the sharp map, bent and toned
-         with the lifted brightness; further in it fades to the frost. */
+         normal. The bend and lifted brightness fade toward the flat face. */
       float x = -d / u_bezel, r = 1.0 - x, r4 = r * r * r * r;
       vec2 normal = (q.x > 0.0 && q.y > 0.0 ? normalize(q) : (q.x > q.y ? vec2(1.0, 0.0) : vec2(0.0, 1.0)))
         * vec2(rel.x < 0.0 ? -1.0 : 1.0, rel.y < 0.0 ? -1.0 : 1.0);
       float slope = pow(max(1.0 - r4, ${float(GLASS_SLOPE_FLOOR)}), -0.75) * r * r * r;
       float t1 = atan(u_thickness / u_bezel * slope), t2 = asin(sin(t1) / u_index);
       vec2 from = gl_FragCoord.xy - normal * (u_thickness * pow(1.0 - r4, 0.25) * tan(t1 - t2));
-      vec4 sharp = texture(u_original, clamp(from - u_origin, u_valid.xy + 0.5, u_valid.zw - 0.5) / originalSize);
-      float clear = max(0.0, 1.0 - x / u_clarity);
-      b = mix(b, toned(behind(sharp, from), u_edgeTone, u_edgeToneOffset), clear * clear * (3.0 - 2.0 * clear));
+      vec4 bent = frost(clamp(from - u_origin, u_valid.xy + 0.5, u_valid.zw - 0.5));
+      float weight = max(0.0, 1.0 - x / u_clarity);
+      b = mix(b, toned(behind(bent, from), u_edgeTone, u_edgeToneOffset), weight * weight * (3.0 - 2.0 * weight));
       // The tint thins across the bevel; the steep part catches the light,
       // brightest facing it and a little on the far side.
       tint *= 1.0 - u_clearRim * r * r;
@@ -28339,6 +28357,9 @@ var ScenePicking = class {
     }
   }
   query(point, radius = 3) {
+    return this.#query(point, radius, false);
+  }
+  #query(point, radius, compare) {
     if (!this.#active() || this.#availability.contextLost || !this.#availability.ready) return [];
     const map = this.#map, geometry = this.#geometry, index = this.#recordIndex;
     const projection = this.#projection, selection = this.#selection;
@@ -28356,7 +28377,13 @@ var ScenePicking = class {
       features.push(...imageHits.map((hit) => ({ properties: { atlasId: hit.id }, layer: { id: hit.layer } })));
       features.sort((a, b) => (order.get(b.layer.id) ?? -1) - (order.get(a.layer.id) ?? -1));
     }
+    let alternative = false, selectedPath = false;
     for (const item of features) {
+      if (item.source === "atlas-routes") {
+        if (item.properties?.atlasKind === "route-alternative") alternative = true;
+        if (item.properties?.atlasKind === "route-path") selectedPath = true;
+        continue;
+      }
       if (geometry.acceptsNativeCaptionHit?.(item.properties) === false) continue;
       const id = String(item.properties?.atlasId ?? item.id);
       if (seen.has(id) || hideMarkers && index.marker(id)) continue;
@@ -28368,10 +28395,17 @@ var ScenePicking = class {
       seen.add(id);
       result.push(record);
     }
+    if (compare && alternative && !selectedPath && !result.length) {
+      result.push({ kind: "travel-alternative", id: "travel-alternative" });
+    }
     return result;
   }
   #pointEvent(event, type) {
-    const records = this.query(event.point), point = { x: event.point.x, y: event.point.y };
+    const records = this.#query(event.point, 3, type !== "contextmenu"), point = { x: event.point.x, y: event.point.y };
+    if (!records.length && type === "click" && this.#layers.has("atlas-travel-alt-casing") && (event.originalEvent?.pointerType === "touch" || event.originalEvent?.timeStamp - this.#lastTouchEnd < mouseAfterTouchWindow)) {
+      const [hit] = this.#query(event.point, touchPressRadius, true);
+      if (hit?.kind === "travel-alternative") records.push(hit);
+    }
     if (type !== "contextmenu" && records[0]?.kind === "place" && records[1]?.kind === "place" && this.#active() && this.#metadata.config?.preferClosestPlace === true) {
       let best = 0, distance = Infinity;
       for (let i = 0; records[i]?.kind === "place"; i++) {
@@ -28530,6 +28564,8 @@ var atlasTravelRouteLayerIds = Object.freeze([
   "atlas-travel-story-routes",
   "atlas-travel-routes-fallback",
   "atlas-travel-story-routes-fallback",
+  "atlas-travel-alt-casing",
+  "atlas-travel-alt-path",
   "atlas-travel-casing",
   "atlas-travel-path",
   "atlas-travel-dots",
@@ -28757,6 +28793,10 @@ async function createAtlasCanvasRenderer(options) {
   }
   try {
     let publishRoutes = function() {
+      for (const id of ["atlas-travel-alt-casing", "atlas-travel-casing"]) {
+        if (routeGeometry.alternativeSegments) picking.registerLayer(id);
+        else picking.forgetLayer(id);
+      }
       const signature = JSON.stringify(routeAppearance);
       if (installedAppearance !== signature) {
         for (const [id, color2, dash] of [["atlas-travel-routes", "#c0ac7e", [2.33, 2.67]], ["atlas-travel-story-routes", "#8ccbd5", [1, 2]]]) {
@@ -29089,6 +29129,22 @@ async function createAtlasCanvasRenderer(options) {
       large
     ];
     const rim = "#0086a1";
+    addLayer({
+      id: "atlas-travel-alt-casing",
+      source: "atlas-routes",
+      type: "line",
+      filter: atlasSceneKindFilter("route-alternative"),
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": "#394e70", "line-width": routeSize(6, 11) }
+    });
+    addLayer({
+      id: "atlas-travel-alt-path",
+      source: "atlas-routes",
+      type: "line",
+      filter: atlasSceneKindFilter("route-alternative"),
+      layout: { "line-cap": "butt", "line-join": "round" },
+      paint: { "line-color": "#bcd6ef", "line-width": routeSize(3, 7), "line-dasharray": [2, 1] }
+    });
     for (const [id, width2, color2] of [["atlas-travel-casing", routeSize(7, 14), rim], ["atlas-travel-path", routeSize(4, 10), ["get", "routeLineColor"]]]) {
       addLayer({
         id,
@@ -29389,6 +29445,7 @@ async function createAtlasCanvasRenderer(options) {
       setTravelRoutes(routes, options2) {
         if (destroyed || signal?.aborted) return control;
         validateScene({ ...scene, routes });
+        if (options2?.highContrast && options2.alternative != null) validateScene({ ...scene, routes: options2.alternative });
         const next = prepareAtlasTravelRoutes(routes, localWorld, worldToLngLat, options2);
         routeFeatures = next.features;
         routeGeometry = next.routeGeometry;
@@ -39825,6 +39882,7 @@ function mountAtlasView(root, {
   const glassOption = readGlassOption(glass);
   const onView = (target, type2, listener, options = {}) => target.addEventListener(type2, listener, { ...options, signal: viewSignal });
   const mapShell = root.querySelector(".atlas-shell");
+  onView(mapShell, "gesturestart", (event) => event.preventDefault(), { capture: true, passive: false });
   const query = (selector) => mapShell.querySelector(selector);
   const { world, tiles, quests, objectives, places, placeTypes, questTypes, layerIcons = {}, layerLabels = {}, layerColors = {}, mapLocations = [], scene, config } = parseMapPayload(root.querySelector("#atlas-data")?.textContent);
   const authoredCompletionIds = new Set(places.flatMap(authoredPinProgressIds));
@@ -40011,7 +40069,11 @@ function mountAtlasView(root, {
     compact,
     signal: viewSignal,
     readOverlayPanels: () => mobileMenu?.getObstacleElements() ?? [],
-    readTransientObstacles: () => [...userPinControls?.obstacles() ?? [], ...userPinNotices?.obstacles() ?? []]
+    readTransientObstacles: () => [
+      ...userPinControls?.obstacles() ?? [],
+      ...userPinNotices?.obstacles() ?? [],
+      ...adapter.travelRoutes?.obstacles?.(mapShell) ?? []
+    ]
   });
   const cameraController = new CameraController({
     world,
@@ -41283,6 +41345,13 @@ function mountAtlasView(root, {
       return;
     }
     const record = event.records[0];
+    if (record.kind === "travel-alternative") {
+      const position2 = rendererHost.activeRenderer?.unproject(event.point);
+      const name = adapter.travelRoutes?.alternativeLabel?.();
+      if (name && position2) hoverLabels.show({ ...record, ...position2 }, { name });
+      else hoverLabels.hide();
+      return;
+    }
     const preview = previewCanvasRecord(record);
     if (!preview) {
       hoverLabels.hide();
@@ -41294,14 +41363,19 @@ function mountAtlasView(root, {
   function publishTravelRoutes() {
     const renderer = rendererHost?.activeRenderer;
     if (viewSignal.aborted || !renderer || !adapter.travelRoutes) return;
-    renderer.setRouteMarkerReveal(travelReveal.markerReveal());
     const routes = adapter.travelRoutes.current();
-    if (deliveredRoutes.get(renderer) === routes) return;
+    const alternative = adapter.travelRoutes.alternative?.();
+    const reveal = travelReveal.markerReveal();
+    const compare = alternative?.length && selectionPanel.hidden && visible("routes") ? adapter.travelRoutes.comparisonReveal : void 0;
+    renderer.setRouteMarkerReveal(reveal === "hidden" ? reveal : compare ?? reveal);
+    const previous = deliveredRoutes.get(renderer);
+    if (previous?.routes === routes && previous?.alternative === alternative) return;
     renderer.setTravelRoutes(routes, {
       highContrast: adapter.travelRoutes.highContrast === true,
-      outlineColor: adapter.travelRoutes.outlineColor
+      outlineColor: adapter.travelRoutes.outlineColor,
+      alternative
     });
-    deliveredRoutes.set(renderer, routes);
+    deliveredRoutes.set(renderer, { routes, alternative });
   }
   function renderCanvasScene() {
     if (adapter.travelRoutes) publishTravelRoutes();
@@ -41376,6 +41450,7 @@ function mountAtlasView(root, {
       const event = intent.event;
       hoverLabels.hide();
       if (event.type === "contextmenu") rendererHost.openObjects(event.records);
+      else if (event.records[0]?.kind === "travel-alternative") adapter.travelRoutes?.selectAlternative?.();
       else activateCanvasRecord(event.records[0]);
     } else if (intent.kind === "hover") hoverCanvasRecord(intent.event);
     else if (intent.kind === "object-activate") activateCanvasRecord(intent.record, { fromList: true });
@@ -42024,6 +42099,7 @@ function mountAtlasView(root, {
     if (viewSignal.aborted) return;
     travelReveal.cancel();
     publishTravelRoutes();
+    layout.invalidatePanels();
     const points = request?.fit;
     const valid = (list) => Array.isArray(list) && list.length && list.every((p) => byArea.has(p.area) && Number.isFinite(p.x) && Number.isFinite(p.y));
     if (!valid(points)) return;

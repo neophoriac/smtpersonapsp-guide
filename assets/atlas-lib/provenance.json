@@ -11,8 +11,8 @@
   "files": [
     {
       "file": "maplibre-gl.mjs",
-      "bytes": 1110566,
-      "sha256": "92691141e3732a0d33f5858c34f01c1f6d9e71034ba7b705578253fa2ea43b5f"
+      "bytes": 1110776,
+      "sha256": "c6f29d955eb00033ccd5864414bec0fd00db43e559b600a714775025ecd61b57"
     },
     {
       "file": "maplibre-gl-worker.mjs",
@@ -35,11 +35,11 @@
       "sha256": "2e4c0bd392fc68bc4103143e2ac10e45101b71f4dc5729b5f00998f20aa9749c"
     }
   ],
-  "scope": "MapLibre GL JS 6.19.0 with Atlas raster-order placement, glyph supersampling, dense symbol matching, packed icon opacity, opt-in pan duration and identity glide correction in the main module. Worker, CSS, license and package metadata remain unchanged.",
+  "scope": "MapLibre GL JS 6.19.0 with Atlas raster-order placement, glyph supersampling, dense symbol matching, packed icon opacity, opt-in pan duration, identity glide correction and continuous map label scaling in the main module. Worker, CSS, license and package metadata remain unchanged.",
   "atlasPatch": {
     "id": "atlas-raster-order-placement",
     "recipe": "patches/raster-order/provenance.json",
-    "recipeSha256": "b584d8bab482da4c844dc87803d27bf51da1fe3dfa9452f211181ab8e95a7a96",
+    "recipeSha256": "32517b0310eeb4db19f97e20bc6e2c598a256ad6190ddd5295a4655fbe85db64",
     "upstreamMainSha256": "01590c9875ea5bb0e8cdc534479f607f7d1695ca5debbccaf730edf5fa5f39e5",
     "sources": [
       {
@@ -81,6 +81,16 @@
         "source": "src/camera/mercator_camera_motions.ts",
         "officialSha256": "50d8d0fbaded058953365fcde158ecdf84519bf3a63f02604ccc9326c0fed4d8",
         "patchedSha256": "51252a96c36c1834ecf7acc8fa2b274cc773c31374fa382160bb59eeaabe7d5d"
+      },
+      {
+        "source": "src/symbol/symbol_size.ts",
+        "officialSha256": "c439fed6cc343a91fa274411375c78e25a9e412cd62e00f180daf753bd86da4f",
+        "patchedSha256": "6812fbba01991f35082c2e386121becf6801251e8e5793c21b2febed72a978c9"
+      },
+      {
+        "source": "src/webgl/draw/draw_symbol.ts",
+        "officialSha256": "e2bd83c8431730099468f18fddfbbd5538cc184ffeb79eb81563d3dfd16649b9",
+        "patchedSha256": "a7b1e4baea4fbeade2d58470d43ce744462ee217ef42ebfee35f83c3546fbb4c"
       }
     ],
     "evidence": "patches/raster-order/README.md",

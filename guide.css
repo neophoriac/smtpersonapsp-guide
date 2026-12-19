@@ -10,6 +10,35 @@
 @font-face { font-family:"Source Sans 3"; font-weight:200 900; font-display:swap; src:url("assets/SourceSans3VF-Upright.woff2") format("woff2"); }
 @font-face { font-family:"Mikage Round"; font-weight:400; font-display:swap; src:url("assets/MikageRound-Regular.woff2") format("woff2"); }
 @font-face { font-family:Huninn; font-style:normal; font-weight:400; font-display:swap; src:url("assets/Huninn.woff2") format("woff2"); }
+/* Shared hints float outside the scrolling map and guide panes. */
+#guide-tooltip {
+  --tip-paper:color-mix(in srgb,var(--panel) 95%,var(--plum));
+  --tip-edge:color-mix(in srgb,var(--plum) 38%,var(--panel));
+  position:fixed; z-index:1100; inset:auto; margin:0; box-sizing:border-box;
+  width:max-content; max-width:min(19rem,var(--tip-viewport,calc(100vw - 20px))); overflow:visible;
+  padding:.48rem .7rem; border:1px solid var(--tip-edge); border-radius:.6rem;
+  background:var(--tip-paper); color:var(--ink); box-shadow:0 6px 20px var(--overlay-shadow);
+  font:400 .9rem/1.4 var(--body-font); text-align:start; overflow-wrap:anywhere;
+}
+#guide-tooltip:has(strong:not([hidden])) { padding:.65rem .85rem .72rem; }
+#guide-tooltip strong:not([hidden]) {
+  display:flex; align-items:center; gap:.45rem; color:var(--plum);
+  font-size:1rem; line-height:1.25; margin:0 0 .23rem;
+}
+#guide-tooltip .sk-icon { flex:none; }
+#guide-tooltip > span { display:block; text-wrap:balance; }
+#guide-tooltip::after {
+  content:""; position:absolute; width:10px; height:10px; left:var(--tip-x);
+  background:var(--tip-paper); border:solid var(--tip-edge); border-width:0 1px 1px 0;
+  bottom:-1px; transform:translate(-50%,50%) rotate(45deg);
+}
+#guide-tooltip[data-side=below]::after {
+  top:-1px; bottom:auto; transform:translate(-50%,-50%) rotate(225deg);
+}
+@media (prefers-reduced-motion:no-preference) {
+  #guide-tooltip { animation:guide-tip-in 115ms ease-out; }
+  @keyframes guide-tip-in { from { opacity:0; } }
+}
 :root {
   --body-font:Huninn,"Source Sans 3",sans-serif;
   --display-font:"Mikage Round","Source Sans 3",sans-serif;
@@ -61,7 +90,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #map-view .sidebar-dock { --plum:var(--atlas-accent-ink); }
 /* Dark glass darkens the artwork behind it instead of lifting it. */
 :root[data-guide-theme="dark"] #map-view .atlas-shell {
-  --atlas-glass-control-filter:blur(6px) saturate(1.55) brightness(.66);
+  --atlas-glass-control-filter:blur(var(--atlas-glass-control-blur)) saturate(1.55) brightness(.66);
   --atlas-glass-panel-filter:blur(12px) saturate(1.4) brightness(.53);
 }
 @media (forced-colors:none) {
@@ -92,7 +121,15 @@ a { color:var(--plum); text-underline-offset:.18em; }
     #map-view .atlas-group-visibility input::before { transition:transform .12s ease-out; }
   }
   @media (hover:hover) {
-    #map-view .atlas-group-visibility:hover input { box-shadow:0 0 0 4px color-mix(in srgb,var(--plum) 18%,transparent); }
+    /* Light the moon itself, keeping its unlit portion and the count clear. */
+    #map-view .atlas-group-visibility:hover { background:transparent; }
+    #map-view .atlas-group-visibility:hover input {
+      box-shadow:0 0 5px 1px color-mix(in srgb,var(--plum) 52%,transparent),
+                 0 0 14px 3px color-mix(in srgb,var(--plum) 36%,transparent);
+    }
+    @media (prefers-reduced-motion:no-preference) {
+      #map-view .atlas-group-visibility input { transition:box-shadow .16s ease-out; }
+    }
   }
 }
 /* Both hosts use the same split check segment and focus treatment as Atlas. */
@@ -897,7 +934,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
   min-width:0;width:100%;height:39px;padding:0 .5rem;background:var(--field);color:var(--ink);
   font:1rem var(--body-font);border:1px solid var(--edge);border-radius:8px;text-overflow:ellipsis;
 }
-#map-view :is(.directions,.dir-pin) button {
+#map-view :is(.directions,.dir-pin,.dir-quick) button {
   background:transparent;border:0;border-radius:8px;color:var(--plum);cursor:pointer;
   font:700 .9375rem var(--body-font);padding:5px 8px;min-height:36px;
 }
@@ -913,6 +950,47 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .dir-results {max-height:23dvh;overflow:auto;overscroll-behavior:contain;margin-top:6px}
 #map-view .dir-results button {display:block;text-align:left;width:100%;color:var(--ink)}
 .dir-results small {display:block;font-weight:400;color:var(--soft);font-size:.8125rem}
+.dir-choices:not([hidden]) {
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;
+}
+#map-view .dir-choices button {
+  display:flex;flex-direction:column;align-items:flex-start;gap:2px;min-height:44px;
+  padding:8px 10px;text-align:left;line-height:1.25;color:var(--ink);
+  border:1px solid var(--hairline);font-variant-numeric:tabular-nums;
+}
+#map-view .dir-choices button[aria-pressed=true] {
+  background:var(--selected);border-color:var(--plum);
+}
+.dir-choices strong {display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.dir-choices strong::before {
+  content:"";width:24px;height:7px;box-sizing:border-box;border-radius:4px;
+  border:2px solid #394e70;background:repeating-linear-gradient(90deg,#bcd6ef 0 5px,#394e70 5px 8px);
+}
+.dir-choices [aria-pressed=true] strong::before {background:#cda6ff;border-color:#6034a1}
+.dir-choices small {color:var(--soft);font-size:.875rem;font-weight:400}
+.dir-choices [aria-pressed=true] small {color:var(--ink)}
+.dir-choices span:empty {display:none}
+.dir-choices.dir-quick {display:none}
+@media (min-height:30rem) {
+  #map-view .atlas-shell[data-sidebar-collapsed]:not([data-mobile-menu],[data-mobile-search-retained],.reading,
+    :has(#atlas-selection:not([hidden]),input[data-layer=routes]:not(:checked))) .dir-quick:not([hidden]) {
+    display:grid;position:absolute;z-index:3;top:calc(max(12px,env(safe-area-inset-top)) + var(--dir-top,0px));left:50%;
+    transform:translateX(-50%);width:min(24rem,100% - 24px);margin:0;padding:5px;border-radius:13px;
+    background:var(--nav);box-shadow:0 2px 10px var(--overlay-shadow);
+  }
+  @media (max-width:48rem) {
+    .dir-quick {--dir-top:56px}
+  }
+  #map-view .dir-quick button {display:grid;grid-template-columns:1fr auto;align-items:center;padding:6px 8px;gap:2px 5px}
+  .dir-quick small {grid-column:1/-1}
+  .dir-quick strong {gap:4px;margin:0}
+  .dir-quick strong::before {width:17px}
+  .dir-quick span {font-size:.875rem;font-weight:400}
+}
+@media (max-width:23rem) {
+  #map-view .dir-choices button {display:flex;padding-inline:6px;font-size:.875rem}
+  .dir-choices small {font-size:.8125rem}
+}
 .dir-status,.dir-results,.dir-pin small,.dir-tools {font-size:.875rem;color:var(--soft);overflow-wrap:anywhere}
 .dir-status p {margin:7px 0 0;font:inherit;color:inherit}
 .dir-legs {margin-top:7px;line-height:1.75}
@@ -946,5 +1024,6 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .dir-pin small {font-size:.8125rem}
 #map-view .dir-pin button[aria-pressed=true] {background:var(--plum);color:var(--field)}
 #map-view .dir-pin button {background:var(--tint);padding-inline:.85rem;min-height:40px}
-#map-view :is(.directions,.dir-pin) button:enabled:not([aria-pressed=true]):hover {background:var(--over)}
-:is(.directions,.dir-pin) :focus-visible {outline:2px solid var(--plum);outline-offset:-2px}
+#map-view :is(.directions,.dir-pin,.dir-quick) button:enabled:not([aria-pressed=true]):hover {background:var(--over)}
+:is(.directions,.dir-pin,.dir-quick) :focus-visible {outline:2px solid var(--plum);outline-offset:-2px}
+.dir-choices button:focus-visible {outline-offset:-5px}

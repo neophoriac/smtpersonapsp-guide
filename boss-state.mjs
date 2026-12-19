@@ -34,7 +34,7 @@ export function bossRecords(pins,scope,system,activities){
     if(waiting==='slot')status='Needs numbered save';
     if(waiting==='system')status='Needs system save';
     if(waiting==='choice')status=done&&options.profile?'System clear · Not counted':'Pending choice';
-    rows.push({id,name,links,counted,done:counted&&!!done,waiting,status});
+    rows.push({id,name,links,statsKey:options.statsKey??id,counted,done:counted&&!!done,waiting,status});
   }
   function story(owner,name){
     const rows=group(name);
@@ -44,10 +44,10 @@ export function bossRecords(pins,scope,system,activities){
       const waiting=options.pending?'choice':!save?'slot':null;
       record(rows,id,done,done?'Cleared':'Not cleared',{...options,waiting});
     }
-    function ending(id,indices,pending,name){
+    function ending(id,indices,pending,name,statsKey){
       const done=indices.every(i=>movies?.[i]);
       const waiting=pending?'choice':!movies?'system':null;
-      record(rows,id,done,done?'Cleared · System save':'No clear · System save',{name,waiting,profile:true});
+      record(rows,id,done,done?'Cleared · System save':'No clear · System save',{name,waiting,profile:true,statsKey});
     }
     return {set,fight,ending};
   }
@@ -59,7 +59,8 @@ export function bossRecords(pins,scope,system,activities){
     fight(92,set(0x44)&&set(0x3d));
     // Both audiences set 47 before battle. The return scene clears 167.
     const queen=set(0x3c)&&set(0x47)&&!set(0x167);
-    fight(100,queen,{name:queen?'Harem Queen · Lv. '+(set(0x40)?40:50):undefined});
+    const level=queen?(set(0x40)?40:50):null;
+    fight(100,queen,{name:level?'Harem Queen · Lv. '+level:undefined,statsKey:level===50?'queen-50':100});
     if(!passed)fight(118,set(0x143)&&set(0x54),{pending:!short,manual:optional('alternate-battles','bear')});
     fight(134,set(0x59));
     if(!spared)fight(137,fought,{pending:!fought,manual:optional('alternate-battles','hariti')});
@@ -72,9 +73,9 @@ export function bossRecords(pins,scope,system,activities){
     fight(329,set(0x91));
     fight(342,set(0x92));
     fight(384,set(0x93));
-    if(!continuing)ending(401,[39],!failed,'Lady Snow');
+    if(!continuing)ending(401,[39],!failed,'Lady Snow','lady-snow');
     if(!failed){
-      fight(401,set(0x95),{name:'Lady Masquerade',pending:!continuing});
+      fight(401,set(0x95),{name:'Lady Masquerade',pending:!continuing,statsKey:'lady-masquerade'});
       ending(458,[41],!continuing);
     }
   }

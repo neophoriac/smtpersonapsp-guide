@@ -12,7 +12,7 @@
     root.dataset.guideTheme=dark?'dark':'light';
     if(!button)return;
     button.setAttribute('aria-pressed',String(dark));
-    button.title=dark?'Switch to light mode':'Switch to dark mode';
+    button.dataset.tip=dark?'Switch to light mode':'Switch to dark mode';
   }
   function restore(){
     try{apply(localStorage.getItem(key));}

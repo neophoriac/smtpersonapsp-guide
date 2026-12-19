@@ -36,7 +36,7 @@ function columnSet(data){
     col('pexp','rewards','num',d=>d.pexp,d=>number(d.pexp)),
     col('yen','rewards','num',d=>d.yen,d=>'¥'+number(d.yen)),
     col('drop','rewards','text',d=>d.drop,d=>esc(d.drop)),
-    col('chance','rewards','num',d=>RATES[d.tier],d=>'<span title="'+esc(copy.drops[d.tier])+'">'+esc(copy.dropRates[d.tier])+'</span>'),
+    col('chance','rewards','num',d=>RATES[d.tier],d=>'<span data-tip="'+esc(copy.drops[d.tier])+'">'+esc(copy.dropRates[d.tier])+'</span>'),
   ];
   [...data.physical,...data.magic].forEach((name,i)=>cols.push({key:'r'+i,group:i<data.physical.length?'physical':'magic',
     kind:'resist',label:name,sort:d=>RESIST_RANK[d.resist[i]],code:d=>d.resist[i]}));
@@ -123,7 +123,7 @@ export function setupDemons(page,signal){
   function cell(c,d){
     if(c.kind==='resist'){
       const code=c.code(d),[short,,long]=copy.resist[code];
-      return '<td class="r r-'+resistClass(code)+'" title="'+esc(long)+'">'+
+      return '<td class="r r-'+resistClass(code)+'" data-tip="'+esc(long)+'">'+
         (code===4?'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>':esc(short))+'</td>';
     }
     return '<td'+(c.kind==='num'?' class="num"':'')+'>'+c.cell(d)+'</td>';
@@ -186,7 +186,7 @@ export function setupDemons(page,signal){
     el.sort.value=prefs.sort;
     const label=prefs.desc?L.descending:L.ascending;
     el.direction.setAttribute('aria-label',label);
-    el.direction.title=label;
+    el.direction.dataset.tip=label;
     el.direction.classList.toggle('is-up',!prefs.desc);
     for(const radio of el.views.querySelectorAll('input'))radio.checked=radio.value===prefs.view;
     // Columns apply to the table views only.

@@ -20,10 +20,10 @@ export const markLabel=(type,order)=>`${LEGEND.type[type]} ${LEGEND.order[order]
 
 export function mark(type,order,{big=false}={}){
   const label=markLabel(type,order);
-  return `<span class="fz-mark${big?' is-big':''}" role="img" aria-label="${esc(label)}" title="${esc(label)}">${glyph(order||'ring',type)}</span>`;
+  return `<span class="fz-mark${big?' is-big':''}" role="img" aria-label="${esc(label)}" data-tip="${esc(label)}">${glyph(order||'ring',type)}</span>`;
 }
 
-export const prohibited=`<span class="fz-mark" role="img" aria-label="${LEGEND.prohibited}" title="${LEGEND.prohibited}">${glyph('x')}</span>`;
+export const prohibited=`<span class="fz-mark" role="img" aria-label="${LEGEND.prohibited}" data-tip="${LEGEND.prohibited}">${glyph('x')}</span>`;
 
 // The game's Key screen: each symbol on its own, then how the grid combines them.
 export function legendMarkup(){

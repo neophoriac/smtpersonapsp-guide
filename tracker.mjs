@@ -150,7 +150,7 @@ function drawStory(page,guide,state){
   const count=chip.querySelector('.reward-count').textContent;
   chip.setAttribute('aria-label',[w.compactStatus,label,chip.querySelector('.save-mode').textContent,
     count&&w.need+' '+count].filter(Boolean).join(' · '));
-  chip.title=label;
+  chip.dataset.tip=label;
   page.querySelector('[data-track-route]').textContent=chosen?w[chosen.route]:w.objective;
   for(const links of guide.querySelectorAll('.story-links')){
     links.hidden=!chosen;

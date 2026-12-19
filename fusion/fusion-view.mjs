@@ -113,9 +113,9 @@ export function setupFusion(root,signal,observeSlot){
     const order=state.orders[state.mode],name=order===null?null:orderChoices().find(g=>g.id===order)?.name;
     const toggle=$('[data-order-toggle]');
     toggle.classList.toggle('is-on',name!=null);
-    toggle.setAttribute('aria-label',name?T.orderOn(name):T.orderPick);toggle.title=name?T.orderOn(name):T.orderPick;
+    toggle.setAttribute('aria-label',name?T.orderOn(name):T.orderPick);toggle.dataset.tip=name?T.orderOn(name):T.orderPick;
     const chip=$('[data-order-chip]');chip.hidden=!name;
-    chip.innerHTML=name?`<span>${esc(name)}</span><button type="button" data-order-clear aria-label="${T.clearOrder}" title="${T.clearOrder}">×</button>`:'';
+    chip.innerHTML=name?`<span>${esc(name)}</span><button type="button" data-order-clear aria-label="${T.clearOrder}" data-tip="${T.clearOrder}">×</button>`:'';
   }
   function openOrders(open){
     const box=$('[data-orders]'),toggle=$('[data-order-toggle]');
@@ -235,7 +235,7 @@ export function setupFusion(root,signal,observeSlot){
   }
   function moons(){
     $('[data-moons]').innerHTML=D.moon.phases.map((name,f)=>
-      `<button type="button" role="radio" data-moon="${f}" aria-label="${esc(name)}" title="${esc(name)}"><img src="assets/stats/moon-${f}.webp" alt="" width="30" height="30"></button>`).join('');
+      `<button type="button" role="radio" data-moon="${f}" aria-label="${esc(name)}" data-tip="${esc(name)}"><img src="assets/stats/moon-${f}.webp" alt="" width="30" height="30"></button>`).join('');
     $('[data-moons]').setAttribute('role','radiogroup');
   }
   function syncConds(){
@@ -272,7 +272,7 @@ export function setupFusion(root,signal,observeSlot){
     const keys=[['is-base','Base'],o.type===1&&['is-type','Same Type +5'],o.order===1&&['is-order','Same order +1'],o.order===3&&['is-down','Incompatible −1'],
       o.applies&&o.item?.class==='stat'&&['is-item',`${o.item.name} +${o.item.amount}`]].filter(Boolean);
     const tile=(k,v,d)=>`<div class="fz-tile"><span>${k}</span><b>${v}</b>${d?`<small>+${d}</small>`:''}</div>`;
-    const skills=[...p.skills.map(s=>({rank:s.rank,name:s.name,help:null}))];
+    const skills=[...p.skills.map(s=>({rank:s.rank,name:s.name}))];
     if(o.skill)skills.push({rank:2,name:skillName(o.skill),from:o.skillFrom});
     skills.sort((x,y)=>x.rank-y.rank||(x.from?1:-1));
     const pot=o.potential?W.potential[o.potential]:null;
@@ -462,7 +462,9 @@ export function setupFusion(root,signal,observeSlot){
   });
   $('[data-filter]').addEventListener('input',()=>drawPairs({resetScroll:true}));
   $('[data-pairs]').addEventListener('click',e=>{
-    const b=e.target.closest('button[data-row]');if(!b||b.getAttribute('aria-disabled')==='true')return;
+    // Marks sit above the stretched button for their own hover text.
+    const b=e.target.closest('button[data-row]')||e.target.closest('.fz-mark')?.closest('.fz-row')?.querySelector('button[data-row]');
+    if(!b||b.getAttribute('aria-disabled')==='true')return;
     const r=state.rows[+b.dataset.row];
     state.pair={a:r.a.id,b:r.b.id};
     if(state.mode==='make')applyNeed(r);
@@ -548,12 +550,12 @@ export function setupFusion(root,signal,observeSlot){
     }
     if(!status)return {attrs:'',description:''};
     const text=status==='Locked'?'Locked · '+esc(title(member))+' needs Lv '+(p.level-10):status;
-    return {attrs:' data-state="'+status+'" title="'+text+'"',
+    return {attrs:' data-state="'+status+'" data-tip="'+text+'"',
       description:'<span class="fz-hidden"> '+text+' </span>'};
   }
   function personaLevel(p){
     return '<span class="fz-level-fit"><small class="fz-level-value">'+level(p.level)+'</small>'+
-      '<small class="fz-fit-value" data-rank="'+rank(p)+'" title="'+affinityHelp(p)+'">'+
+      '<small class="fz-fit-value" data-rank="'+rank(p)+'" data-tip="'+affinityHelp(p)+'">'+
       '<span class="fz-hidden">'+esc(title(member))+' affinity </span>'+affinityLabel(p)+'</small></span>';
   }
   function cardStatus(c){
@@ -582,13 +584,13 @@ export function setupFusion(root,signal,observeSlot){
   function renderStatus(o){
     const box=$('[data-check]');
     showReadyCount();
-    $('.fz-only').title=save&&!member.level?'No saved level for '+title(member):'';
+    $('.fz-only').dataset.tip=save&&!member.level?'No saved level for '+title(member):'';
     $('[data-only]').checked=only;
     box.hidden=!save||!!affinityFilter.value&&!state.rows.length;
     if(!save)return;
     const manual=state.moon!==savedPhase();
     savedMoon.disabled=!manual;
-    savedMoon.title=manual?'Reset to saved moon phase':'Saved moon phase';
+    savedMoon.dataset.tip=manual?'Reset to saved moon phase':'Saved moon phase';
     savedMoon.querySelector('.reset-label').hidden=!manual;
     for(const b of root.querySelectorAll('[data-card]')){
       const id=+b.dataset.card;
@@ -623,7 +625,7 @@ export function setupFusion(root,signal,observeSlot){
         ids.map(id=>'<span><img alt="" src="assets/personas/'+id+'.webp">'+entryLink('personas',E.personas.get(id))+'</span>').join('')+'</div>').join('');
     $('[data-sprites]').innerHTML=save.cards.map(id=>{
       const name=esc(E.cards.get(id).name);
-      return '<button type="button" data-card="'+id+'" aria-label="First card, '+name+'" title="'+name+'"><img alt="" src="assets/demons/'+id+'.png"></button>';
+      return '<button type="button" data-card="'+id+'" aria-label="First card, '+name+'" data-tip="'+name+'"><img alt="" src="assets/demons/'+id+'.png"></button>';
     }).join('');
   }
   function updateScope(reset=false){

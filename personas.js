@@ -130,12 +130,12 @@ export function setupPersonas(page,signal){
   function cell(c,p){
     if(c.kind==='resist'){
       const code=c.code(p),[short,,long]=copy.resist[code];
-      return '<td class="r r-'+resistClass(code)+'" title="'+esc(long)+'">'+
+      return '<td class="r r-'+resistClass(code)+'" data-tip="'+esc(long)+'">'+
         (code===4?'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>':esc(short))+'</td>';
     }
     if(c.kind==='affinity'){
       const a=c.code(p),[short,,long]=copy.affinity[a];
-      return '<td class="aff a'+a+'" title="'+esc(long)+'">'+(a?esc(short):'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>')+'</td>';
+      return '<td class="aff a'+a+'" data-tip="'+esc(long)+'">'+(a?esc(short):'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>')+'</td>';
     }
     // The longer text columns wrap, so the table keeps to the Guide's width.
     return '<td'+(c.kind==='num'?' class="num"':c.group==='more'?' class="c-wrap"':'')+'>'+c.cell(p)+'</td>';
@@ -199,7 +199,7 @@ export function setupPersonas(page,signal){
     el.sort.value=prefs.sort;
     const label=prefs.desc?L.descending:L.ascending;
     el.direction.setAttribute('aria-label',label);
-    el.direction.title=label;
+    el.direction.dataset.tip=label;
     el.direction.classList.toggle('is-up',!prefs.desc);
     for(const radio of el.views.querySelectorAll('input'))radio.checked=radio.value===prefs.view;
     // Columns apply to the table views only.

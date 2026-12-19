@@ -151,6 +151,17 @@
   --atlas-scroll-thumb: var(--atlas-dark-scroll-thumb, #b5a47e);
 }
 .atlas-shell { display: grid; grid-template: minmax(0, 1fr) / var(--sidebar-track, 18rem) minmax(0, 1fr); height: var(--atlas-height, 100dvh); }
+/* Guide articles borrow the shell without the map stage. On a map, leave
+   native scrolling to the panels and zooming to the canvas or photo viewer. */
+.atlas-shell:has(> .atlas-stage) { touch-action: pan-x pan-y; }
+/* Suppress double-tap zoom within scrolling surfaces. The shell still
+   excludes pinch zoom, and sheet handles keep their own gesture rules. */
+.atlas-shell:has(> .atlas-stage) :where(.sidebar-panel, .atlas-mobile-menu-panel, .atlas-mobile-search-host,
+  .atlas-selection, dialog) { touch-action: manipulation; }
+/* Include the space between buttons so two quick taps or a pinch spanning
+   a joined control never start a browser gesture. */
+.atlas-shell:has(> .atlas-stage) :is(.atlas-tools, .atlas-mobile-actions, .atlas-mobile-menu-close,
+  .sidebar-dock > .sidebar-toggle, .atlas-photo-tools, .atlas-user-pin-bar, .atlas-user-pin-notice) { touch-action: none; }
 .atlas-stage { grid-column: 2; grid-row: 1; position: relative; width: auto; min-width: 0; min-height: 0; padding: 0; background: var(--map); }
 #atlas-map { position: absolute; inset: 0; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; cursor: grab; background: radial-gradient(circle, #ffffff15 1px, transparent 1px) 0 0 / 26px 26px; }
 /* Skip repainting hidden dots in WebKit. Keep the gradient and its size
@@ -1436,7 +1447,8 @@ button.atlas-pickup-thumb {
   /* Small controls admit more detail. Reading surfaces (the sidebar, the phone
      filters and the selection card) blur the backdrop more and brighten it a
      little under their dense frost. */
-  --atlas-glass-control-filter: blur(6px) saturate(1.55) contrast(.66) brightness(1.45);
+  --atlas-glass-control-blur: 2px;
+  --atlas-glass-control-filter: blur(var(--atlas-glass-control-blur)) saturate(1.55) contrast(.66) brightness(1.45);
   --atlas-glass-panel-filter: blur(16px) saturate(1.3) brightness(1.2);
   /* Opaque until the browser can blur and mix (below), and when transparency is reduced. */
   --atlas-glass-control: var(--atlas-glass-tone);

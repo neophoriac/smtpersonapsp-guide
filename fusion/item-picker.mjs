@@ -28,6 +28,8 @@ export function createItemPicker(button,onChoose,signal){
     selected=id;
     const match=groups.flatMap(g=>g.entries).find(o=>o.id===id);
     trigger.textContent=match?text(match):'No item';
+    if(match?.skill)button.dataset.skillTip=skillKey(match.skill);
+    else delete button.dataset.skillTip;
     button.setAttribute('aria-label','Item, '+trigger.textContent);
   }
   function place(){
@@ -81,7 +83,10 @@ export function createItemPicker(button,onChoose,signal){
         const row=document.createElement('div');
         row.id='item-option-'+o.id;
         row.dataset.id=o.id;
-        if(o.skill)row.dataset.skill=o.skill;
+        if(o.skill){
+          row.dataset.skill=o.skill;
+          row.dataset.skillTip=skillKey(o.skill);
+        }
         row.setAttribute('role','option');
         row.setAttribute('aria-selected',String(selected===o.id));
         const name=document.createElement('span');name.textContent=o.label;

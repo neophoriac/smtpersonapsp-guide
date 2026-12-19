@@ -2,13 +2,26 @@ import {directions} from './directions-path.mjs';
 
 const fold=s=>s.toLowerCase().replace(/['’.-]/g,'').trim();
 const fields=['from','to'];
+const damageText=n=>n===1?'1 damage tile':n+' damage tiles';
+const stepsText=n=>n==null?'':n===1?'1 step':n+' steps';
+const routeName=shortest=>shortest?'Shortest':'Safer';
+const routeLabel=(shortest,walk)=>[routeName(shortest),stepsText(walk.steps),damageText(walk.damage)].filter(Boolean).join(' · ');
+
 function createPlan(world,signal){
   const listeners=new Set();
-  const plan={from:'',to:'',phase:'',open:false,result:{routes:[]},world};
+  const plan={from:'',to:'',phase:'',open:false,main:{routes:[]},shortest:false,world,
+    get result(){return this.shortest?this.main.alternative:this.main;},
+    get other(){return this.shortest?this.main:this.main.alternative;}
+  };
   plan.adapter={
     highContrast:true,
     outlineColor:'#6034a1',
+    // At overview scale a row of adjacent damage pins can obscure a whole branch.
+    comparisonReveal:Object.freeze({from:1.85,to:3}),
+    obstacles:shell=>shell.querySelectorAll('.dir-quick:not([hidden])'),
     current:()=>plan.result.routes,
+    alternative:()=>plan.other?.routes,
+    alternativeLabel:()=>plan.other&&routeLabel(!plan.shortest,plan.other),
     subscribe(fn,view){
       listeners.add(fn);
       view.addEventListener('abort',()=>listeners.delete(fn),{once:true});
@@ -31,19 +44,38 @@ function createPlan(world,signal){
     const {legs}=plan.result;
     plan.leg=index;
     const locations=parts=>parts.flatMap(({area,points})=>points.map(([x,y])=>({area,x,y})));
-    const fit=locations(index<0?legs:[legs[index]]);
-    const overview=preview&&index>=0?locations(legs):undefined;
+    const other=plan.other?.legs||[];
+    const both=[...legs,...other];
+    // A walk can visit the same floor twice, with a different corridor on each visit.
+    let focus=both;
+    if(index>=0){
+      const {area}=legs[index];
+      const parallel=other[index]?.area===area?[other[index]]:other.filter(l=>l.area===area);
+      focus=[legs[index],...parallel];
+    }
+    const fit=locations(focus);
+    const overview=preview&&index>=0?locations(both):undefined;
     for(const fn of listeners)fn({fit,overview});
   };
-  plan.calculate=()=>{
+  plan.choose=shortest=>{
+    if(!plan.other||plan.shortest===shortest)return;
+    const area=plan.result.legs[plan.leg]?.area;
+    plan.shortest=shortest;
+    if(area&&plan.result.legs[plan.leg]?.area!==area){
+      plan.leg=plan.result.legs.findIndex(l=>l.area===area);
+    }
+    for(const fn of listeners)fn();
+  };
+  plan.calculate=(shortest=false)=>{
     const {graph,from,to,phase}=plan;
     let result=directions(graph,from,to,phase);
     if(!phase&&world==='mikage'&&from&&to&&!result.legs.length){
       const later=directions(graph,from,to,'modified');
       if(later.legs.length){result=later;result.later=true;}
     }
-    plan.result=result;
-    plan.leg=result.firstLeg??-1;
+    plan.main=result;
+    plan.shortest=shortest&&!!result.alternative;
+    plan.leg=plan.result.firstLeg??-1;
     for(const fn of listeners)fn();
   };
   return plan;
@@ -57,10 +89,13 @@ function panel(plan,onEdit){
     '<div class="dir-body"><div class="dir-fields">'+fields.map((field,i)=>
       '<div class="dir-row"><label for="dir-'+field+'">'+(i?'To':'From')+'</label>'+
       '<div class="dir-input"><input id="dir-'+field+'" autocomplete="off" type="search" data-end="'+field+'" placeholder="'+(i?'Destination':'Starting point')+'">'+
-      '<button class="dir-remove" type="button" aria-label="Clear '+(i?'destination':'starting point')+'" title="Clear '+(i?'destination':'starting point')+'">'+
+      '<button class="dir-remove" type="button" aria-label="Clear '+(i?'destination':'starting point')+'" data-tip="Clear '+(i?'destination':'starting point')+'">'+
       '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="M4 4l8 8m0-8-8 8"/></svg></button></div></div>').join('')+
-    '<button type="button" class="dir-swap" title="Swap start and destination" aria-label="Swap start and destination"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 21V4m-5 5 5-5 5 5m5-6v17m-5-5 5 5 5-5"/></svg></button></div>'+
-    '<div class="dir-results" hidden></div><div class="dir-status" role="status"></div>'+
+    '<button type="button" class="dir-swap" data-tip="Swap start and destination" aria-label="Swap start and destination"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 21V4m-5 5 5-5 5 5m5-6v17m-5-5 5 5 5-5"/></svg></button></div>'+
+    '<div class="dir-results" hidden></div>'+
+    '<div class="dir-choices" role="group" aria-label="Compare routes" hidden>'+
+      [false,true].map(shortest=>'<button type="button"><strong>'+routeName(shortest)+'</strong><span></span><small></small></button>').join('')+
+    '</div><div class="dir-status" role="status"></div>'+
     '<div class="dir-tools"><label hidden>Roads <select aria-label="Mikage roads"><option value="">Automatic</option><option value="normal">Opening</option><option value="modified">After hospital</option></select></label>'+
     '<button type="button" class="dir-show" hidden>Show on map</button>'+
     '<button type="button" class="dir-all" hidden>Full route</button>'+
@@ -72,6 +107,20 @@ function panel(plan,onEdit){
   const summary=box.querySelector('summary span');
   const show=box.querySelector('.dir-show');
   const all=box.querySelector('.dir-all');
+  const choices=box.querySelector('.dir-choices');
+  function choose(shortest){
+    if(!plan.other||plan.shortest===shortest)return;
+    close();
+    plan.choose(shortest);
+    draw();
+  }
+  const quick=choices.cloneNode(true);
+  quick.classList.add('dir-quick');
+  quick.setAttribute('data-atlas-keep-selection','');
+  for(const group of [choices,quick]){
+    group.firstElementChild.onclick=()=>choose(false);
+    group.lastElementChild.onclick=()=>choose(true);
+  }
   function markLeg(){
     status.querySelectorAll('.dir-legs a').forEach((a,i)=>{
       if(i===plan.leg)a.setAttribute('aria-current','step');
@@ -101,7 +150,7 @@ function panel(plan,onEdit){
     for(const input of inputs){
       const p=places?.get(plan[input.dataset.end]);
       input.value=p?.name||'';
-      input.title=p?p.name+' · '+p.label:'';
+      input.dataset.tip=p?p.name+' · '+p.label:'';
       input.disabled=!places;
     }
     show.hidden=!result.routes.length;
@@ -112,6 +161,17 @@ function panel(plan,onEdit){
     phase.parentElement.hidden=world!=='mikage'||(!plan.phase&&!mayUseRoads);
     phase.value=plan.phase;
     summary.textContent=to?places.get(to).name:from?'Choose destination':'';
+    for(const group of [choices,quick]){
+      group.hidden=!plan.other;
+      if(!plan.other)continue;
+      for(const [i,button] of [...group.children].entries()){
+        const walk=i?plan.main.alternative:plan.main;
+        button.setAttribute('aria-pressed',String(walk===result));
+        button.setAttribute('aria-label',routeLabel(!!i,walk));
+        button.querySelector('span').textContent=stepsText(walk.steps);
+        button.querySelector('small').textContent=damageText(walk.damage);
+      }
+    }
     status.replaceChildren();
     all.hidden=true;
     if(!places){note('Loading places…');return;}
@@ -130,7 +190,7 @@ function panel(plan,onEdit){
         a.href='#map='+world+'&area='+encodeURIComponent(area);
         a.textContent=plan.graph.areas[area][0];
         if(result.routes.length){
-          a.title='Show '+a.textContent+' on the route';
+          a.dataset.tip='Show '+a.textContent+' on the route';
           a.onclick=e=>{
             if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;
             e.preventDefault();
@@ -142,10 +202,9 @@ function panel(plan,onEdit){
       }
       status.append(trail);
       markLeg();
-      if(result.street&&world==='mikage'&&!plan.phase)note(result.later?'Using roads after the hospital.':'Using opening roads.');
+      if(result.street&&world==='mikage'&&!plan.phase)note(plan.main.later?'Using roads after the hospital.':'Using opening roads.');
       if(result.damage){
-        const tiles=result.damage===1?'1 damage tile':result.damage+' damage tiles';
-        note('This route crosses '+tiles+'. Use Liftoma or a Core Shield to protect your party.');
+        note((plan.other?'':'This route crosses '+damageText(result.damage)+'. ')+'Use Liftoma or a Core Shield to protect your party.');
       }
       for(const id of result.levers)requirement('To open this crossing, pull the ',plan.graph.switches[id]);
       for(const id of result.puzzles)requirement('The line assumes you’ve solved the ',id);
@@ -215,7 +274,7 @@ function panel(plan,onEdit){
     onEdit();
     close();
     [plan.from,plan.to]=[plan.to,plan.from];
-    plan.calculate();draw();plan.show(plan.leg,true);
+    plan.calculate(plan.shortest);draw();plan.show(plan.leg,true);
   };
   clear.onclick=()=>{
     onEdit();
@@ -252,7 +311,7 @@ function panel(plan,onEdit){
       note('This route has an unknown stop. Choose a replacement above.');
     }else plan.show(plan.leg,true);
   }
-  return {box,change,follow};
+  return {box,quick,change,follow,choose};
 }
 
 function showPinState(actions,plan){
@@ -265,7 +324,7 @@ function showPinState(actions,plan){
   message.textContent=!selected?'':plan.from&&plan.to?
     plan.result.routes.length?'Route set':plan.from===plan.to?'Same pin':plan.result.legs.length?'Same access':'No path':
     plan.from?'Pick an end':'Pick a start';
-  message.title=selected?plan.result.message:'';
+  message.dataset.tip=selected?plan.result.message:'';
 }
 
 export function setupDirections(host,signal,onEdit){
@@ -276,6 +335,7 @@ export function setupDirections(host,signal,onEdit){
     const view=panel(plan,onEdit);
     panels.set(shell,view);
     shell.querySelector('[data-atlas-sidebar-top]').after(view.box);
+    shell.querySelector('.atlas-stage').append(view.quick);
     return view;
   }
   function decoratePin(shell,id){
@@ -307,6 +367,11 @@ export function setupDirections(host,signal,onEdit){
     showPinState(actions,plan);
   }
   return {render,decoratePin,adapter(world){
-    const plan=createPlan(world,signal);plans.set(world,plan);return plan.adapter;
+    const plan=createPlan(world,signal);
+    plan.adapter.selectAlternative=()=>{
+      const shell=host.querySelector('.atlas-shell');
+      if(shell?.dataset.world===world)panels.get(shell)?.choose(!plan.shortest);
+    };
+    plans.set(world,plan);return plan.adapter;
   }};
 }

@@ -6,8 +6,8 @@ function mountScrollTop(guide,signal) {
   const button=document.createElement('button');
   button.type='button';
   button.className='guide-scroll-top';
-  button.title='Scroll to top';
-  button.setAttribute('aria-label',button.title);
+  button.dataset.tip='Scroll to top';
+  button.setAttribute('aria-label',button.dataset.tip);
   button.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 14 7-7 7 7M12 7v13M5 3h14"/></svg>';
   // Disable interaction immediately while CSS finishes fading the arrow.
   button.inert=true;

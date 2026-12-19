@@ -4,7 +4,7 @@
 #guide article.demon-page { max-width:var(--guide-detail); }
 /* Running text keeps a readable measure, as on Persona pages (the Fusion lead, Alice's note). */
 #guide :is(article.demon-page,article.demon-page > .page-tab-panel) > p { max-width:75ch; }
-.chapter-thumb[src^="assets/demons/"] { object-fit:contain; image-rendering:pixelated; padding:6px; background:var(--panel); }
+.chapter-thumb:is([src^="assets/demons/"],[src^="assets/bosses/"]) { object-fit:contain; image-rendering:pixelated; padding:6px; background:var(--panel); }
 
 /* Resistance colours: weak in the danger tone, protective in plum and green. */
 :root { --r-weak-bg:#5a2a36; --r-weak-ink:#ffd2d9; --r-resist-bg:var(--selected); --r-resist-ink:#efe4ff;
@@ -20,7 +20,7 @@
 .r-absorb { --r-bg:var(--r-absorb-bg); --r-ink:var(--r-absorb-ink); }
 
 /* The guide's article lists pad and rule every item; these lists draw their own. */
-#guide :is(.demon-bars,.demon-resists,.demon-skills,.demon-places,.demon-lineup) li { padding:0; border:0; }
+#guide :is(.demon-bars,.demon-resists,.demon-skills,.demon-routes,.demon-lineup) li { padding:0; border:0; }
 #guide .demon-resists li { padding:.3rem .3rem .3rem .65rem; }
 #guide .demon-skills li { padding:.5rem .85rem; }
 
@@ -189,27 +189,82 @@
 .demon-resists { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(10rem,100%),1fr)); gap:.35rem; }
 .demon-resists li { display:flex; justify-content:space-between; align-items:center; gap:.5rem; padding:.3rem .3rem .3rem .65rem;
   background:var(--nav); border-radius:8px; font-size:.9375rem; }
-.demon-resists b { min-width:3.1rem; padding:.1rem .45rem; border-radius:6px; text-align:center; font-size:.875rem; white-space:nowrap;
+.demon-resists li > span { min-width:0; overflow-wrap:anywhere; }
+.demon-resists b { min-width:3.1rem; padding:.1rem .45rem; border-radius:6px; text-align:center; font-size:.875rem; white-space:nowrap; flex-shrink:0;
   background:var(--r-bg,transparent); color:var(--r-ink,var(--edge)); }
 .demon-resists .r-normal b { font-weight:400; }
 .demon-skills { list-style:none; padding:0; margin:.5rem 0 0; display:grid; grid-template-columns:minmax(0,1fr); gap:.4rem; }
 .demon-skills li { padding:.5rem .85rem; background:var(--nav); border-radius:10px; overflow-wrap:anywhere; }
 .demon-skills strong { color:var(--plum); margin-right:.35rem; }
-.demon-routes { display:grid; gap:.75rem; margin-top:.5rem; }
-#guide .demon-routes h3 { font-size:1rem; color:var(--soft); margin:0 0 .35rem; }
-.demon-places { list-style:none; margin:0; padding:0; display:flex; flex-wrap:wrap; align-items:flex-start; gap:.4rem; }
-.demon-places a { display:inline-flex; align-items:center; min-height:2.5rem; padding:0 .85rem; border:1px solid var(--edge); border-radius:99px; text-decoration:none; }
-.demon-places a:hover { background:var(--tint); border-color:var(--plum); }
-/* A note sits beside its chip when it fits, otherwise under it, wrapping as needed; on a phone always under. */
-.demon-places li { display:flex; flex-wrap:wrap; align-items:center; column-gap:.4rem; max-width:100%; }
-.demon-places small { color:var(--soft); font-size:.875rem; }
-.demon-story { margin:.25rem 0 0; padding-left:1.25rem; }
-.demon-story li { padding:.15rem 0; }
+/* Keep the same location column across routes, even on rows without a condition. */
+.demon-routes { display:grid; gap:1.25rem; margin-top:1rem; overflow-wrap:anywhere; }
+#guide .demon-routes h3 { margin:0 0 .25rem; font-size:1.0625rem; color:var(--ink); }
+.demon-routes ul { list-style:none; margin:0; padding:0; }
+#guide .demon-routes li + li { border-top:1px solid var(--hairline); }
+.demon-places li { display:grid; grid-template-columns:min(36%,16.5rem) minmax(0,1fr); align-items:center; column-gap:1.5rem; }
+.demon-routes a { display:flex; align-items:center; width:fit-content; max-width:100%; min-height:2.75rem;
+  padding-block:.5rem; font-weight:600; text-underline-offset:.2em; text-decoration-thickness:1px; }
+.demon-routes a:is(:hover,:focus-visible) { text-decoration-line:underline; text-decoration-thickness:2px; }
+.demon-places small { color:var(--soft); font-size:.9375rem; line-height:1.45; padding-block:.5rem; text-wrap:pretty; }
+/* Use the space beside the sidebar, which may be narrower than the viewport. */
+@container (width < 38rem) {
+  .demon-places li { grid-template-columns:minmax(0,1fr); }
+  .demon-places a:not(:only-child) { padding-block:.875rem .25rem; }
+  .demon-places small { padding-block:0 .75rem; }
+}
 .demon-steps { display:flex; flex-wrap:wrap; justify-content:space-between; gap:1rem; margin-top:2rem; padding-top:1rem; border-top:1px solid var(--hairline); }
 .demon-steps a { display:inline-flex; align-items:center; gap:.35rem; min-height:2.75rem; font-weight:600; text-decoration:none; }
 .demon-steps a[rel=next] { margin-left:auto; }
 
-/* Page tabs on demon and Persona pages (page-tabs.cjs, page-tabs.js), between the head and the
+/* The boss index and encounter profiles share the demon stat and resistance scales. */
+#guide article[data-page="bosses"] { max-width:var(--guide-detail); }
+#guide .boss-list h2 { margin:1.75rem 0 .45rem; }
+#guide .boss-list ul { margin:0; padding:0; list-style:none; }
+#guide .boss-list li { padding:0; border:0; }
+#guide .boss-list li + li { border-top:1px solid var(--hairline); }
+#guide .boss-list a { display:grid; grid-template-columns:3rem minmax(0,1fr) auto; gap:.9rem; align-items:center;
+  padding:.55rem .6rem; border-radius:8px; text-decoration:none; overflow-wrap:anywhere; }
+#guide .boss-list a:is(:hover,:focus-visible) { background:var(--over); }
+#guide .boss-list small { display:block; font-size:.9375rem; color:var(--soft); }
+.boss-level { color:var(--ink); font-size:.9375rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.boss-thumb { display:grid; place-items:center; height:3rem; }
+.boss-thumb .demon-sprite { max-height:3rem; object-fit:contain; }
+.boss-links { display:flex; flex-wrap:wrap; gap:0 1.2rem; align-items:center; color:var(--soft); margin:.35rem 0 .6rem; }
+.boss-links a { display:inline-flex; align-items:center; min-height:2.75rem; }
+#guide .boss-page .page-tabs { margin-top:1rem; }
+#guide .boss-page .page-tabs button { padding-inline:.8rem; }
+#guide [data-page="bosses/thanatos"] .page-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
+#guide [data-page="bosses/thanatos"] [role=tab] { padding-inline:.35rem; }
+.boss-page .demon-head { margin:1.35rem 0 0; grid-template-columns:clamp(7rem,20vw,13rem) minmax(0,1fr); }
+.boss-page .demon-sprite { max-height:11rem; object-fit:contain; }
+#guide .boss-page .demon-title h2 { margin:0; font-size:1.55rem; }
+#guide .boss-page .demon-title h3 { margin:.6rem 0 .4rem; font-size:1rem; }
+#guide .boss-page .demon-subtitle { margin:.1rem 0 .55rem; font-size:1rem; }
+.boss-weak,.boss-waves { margin:0; display:grid; gap:.4rem; }
+:is(.boss-weak,.boss-waves) > div { display:grid; grid-template-columns:4rem minmax(0,1fr); gap:.65rem; align-items:baseline; }
+:is(.boss-weak,.boss-waves) dd { margin:0; }
+.boss-weak dt { color:var(--r-ink); background:var(--r-bg); font-size:.9rem; font-weight:700; padding:.1rem .25rem; text-align:center; border-radius:6px; }
+.boss-waves dt { font-weight:650; }
+.boss-page .demon-tiles { grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); }
+.boss-page .demon-resists { grid-template-columns:repeat(auto-fill,minmax(min(11.25rem,100%),1fr)); }
+#guide .boss-page .demon-bars { margin:1.15rem 0 0; padding:0; max-width:40rem; }
+@media (max-width:48rem) {
+  #guide .boss-list a { gap:.6rem; padding-inline:0; }
+  #guide [data-page="bosses/thanatos"] .page-tabs { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .boss-page .demon-head { grid-template-columns:5rem minmax(0,1fr); gap:.85rem; align-items:start; }
+  .boss-page .demon-portrait { padding:.35rem; border-radius:10px; }
+  .boss-page .demon-sprite { max-height:4.3rem; }
+  .boss-page .demon-title { display:contents; }
+  #guide .boss-page .demon-title h2 { align-self:end; font-size:1.25rem; }
+  .boss-page .demon-portrait { grid-row:1 / 3; }
+  .boss-page .demon-title > :is(h3,dl,p:not(.demon-subtitle)) { grid-column:1 / -1; }
+  #guide .boss-page .demon-title h3 { margin:0; }
+  .boss-page .demon-tiles { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .boss-page .demon-tiles dd { font-size:1.25rem; }
+  .boss-links { gap:0 .9rem; }
+}
+
+/* Page tabs on demon, boss and Persona pages (page-tabs.cjs, page-tabs.js), between the head and the
    sections. A tab is a toolbar button; the open one takes the view switch's selected state. The
    row wraps when large text needs it, and on a phone the tabs share the width. */
 .page-tabs { display:flex; flex-wrap:wrap; gap:.5rem; margin-top:1.75rem; padding-bottom:1rem; border-bottom:1px solid var(--hairline); }
@@ -223,9 +278,6 @@
 #guide .page-tab-panel > :is(:first-child,.sr-only:first-child + *) { margin-top:1.25rem; }
 .page-tab-panel:focus-visible { outline-offset:.5rem; border-radius:8px; }
 
-@media (max-width:40rem) {
-  .demon-places small { flex-basis:100%; }
-}
 @media (max-width:48rem) {
   .page-tabs [role=tab] { flex:1 1 auto; }
   .demon-tools > * { flex-basis:100%; }

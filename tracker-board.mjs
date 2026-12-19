@@ -122,7 +122,8 @@ export function setupBoard(page,data,signal,onMode,onProgress){
     showBoss(id){
       reference=null;
       open('bosses',true);
-      const row=[...panels.get('bosses').querySelectorAll('[data-boss]')].find(el=>el.dataset.boss===id);
+      const row=[...panels.get('bosses').querySelectorAll('[data-boss]')].find(el=>
+        el.dataset.boss===id||el.dataset.bossProfile===id);
       if(!row)return board.querySelector('[data-open-list=bosses]');
       row.closest('details').open=true;
       return row.querySelector('a');

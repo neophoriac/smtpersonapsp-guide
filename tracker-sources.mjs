@@ -73,7 +73,7 @@ function showTime(el,stamp,today){
   const text=format.format(date);
   if(el.textContent===text&&el.dateTime===date.toISOString())return;
   el.dateTime=date.toISOString();
-  el.title=withDate.format(date);
+  el.dataset.tip=withDate.format(date);
   el.textContent=text;
 }
 

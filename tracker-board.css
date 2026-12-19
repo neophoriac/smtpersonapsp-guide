@@ -114,8 +114,9 @@
 .boss-row .record-result { padding-block:.35rem; }
 .boss-row .boss-name strong { display:block; margin-top:.4rem; }
 @container (width < 30rem) {
-  .boss-row { display:block; }
-  .boss-row .record-result { display:block; padding:0 0 .45rem; }
+  .boss-row { display:grid; grid-template-columns:minmax(0,1fr) auto; }
+  .boss-row .boss-stats { align-self:start; }
+  .boss-row .record-result { grid-column:1 / -1; display:block; padding:0 0 .45rem; }
   .boss-areas { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr)); gap:0 .6rem; }
 }
 

@@ -25,7 +25,8 @@ function stats(values){
   const head=table.createTHead().insertRow(),row=table.createTBody().insertRow();
   values.forEach((value,i)=>{
     const th=node('th'),abbr=node('abbr',w.statNames[i]);
-    th.scope='col';abbr.title=w.statTitles[i];
+    th.scope='col';th.setAttribute('aria-label',w.statTitles[i]);
+    abbr.dataset.tip=w.statTitles[i];
     th.append(abbr);head.append(th);
     row.insertCell().textContent=value;
   });
@@ -49,7 +50,7 @@ function statBars(values,base){
       track.append(tick);
     }
     const label=node('abbr',w.statNames[i]);
-    label.title=w.statTitles[i];
+    label.dataset.tip=w.statTitles[i];
     row.append(label,track,node('strong',String(value)));
     if(raised)row.append(node('small',w.base+' '+base[i]));
     bars.append(row);
