@@ -23,7 +23,8 @@
 }
 /* With large text in a narrow column (a 32 px root just above the sidebar breakpoint), a long word or
    name breaks rather than pushing past the screen. It only breaks words that can't fit on a line. */
-#guide article[data-page^="negotiation"], #guide :is(.talk-intro,.talk-notes,.talk-more,.talk-meters) { overflow-wrap:break-word; }
+#guide article[data-page^="negotiation"], #guide [data-tab-panel="negotiation"] p,
+#guide :is(.talk-intro,.talk-notes,.talk-more,.talk-meters) { overflow-wrap:break-word; }
 /* So do the Guide links, which are inline blocks and would otherwise keep a word's whole width. */
 #guide article[data-page^="negotiation"] :is(.back,.crumb) { overflow-wrap:anywhere; }
 #guide article[data-page^="negotiation"] .snow-table td small { color:var(--soft); }
