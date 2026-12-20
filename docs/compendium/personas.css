@@ -6,7 +6,6 @@
 /* Small notes keep a readable measure under the full-width tables. */
 #guide :is(article.persona-page,article.demon-page) .persona-aside { max-width:75ch; }
 #guide .persona-page h1 { margin:0; }
-#guide .chapter-thumb[src^="assets/personas/"] { object-fit:contain; padding:4px; background:var(--panel); }
 
 /* Affinity: High reads in the accent, Can't use recedes. */
 .persona-table td.aff { text-align:center; font-size:.875rem; }

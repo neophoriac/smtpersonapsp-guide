@@ -64,6 +64,7 @@
 #guide #sk-share-dialog h2 { margin:0; font:inherit; font-weight:700; }
 #guide a.skill-link { text-decoration:underline; text-decoration-thickness:1px; text-underline-offset:.16em; }
 #guide a.skill-link:hover { color:var(--ink); }
+#guide .boss-page a.skill-link { -webkit-touch-callout:none; }
 @container (max-width:56rem) {
   .sk-head { display:none; }
   #guide .sk-entry summary {

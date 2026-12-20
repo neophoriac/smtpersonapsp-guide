@@ -314,11 +314,11 @@ export function setupFusion(root,signal,observeSlot){
         :keep(`It doesn't move ${esc(p.name)}.`);
       case 'totem':return o.via==='totem'?`Makes ${esc(p.name)}. Uses up the totem.`:keep(`It needs other cards.`);
       case 'random':{
-        const r=E.randomEffect(state.moon),d=r.odds.denominator;
-        const list=r.skills.map(s=>{const ok=!p.skills.some(k=>k.id===s.id)&&p.accepts[F.skills[s.id].category];
-          return `<span${ok?'':' class="fz-dim"'}>${skillLink(s.name,esc)}${s.n>1?' ×'+s.n:''}</span>`;}).join(', ');
+        const r=E.randomEffect(state.moon,p),d=r.odds.denominator;
+        const list=skills=>skills.map(s=>skillLink(s.name,esc)+(s.n>1?'&nbsp;×'+s.n:'')).join(', ');
         return `Random, rolled when you fuse: +3 to one stat ${pct(r.odds.plus3Total,d)}, −3 to one stat ${pct(r.odds.minus3Total,d)}, a skill ${pct(r.odds.skill,d)}, nothing ${pct(r.odds.none,d)}.`+
-          `<small>Skills at ${esc(D.moon.phases[state.moon])}: ${list}. Greyed ones do nothing for ${esc(p.name)}.</small>`;
+          (r.skills.length?`<small>At ${esc(D.moon.phases[state.moon])}, ${esc(p.name)} can learn ${list(r.skills)}.</small>`:'')+
+          (r.noEffect.length?`<small class="fz-no-effect"><strong>No effect</strong> (you keep the item)<br>${list(r.noEffect)}</small>`:'');
       }
       default:return keep('It has no effect in fusion.');
     }

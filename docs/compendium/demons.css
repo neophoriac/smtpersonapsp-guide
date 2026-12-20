@@ -4,7 +4,6 @@
 #guide article.demon-page { max-width:var(--guide-detail); }
 /* Running text keeps a readable measure, as on Persona pages (the Fusion lead, Alice's note). */
 #guide :is(article.demon-page,article.demon-page > .page-tab-panel) > p { max-width:75ch; }
-.chapter-thumb:is([src^="assets/demons/"],[src^="assets/bosses/"]) { object-fit:contain; image-rendering:pixelated; padding:6px; background:var(--panel); }
 
 /* Resistance colours: weak in the danger tone, protective in plum and green. */
 :root { --r-weak-bg:#5a2a36; --r-weak-ink:#ffd2d9; --r-resist-bg:var(--selected); --r-resist-ink:#efe4ff;
@@ -254,6 +253,7 @@
 .boss-thumb .demon-sprite { max-height:3rem; object-fit:contain; }
 .boss-links { display:flex; flex-wrap:wrap; gap:0 1.2rem; align-items:center; color:var(--soft); margin:.35rem 0 .6rem; }
 .boss-links a { display:inline-flex; align-items:center; min-height:2.75rem; }
+
 #guide .boss-page .page-tabs { margin-top:1rem; }
 #guide .boss-page .page-tabs button { padding-inline:.8rem; }
 #guide [data-page="bosses/thanatos"] .page-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }

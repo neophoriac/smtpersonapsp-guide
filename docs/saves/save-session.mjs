@@ -41,7 +41,8 @@ const validMembers=(members,party)=>members===undefined||(Array.isArray(members)
     numbers(m.equipment,7)&&numbers(m.combat,8)&&numbers(m.stats,5)&&numbers(m.base,5)&&
     Array.isArray(m.personas)&&m.personas.length===3&&m.personas.every(validPersona)&&
     (m.equipped===null||(Number.isInteger(m.equipped)&&!!m.personas[m.equipped]))&&
-    optional(m.name,text)&&[m.levelExp,m.personaLevel,m.personaExp,m.resist].every(v=>optional(v,Number.isInteger))));
+      optional(m.name,text)&&
+      [m.levelExp,m.personaLevel,m.personaExp,m.resist].every(v=>optional(v,Number.isInteger))));
 const validNames=names=>names===undefined||(!!names&&[names.first,names.last,names.nickname].every(text));
 function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence,encounters,inventory,storedPersonas,history}){
   return [flags,pickups].every(a=>Array.isArray(a)&&a.length===128&&a.every(Number.isInteger))&&

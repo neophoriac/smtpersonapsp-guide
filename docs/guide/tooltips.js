@@ -1,6 +1,6 @@
 // One floating description for the guide. Match at interaction time so new
 // virtual rows, shelved articles and the item dialog need no individual setup.
-const targets='[data-tip],[data-skill-tip],:is(.fz,.persona-recipes) a.skill-link,.items-menu a.item-skill-link,[title]';
+const targets='[data-tip],[data-skill-tip],:is(.fz,.persona-recipes,.boss-page) a.skill-link,.items-menu a.item-skill-link,[title]';
 const trigger=node=>node?.closest?.(targets);
 const skillKey=el=>el.dataset.skillTip||el.getAttribute('href')?.split('#skills/')[1];
 const id='guide-tooltip';

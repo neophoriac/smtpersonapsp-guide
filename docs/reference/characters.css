@@ -41,7 +41,6 @@
   display:block; width:var(--sprite-width); height:var(--sprite-height); background-repeat:no-repeat; image-rendering:pixelated;
   transform:scale(1.45);
 }
-#guide .chapter[href="#characters"] img { background:linear-gradient(145deg,#49405c,#211932); object-fit:contain; object-position:bottom; }
 .cast-dialog {
   box-sizing:border-box; border:0; border-radius:.9rem; padding:.75rem;
   color:var(--ink); background:var(--nav); width:min(38rem,95vw); max-width:none;

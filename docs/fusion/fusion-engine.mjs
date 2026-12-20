@@ -111,11 +111,17 @@ export function createEngine(D){
   }
 
   // Random-effect items: chances out of 256 and the skills the moon offers (16 entries, repeats count twice).
-  function randomEffect(moon){
+  function randomEffect(moon,persona){
     const list=D.random.skills[D.moon.fold[moon&15]];
     const counts=new Map();
     for(const id of list)counts.set(id,(counts.get(id)??0)+1);
-    return {odds:D.random.odds,skills:[...counts].map(([id,n])=>({id,name:F.skills[id].name,n}))};
+    // Known or incompatible skills still take up rolls. The game doesn't reroll them.
+    const skills=[],noEffect=[];
+    for(const [id,n] of counts){
+      const group=persona&&!accepts(persona,id)?noEffect:skills;
+      group.push({id,name:F.skills[id].name,n});
+    }
+    return {odds:D.random.odds,skills,noEffect};
   }
 
   // A Persona's recipes: every unordered card pair that makes it, with the item it needs (gem or totem).

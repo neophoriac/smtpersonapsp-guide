@@ -149,6 +149,8 @@
 .fz-itemfx { font-size:.9rem; line-height:1.4; }
 .fz-itemfx:empty { display:none; }
 .fz-itemfx small { display:block; margin-top:.3rem; color:var(--soft); }
+.fz-no-effect strong { color:var(--ink); }
+#guide .fz-no-effect .skill-link:not(:hover,:focus-visible) { color:color-mix(in srgb,var(--soft) 82%,var(--nav)); }
 .fz-keep { color:var(--danger); }
 .fz-moon { border:0; margin:0; padding:0; min-width:0; }
 .fz-moon legend { padding:0; margin-bottom:.35rem; }

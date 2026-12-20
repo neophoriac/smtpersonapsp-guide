@@ -446,11 +446,12 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #guide .chapter { display:flex; align-items:center; width:100%; padding:1rem 0; border-bottom:1px solid var(--hairline);
   gap:1.1rem; text-decoration:none; color:var(--soft); font-size:1.05rem; line-height:1.35; }
 #guide .chapter-thumb {
-  position:relative; overflow:hidden; flex:none; border-radius:8px; background:#212338;
-  width:22%; max-width:142px; height:auto; aspect-ratio:1.72; object-fit:cover;
+  display:block; overflow:hidden; flex:none; border-radius:8px; background:#221f31;
+  width:22%; max-width:142px; aspect-ratio:1.72;
 }
-/* Fit and center the opaque part of each room at either frame ratio. */
-#guide :is(.chapter-thumb,.article-image) img {
+#guide .chapter-thumb img { display:block; width:100%; height:100%; object-fit:cover; }
+/* Fit and center the opaque part of each room in the walkthrough. */
+#guide .article-image img {
   position:absolute; left:50%; top:50%; width:auto; height:auto;
   max-width:calc(92% / var(--room-w)); max-height:calc(92% / var(--room-h));
   translate:calc(-1 * var(--room-x)) calc(-1 * var(--room-y));
