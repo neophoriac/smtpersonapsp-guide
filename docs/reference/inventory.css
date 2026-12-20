@@ -17,10 +17,10 @@
 .inv-story { --cols:1fr 2fr; }
 .inv-gems { --cols:1fr 3fr; }
 .inv-totems { --cols:1.45fr 1.25fr 1fr 4rem; }
-.inv-melee { --cols:1.6fr 4rem 2.5rem 5rem 1fr 4.5rem 6.5rem; }
-.inv-guns { --cols:1fr 5rem 4rem 6rem 6rem 6.5rem; }
-.inv-ammo { --cols:1.5fr 4rem 3rem 1fr 7rem 6.5rem; }
-:is(.inv-head,.inv-body,.inv-arms,.inv-feet) { --cols:1.4fr 5rem 3.5rem 1fr 4.5rem 6.5rem; }
+.inv-melee { --cols:1.65fr 1.15fr 4rem 2.5rem 5rem 1fr 4.5rem 6.5rem; }
+.inv-guns { --cols:1.3fr 1fr 4rem 2.5rem 5rem 5rem 6.5rem; }
+.inv-ammo { --cols:1.55fr 1fr 4rem 3rem 1fr 7rem 6.5rem; }
+:is(.inv-head,.inv-body,.inv-arms,.inv-feet) { --cols:1.35fr 1.55fr 5rem 3.5rem 1fr 4.5rem 6.5rem; }
 .inv-row {
   display:grid; grid-template-columns:var(--cols) 1.25rem; align-items:center;
   gap:.375rem clamp(.5rem,1.45cqi,1rem); padding-inline:.75rem;
@@ -38,6 +38,8 @@
 .inv-row :is(.inv-attack,.inv-defense,.inv-evade,.inv-hit,.inv-hits,.inv-level,.inv-power,.inv-sell) { text-align:end; }
 .inv-row :is(.inv-bonus,.inv-fusion) { padding-left:.5rem; }
 .inv-row .inv-cell { min-width:0; }
+.inv-row :is(.inv-users,.inv-bonus) > span:last-child { text-wrap:balance; }
+.inv-row .inv-bonus span span { white-space:nowrap; }
 .inv-shift { display:grid; grid-template-columns:2.1rem 1fr; }
 .inv-shift + .inv-shift { margin-top:.375rem; }
 .inv-shift b { color:var(--plum); }
@@ -68,6 +70,11 @@
 .inv-reach svg { flex:none; width:3.0625rem; background:var(--field); fill:var(--plum); outline:1px solid var(--edge); }
 @container (44rem <= width < 52rem) {
   .inv-row { column-gap:.625rem; padding-inline:.5rem; }
+  .inv-melee { --cols:1.45fr minmax(6rem,1.15fr) 3.5rem 2rem 3rem 1.15fr 4rem 5rem; }
+  .inv-guns { --cols:1.25fr 1fr 3.5rem 2rem 3rem 4rem 5rem; }
+  .inv-ammo { --cols:1.5fr 1fr 3.5rem 2rem 4rem 6rem 5rem; }
+  :is(.inv-head,.inv-body,.inv-arms,.inv-feet) { --cols:1.35fr 1.4fr 4rem 3rem 1.15fr 4rem 5rem; }
+  .inv-row:has(.inv-users) :is(.inv-bonus,.inv-fusion) { padding-left:0; }
 }
 @container (width >= 44rem) {
   .inv-key:is(span) { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
@@ -80,6 +87,7 @@
   .inv-row svg { order:1; }
   .inv-row .inv-cell { order:2; text-align:start; display:grid; padding:0; max-width:100%; }
   .inv-row .inv-key { font-size:.875rem; color:var(--soft); }
+  .inv-row .inv-users { flex-basis:100%; grid-template-columns:auto 1fr; gap:.625rem; align-items:baseline; }
   .inv-row .inv-effect,.inv-row .inv-shifts { flex-basis:100%; }
   .inv-ammo .inv-row .inv-effect { flex-basis:auto; }
   .inv-row .inv-effect .inv-key { display:none; }

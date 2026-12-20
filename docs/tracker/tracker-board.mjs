@@ -119,6 +119,12 @@ export function setupBoard(page,data,signal,onMode,onProgress){
   },{signal});
   return {
     get both(){return both;},
+    showList(id){
+      if(!records.some(record=>record.id===id))return;
+      reference=null;
+      open(id,true);
+      return board.querySelector('[data-open-list="'+id+'"]');
+    },
     showBoss(id){
       reference=null;
       open('bosses',true);

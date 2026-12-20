@@ -267,6 +267,24 @@ function member(data,view,at,id){
   };
 }
 
+// The game builds battle actors in lineup order (+67A50), then uses the
+// grid cell as an actor index (+72050). Keep gaps until both the grid and
+// Auto have been matched to the same members as the Party page.
+function battleFormations(data){
+  const lineup=[];
+  for(let i=0;i<5;i++)if(data[0xf00+i]!==0xff)lineup.push(i);
+  const auto=lineup.map(i=>data[0x1640+i]<4?data[0x1640+i]:null);
+  const active=data[0xf07];
+  // Only the first four grids are player presets. Positions count from the
+  // front left, row by row. An early save can have no placements at all.
+  const grids=Array.from({length:4},(_,i)=>{
+    const start=0xf18+25*i,cells=data.subarray(start,start+25);
+    if(cells.some(n=>n!==0xff&&(n>=5||cells.indexOf(n)!==cells.lastIndexOf(n))))return null;
+    return lineup.map(n=>cells.indexOf(n));
+  });
+  return {active:active<4?active:null,grids,auto};
+}
+
 // Each bank is independent. Never interpret a room object as a story flag.
 export async function decodePersonaSave(bytes){
   const {data,view}=await payload(bytes,SLOT_LENGTH);
@@ -302,7 +320,7 @@ export async function decodePersonaSave(bytes){
     .map(i=>persona(data,view,i,0xff)).filter(Boolean);
   const {stock,...items}=inventoryProof(bag,members,storedPersonas,flag,chest);
   return {
-    fusion,
+    fusion,formations:battleFormations(data),
     storedPersonas,stockTraces:stockTraces(data,party),
     inventory:Object.fromEntries([...bag].filter(([id,count])=>id<=386&&count)),
     encounters:Array.from({length:152},(_,i)=>hasBit(knowledge,i+1)),

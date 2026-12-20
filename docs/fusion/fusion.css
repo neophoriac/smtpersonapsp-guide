@@ -106,7 +106,7 @@
 .fz-choose { font:inherit; text-align:start; color:inherit; background:none; padding:0; border:0; cursor:pointer; }
 .fz-choose::after { content:""; position:absolute; inset:0; }
 .fz-row :is(.skill-link,.fz-mark) { position:relative; }
-:is(.fz,.persona-recipes) :is(.skill-link,.fz-mark),.items-menu :is(.item-skill-link,[data-skill-tip]) {
+:is(.fz,.persona-recipes) .fz-mark {
   -webkit-touch-callout:none;
 }
 #guide .fz-skills .skill-link { justify-self:start; }

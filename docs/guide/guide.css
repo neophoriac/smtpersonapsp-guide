@@ -1,4 +1,4 @@
-.guide-flutter {
+.guide-flutter, .guide-gold {
   position:fixed; inset:0; overflow:clip; pointer-events:none; z-index:1000;
 }
 .guide-flutter > div {
@@ -7,6 +7,19 @@
   filter:brightness(1.63) saturate(1.13) drop-shadow(0 0 7px #c08affbc);
 }
 [data-guide-theme="light"] .guide-flutter > div { filter:drop-shadow(0 1px 5px #8143b961); }
+.guide-gold { contain:strict; }
+.guide-gold > div {
+  position:absolute; top:0; left:0; width:320px; height:320px; translate:-50% -50%;
+}
+.guide-gold canvas {
+  display:block; width:calc(320 * var(--u)); height:calc(320 * var(--u)); transform-origin:0 0;
+  filter:drop-shadow(0 calc(2 * var(--u)) calc(2 * var(--u)) #190c0557)
+    drop-shadow(0 0 calc(10 * var(--u)) #ffbd38a8) drop-shadow(0 0 calc(23 * var(--u)) #ffbf303d);
+}
+[data-guide-theme="light"] .guide-gold canvas {
+  filter:drop-shadow(0 calc(3 * var(--u)) calc(4 * var(--u)) #53150852)
+    drop-shadow(0 0 calc(10 * var(--u)) #ffa8179e);
+}
 @font-face { font-family:"Source Sans 3"; font-weight:200 900; font-display:swap; src:url("../assets/SourceSans3VF-Upright.woff2") format("woff2"); }
 @font-face { font-family:"Mikage Round"; font-weight:400; font-display:swap; src:url("../assets/MikageRound-Regular.woff2") format("woff2"); }
 @font-face { font-family:Huninn; font-style:normal; font-weight:400; font-display:swap; src:url("../assets/Huninn.woff2") format("woff2"); }
@@ -46,7 +59,7 @@
   --field:#16151c; --nav:#22212b; --panel:#302e3b;
   --ink:#f5f4fb; --soft:#c1bdce; --plum:#d1b3ff; --selected:#493861;
   --hairline:#484454; --edge:#968fa7; --over:#403b50; --tint:#362d47;
-  --collected:#d2f477; --danger:#ffacb7;
+  --collected:#d2f477; --danger:#ffacb7; --detour-ink:#ffbc74;
   --overall-progress:#e9db5b; --collected-button:var(--overall-progress);
   --on-art:#f5f4fb; --overlay-shadow:rgb(8 7 16 / .5);
   --cover-gradient:linear-gradient(112deg,#231b39 5%,#432563 50%,#8751b8 91%);
@@ -58,7 +71,7 @@
   --field:#faf9ff; --nav:#efedf8; --panel:#fff;
   --ink:#242033; --soft:#56506a; --plum:#583788; --selected:#dacdf1;
   --hairline:#d5cfe4; --edge:#746b87; --over:#dfd9f0; --tint:#e8e2f6;
-  --collected:#3b5d0d; --danger:#942742;
+  --collected:#3b5d0d; --danger:#942742; --detour-ink:#8f4000;
   --collected-button:var(--collected);
   --overlay-shadow:rgb(33 21 62 / .19);
   --cover-gradient:linear-gradient(112deg,#eee9fc 5%,#dbccf9 52%,#bc9def 91%);
@@ -161,8 +174,9 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .atlas-shell .atlas-top-title { font:400 1.3rem/1.2 var(--display-font); }
 /* The same split banner stays in the Atlas dock in both modes. Keep the
    illustration and link aligned even at the minimum desktop resize width. */
+.atlas-shell .atlas-browse-sidebar { --banner-height:80px; }
 .atlas-shell .atlas-browse-brand {
-  --banner-height:80px; --link-width:max(52cqi,148px); --portrait-offset:43px;
+  --link-width:max(52cqi,148px); --portrait-offset:43px;
   display:flex; flex-direction:column; align-items:stretch; position:relative;
   isolation:isolate; gap:8px; padding:0 14px;
 }
@@ -375,6 +389,11 @@ a { color:var(--plum); text-underline-offset:.18em; }
 @media (pointer:coarse) {
   #guide .walk-route { inline-size:2rem; block-size:1.75rem; }
 }
+#guide .detour-warning {
+  display:flex; align-items:flex-start; gap:.55em;
+  color:var(--detour-ink); font-weight:550; text-wrap:pretty;
+}
+#guide .detour-warning svg { flex:none; width:1.25em; height:1.25em; margin-top:.1em; }
 #guide .detour {
   --inset:clamp(.75rem,4cqi,1rem);
   margin-block:1rem;
@@ -816,6 +835,25 @@ a { color:var(--plum); text-underline-offset:.18em; }
 }
 .map-toolbar:has(#atlas-browse-tab[aria-selected="true"]) .atlas-layer-actions { display:none; }
 .atlas-shell .atlas-browse-brand + #atlas-map-panel { padding-top:4px; }
+/* Directions sits between the world picker and search. Keep the desktop
+   header compact without shrinking the filter switches or phone targets. */
+@media (width > 48rem) {
+  .atlas-shell:not(.reading) .atlas-browse-brand,
+  .atlas-shell .atlas-browse-utilities { row-gap:4px; }
+  .atlas-shell .directions summary { min-height:34px; }
+  .atlas-shell .atlas-browse-brand + #atlas-map-panel { padding-top:0; }
+  .atlas-shell .atlas-sidebar .atlas-layer-panel summary { min-block-size:2.25rem; }
+}
+/* Normally only the list scrolls. When route results or wrapped controls
+   need more room, let the dock scroll too, keeping the banner under its toggle. */
+@media (width > 48rem) and (height >= 26rem) {
+  .atlas-shell[data-sidebar-design="browse"]:not(.reading) .atlas-browse-sidebar {
+    overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin;
+    scroll-padding-top:var(--banner-height);
+  }
+  .atlas-shell:not(.reading) .wordmark { position:sticky; top:0; z-index:1; }
+  .atlas-shell .atlas-sidebar-pane { min-height:min(12rem,27dvh); overscroll-behavior-y:auto; }
+}
 @container atlas-sidebar-pane (width < 25rem) {
   .atlas-shell:not(.reading) .atlas-project-tabs { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); }
   .atlas-shell:not(.reading) :is(.atlas-project-tabs a,.atlas-project-all-maps) { padding-inline:3px; }
@@ -927,7 +965,9 @@ a { color:var(--plum); text-underline-offset:.18em; }
 }
 .directions[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
 .directions summary:hover,.directions summary svg {color:var(--plum)}
-.dir-body {padding:2px 4px 8px;overflow:auto;max-height:clamp(140px,43dvh,400px);overscroll-behavior:contain}
+/* Let the dock scroll the full route, including Show on map and Clear.
+   Only the list of matching destinations needs its own scroll area. */
+.dir-body {padding:2px 4px 8px}
 .dir-fields {display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:6px;align-items:center}
 .dir-row {display:grid;grid-template-columns:2.5rem minmax(0,1fr);align-items:center;font-size:.875rem}
 .dir-input {position:relative;min-width:0}

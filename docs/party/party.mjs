@@ -5,6 +5,7 @@ import {skillKey} from '../compendium/skill-links.mjs';
 import party from './party-data.mjs';
 import {node,link} from '../tracker/tracker-dom.mjs';
 import {setupCollections} from './party-collections.mjs';
+import {drawFormations} from './party-formations.mjs';
 
 const {words:w,names,equipment}=party;
 const say=(text,values)=>text.replace(/\{(\w+)\}/g,(_,k)=>values[k]);
@@ -210,6 +211,7 @@ export function setupParty(guide,cast){
   const page=guide?.querySelector('[data-page=party]');
   if(!page)return null;
   const roster=page.querySelector('[data-party-roster]');
+  const formations=page.querySelector('[data-formations]');
   const collections=setupCollections(page,cast,skill);
   let shown,current=null;
   return function draw(state){
@@ -222,6 +224,7 @@ export function setupParty(guide,cast){
     page.querySelector('[data-party-empty]').hidden=!!save;
     page.querySelector('[data-party-stale]').hidden=!save||ready;
     collections(ready?save:null);
+    drawFormations(formations,ready?save:null,cast);
     if(!ready){
       roster.replaceChildren();
       return;

@@ -1,5 +1,6 @@
 import data from './room-talk-data.js';
 import {guide} from '../guide/guide-root.js';
+import {skillMention} from '../compendium/skill-links.mjs';
 
 const {labels:L,rooms}=data;
 function element(tag,style,text){
@@ -9,7 +10,10 @@ function element(tag,style,text){
   return node;
 }
 function message(node,text){
-  for(const part of text.split(/(\{\w+\})/)){
+  // Ayase names the spell she might cast. Other dialogue can use a
+  // skill's name as a title (Elly's “Crawling Chaos”) or a player's name.
+  for(const part of text.split(/(\{\w+\}|(?<=\bcast )Agi\b)/)){
+    if(part==='Agi'){node.append(skillMention(part));continue;}
     const key=part.slice(1,-1);
     if(!part.startsWith('{')||!Object.hasOwn(L,key)){node.append(part);continue;}
     const name=key==='firstName'?guide?.querySelector('#cast-name')?.value.trim():'';

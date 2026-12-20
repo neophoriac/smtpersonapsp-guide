@@ -18,6 +18,7 @@ import {setupConversations} from '../atlas/conversations.js';
 import {setupDirections} from '../atlas/directions.mjs';
 import {setupTracker} from '../tracker/tracker.mjs';
 import {openPartyMember} from '../party/party.mjs';
+import {setupReach} from '../party/formations.mjs';
 import {focusReference} from './anchor.js';
 import {guide} from './guide-root.js';
 import {isShelved,takeShelved} from './page-shelf.js';
@@ -74,7 +75,7 @@ let openStores,characters;
 const referenceHash=/^#(skills|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
 // Profile URLs can open a specific tab, including a boss form or companion.
 // The page's own address shows its main tab.
-const tabHash=/^#((?:demons|personas|bosses)\/[^/]+|party(?=\/(?:cards|inventory|personas)$))\/([^/]+)$/;
+const tabHash=/^#((?:demons|personas|bosses)\/[^/]+|party(?=\/(?:formations|cards|inventory|personas)$))\/([^/]+)$/;
 // Only the full guide owns the bare URL. The standalone map starts at its chooser.
 const pageKey=()=>guide&&!location.hash?'guide':fusionHash.test(location.hash)?'fusion':
   tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1);
@@ -227,10 +228,28 @@ function showArticle({focus=false,restore=true}={}) {
     fusionVisit=visit;
   }
   if(page.dataset.page==='stats'||page.dataset.page.startsWith('stats-')) setupStats(page,lifetime.signal);
-  if(page.dataset.page.startsWith('personas/')) setupPersonaPage(page,lifetime.signal);
+  if(page.dataset.page.startsWith('personas/')){
+    setupPersonaPage(page,lifetime.signal);
+    const box=page.querySelector('[data-persona-recipes]');
+    const input=box?.querySelector('input');
+    const recipe=location.hash.startsWith('#'+page.dataset.page+'/fusion?')&&
+      new URLSearchParams(location.hash.split('?')[1]).get('recipe');
+    if(input&&(recipe||input.dataset.recipeSearch)){
+      input.value=recipe||'';
+      input.dispatchEvent(new Event('input'));
+      if(recipe)input.dataset.recipeSearch=recipe;
+    }
+  }
   if(page.dataset.page.startsWith('demons/')){
     setupDemonFusion(page,lifetime.signal);
-    setupContactReplies(page,lifetime.signal);
+    const showReplies=setupContactReplies(page,lifetime.signal);
+    const hash=location.hash;
+    const query=hash.startsWith('#'+page.dataset.page+'/negotiation?')&&new URLSearchParams(hash.split('?')[1]).get('find');
+    showReplies?.(query).then(target=>{
+      if(!target||location.hash!==hash||page.hidden||lifetime.signal.aborted)return;
+      if(!target.matches('input'))target.tabIndex=-1;
+      focusReference(page,target,lifetime.signal);
+    });
   }
   const restored=restore && place.restore(focus);
   if(!restored) openReference(page,focus);
@@ -243,7 +262,7 @@ function showArticle({focus=false,restore=true}={}) {
 // address naming a tab the page lacks becomes the page's own address.
 function showAddressedTab(page) {
   setupPageTabs(page,lifetime.signal);
-  const named=tabHash.exec(location.hash)?.[2]??'';
+  const named=tabHash.exec(location.hash)?.[2]?.split('?')[0]??'';
   const shown=showTab(page,named);
   if(shown!==named) history.replaceState(history.state,'','#'+page.dataset.page+(shown?'/'+shown:''));
 }
@@ -268,7 +287,9 @@ function openReference(page,focus) {
   if(page.dataset.page==='tracker'&&referenceHash.test(location.hash)){
     const key=location.hash.slice('#tracker/'.length);
     const group=Array.from(page.querySelectorAll('[data-side-list]')).find(el=>el.dataset.sideList===key);
-    if(/^boss-(alice|lady-snow|lady-masquerade|[0-9]+)$/.test(key)){
+    if(key.startsWith('list-')){
+      focusReference(page,tracker.showList(key.slice(5))||page.querySelector('h1'),lifetime.signal);
+    }else if(/^boss-(alice|lady-snow|lady-masquerade|[0-9]+)$/.test(key)){
       focusReference(page,tracker.showBoss(key.slice(5)),lifetime.signal);
     }else if(group){
       tracker.showOptional(group);
@@ -276,7 +297,7 @@ function openReference(page,focus) {
       focusReference(page,group.querySelector('summary'),lifetime.signal);
     }else page.querySelector('h1').focus({preventScroll:true});
   }
-  // #party/id opens a member's tab in the loaded save, from the tracker's party portraits.
+  // #party/id opens a member's tab in the loaded save.
   if(page.dataset.page==='party'&&/^#party\/\d+$/.test(location.hash)){
     const member=openPartyMember(page,location.hash.split('/')[1]);
     if(member)focusReference(page,member,lifetime.signal);
@@ -299,6 +320,14 @@ function openReference(page,focus) {
     }else page.querySelector('h1').focus({preventScroll:true});
   }
   if(page.dataset.page==='characters') characters.open(location.hash);
+  const recipe=page.querySelector('[data-recipe-search]');
+  if(recipe){
+    const row=recipe.closest('[data-persona-recipes]').querySelector('tbody tr');
+    if(row){
+      focusReference(page,row,lifetime.signal,row.querySelector('a'));
+      return;
+    }
+  }
   if(focus&&!referenceHash.test(location.hash)) {
     const tab=tabHash.test(location.hash)&&selectedTab(page);
     if(tab) openTab(page,tab);
@@ -363,6 +392,7 @@ if(guide) {
       stepLink=event.target.closest('.side-links a,.walk-route');
   },events);
   listenSidebar(guideView.layout,lifetime.signal);
+  setupReach(pages.get('formations'),lifetime.signal);
   // A tab the reader picks takes the entry's address in place, so Back still
   // leaves the page and Back or Forward to the entry reopens the tab.
   guide.addEventListener('page-tab',({target:page,detail:{key}})=>{

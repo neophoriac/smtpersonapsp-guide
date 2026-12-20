@@ -1,6 +1,8 @@
 // One floating description for the guide. Match at interaction time so new
 // virtual rows, shelved articles and the item dialog need no individual setup.
-const targets='[data-tip],[data-skill-tip],:is(.fz,.persona-recipes,.boss-page) a.skill-link,.items-menu a.item-skill-link,[title]';
+// Match the destination, including search results and links in live save
+// views. They do not all use the same class or exist when the guide opens.
+const targets='[data-tip],[data-skill-tip],a[href^="#skills/"],[title]';
 const trigger=node=>node?.closest?.(targets);
 const skillKey=el=>el.dataset.skillTip||el.getAttribute('href')?.split('#skills/')[1];
 const id='guide-tooltip';
@@ -34,13 +36,12 @@ export function setupTooltips(signal){
   const body=document.createElement('span');
   tip.append(label,body);
 
-  let anchor,waiting,delay,leave,held,touch,skills;
+  let anchor,described,waiting,delay,leave,held,touch,skills;
   const events={signal,capture:true};
   const removed=new ResizeObserver(()=>{if(anchor&&!anchor.getClientRects().length)hide();});
   // Restoring an imported control's title on pointerleave must not reopen it.
   const changed=new MutationObserver(()=>{if(anchor&&!anchor.hasAttribute('title'))show(anchor);});
-  // A profile can show recipes before the calculator has ever been opened.
-  // Fetch just the descriptions during the hover or long-press delay.
+  // Load the shared descriptions once, only when a skill is previewed.
   function loadSkills(){
     return skills??=import('../fusion/skill-tips.mjs').then(m=>m.default).catch(()=>{skills=null;return null;});
   }
@@ -51,11 +52,11 @@ export function setupTooltips(signal){
     if(!anchor)return;
     removed.disconnect();
     changed.disconnect();
-    const ids=anchor.getAttribute('aria-describedby')?.split(/\s+/).filter(k=>k!==id);
-    if(ids?.length)anchor.setAttribute('aria-describedby',ids.join(' '));
-    else anchor.removeAttribute('aria-describedby');
+    const ids=described.getAttribute('aria-describedby')?.split(/\s+/).filter(k=>k!==id);
+    if(ids?.length)described.setAttribute('aria-describedby',ids.join(' '));
+    else described.removeAttribute('aria-describedby');
     tip.remove();
-    anchor=null;
+    anchor=described=null;
   }
   async function show(el){
     hide();
@@ -71,6 +72,8 @@ export function setupTooltips(signal){
     const text=skill?.description||el.dataset.tip||el.getAttribute('title');
     if(!text)return;
     anchor=el;
+    // A long press consumes the following click only if a preview appeared.
+    if(touch?.el===el)touch.preview=true;
     label.hidden=!skill;
     if(skill){
       icon.style.setProperty('--x',-16*(skill.icon%16)+'px');
@@ -83,9 +86,11 @@ export function setupTooltips(signal){
     (el.closest('dialog[open]')||document.body).append(tip);
     tip.showPopover?.();
     place(tip,el);
-    if(el.getAttribute('aria-label')!==text){
-      const ids=el.getAttribute('aria-describedby');
-      el.setAttribute('aria-describedby',ids?ids+' '+id:id);
+    // The skill name anchors the bubble, but the summary receives focus.
+    described=el.matches('.sk-entry > summary > [data-skill-tip]')?el.parentElement:el;
+    if(described.getAttribute('aria-label')!==text){
+      const ids=described.getAttribute('aria-describedby');
+      described.setAttribute('aria-describedby',ids?ids+' '+id:id);
     }
     removed.observe(el);
     changed.observe(el,{attributeFilter:['data-tip','data-skill-tip','href','hidden']});
@@ -97,7 +102,6 @@ export function setupTooltips(signal){
     waiting=el;
     if(skillKey(el))loadSkills();
     delay=setTimeout(()=>{
-      if(touch?.el===el)touch.preview=true;
       show(el);
     },ms);
   }
@@ -132,7 +136,9 @@ export function setupTooltips(signal){
   },events);
   document.addEventListener('focusin',e=>{
     if(!e.target.matches(':focus-visible'))return;
-    const el=trigger(e.target)||(e.target.matches('.fz-list button')&&e.target.querySelector('.fz-fit-value[data-tip]'));
+    const el=trigger(e.target)||
+      (e.target.matches('.sk-entry > summary')&&e.target.querySelector('strong[data-skill-tip]'))||
+      (e.target.matches('.fz-list button')&&e.target.querySelector('.fz-fit-value[data-tip]'));
     if(el)wait(el,90); // Allow the browser to scroll the focused control into view.
   },events);
   document.addEventListener('focusout',e=>{

@@ -44,10 +44,15 @@ const validMembers=(members,party)=>members===undefined||(Array.isArray(members)
       optional(m.name,text)&&
       [m.levelExp,m.personaLevel,m.personaExp,m.resist].every(v=>optional(v,Number.isInteger))));
 const validNames=names=>names===undefined||(!!names&&[names.first,names.last,names.nickname].every(text));
-function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence,encounters,inventory,storedPersonas,history}){
+const commandOrPreset=n=>n===null||(Number.isInteger(n)&&n>=0&&n<4);
+const validFormations=(f,count)=>f&&commandOrPreset(f.active)&&
+  Array.isArray(f.auto)&&f.auto.length===count&&f.auto.every(commandOrPreset)&&
+  Array.isArray(f.grids)&&f.grids.length===4&&f.grids.every(grid=>grid===null||
+    (numbers(grid,count)&&grid.every((pos,i)=>pos===-1||(pos>=0&&pos<25&&grid.indexOf(pos)===i))));
+function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence,encounters,inventory,storedPersonas,history,formations}){
   return [flags,pickups].every(a=>Array.isArray(a)&&a.length===128&&a.every(Number.isInteger))&&
     Array.isArray(party)&&party.includes(1)&&party.every(i=>Number.isInteger(i)&&i>=1&&i<=9)&&
-    validMembers(members,party)&&validNames(names)&&
+    validMembers(members,party)&&validNames(names)&&optional(formations,f=>validFormations(f,party.length))&&
     optional(history,validHistory)&&optional(encounters,v=>booleans(v,152))&&
     optional(inventory,v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&
       Object.entries(v).every(([id,n])=>Number.isInteger(+id)&&+id>=1&&+id<=386&&Number.isInteger(n)&&n>0&&n<=127))&&

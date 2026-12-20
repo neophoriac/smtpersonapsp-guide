@@ -1,4 +1,5 @@
 import {activityProgress,countRows,hasStepResult} from './optional-state.mjs';
+import {storyChoices} from '../story-choices.mjs';
 
 const labels={
   defeated:'Defeated',undefeated:'Not defeated',
@@ -9,11 +10,14 @@ const labels={
   prior:'Won on an earlier visit',inferred:'Inferred from save',
   paid:'Won · reward collected',won:'Won · return to the room',opened:'Won · passage open',
 };
-function stepLabel(step,row,loaded){
+function stepLabel(step,row,loaded,choices){
   if(step.proof==='alice'){
     if(row.manual)return row.done?'Marked done':'Marked incomplete';
     return row.status==='unknown'?'Needs numbered save':labels[row.status];
   }
+  const detail=step.key==='side:recruiting-reiji:factory'?choices.reiji:
+    step.key==='side:other-scenes:forest'?choices.reply:null;
+  if(detail)return row.manual?(row.done?'Marked done · ':'Marked incomplete · ')+detail:detail;
   const source=loaded?labels[row.status]:'';
   if(!row.manual)return source;
   if(row.status==='past')return row.done?'Confirmed by you':'Skipped by you';
@@ -48,34 +52,38 @@ function connect(root,activity,session,signal){
       check.focus({preventScroll:true});
       session.mark(step.key,null,history);
     },{signal});
-    return (row,loaded)=>{
+    return (row,loaded,choices)=>{
       li.hidden=!!row.hidden;
       check.checked=row.done;
       reset.hidden=!row.manual;
       reset.textContent=hasStepResult(row.status)?'Use save':'Clear mark';
       li.dataset.done=row.done;
       li.dataset.state=row.status;
-      status.textContent=stepLabel(step,row,loaded);
+      status.textContent=stepLabel(step,row,loaded,choices);
+      // The bet explains the dialogue but the conversation stays manual.
+      if(step.key==='side:opening-errands:bet'&&choices.bet)
+        status.textContent+=' · '+choices.bet;
       status.hidden=!status.textContent;
     };
   });
-  return (progress,loaded,route)=>{
+  return (progress,loaded,choices,route)=>{
     history=route;
     const {rows,medal,coins}=progress;
     const {checked,max,excluded}=part?countRows(rows.filter(r=>part.includes(r.id))):progress;
-    const choices=!part&&(activity.alternatives||(activity.id==='ambrosia-exchanges'&&max===7));
-    const value=excluded?'Other route':choices?checked+' done':checked+' / '+max;
+    const alternatives=!part&&(activity.alternatives||(activity.id==='ambrosia-exchanges'&&max===7));
+    const value=excluded?'Other route':alternatives?checked+' done':checked+' / '+max;
     if(count&&count.textContent!==value)count.textContent=value;
     if(bar){
-      bar.hidden=excluded||choices;
+      bar.hidden=excluded||alternatives;
       bar.max=max||1;
       bar.value=checked;
     }
     if(fact){
-      fact.textContent=medal?'Medal in inventory':Number.isInteger(coins)?'Casino coins · '+coins.toLocaleString('en-US'):'';
+      fact.textContent=activity.id==='alaya-rewards'&&choices.alaya?'Saved score · '+choices.alaya:
+        medal?'Medal in inventory':Number.isInteger(coins)?'Casino coins · '+coins.toLocaleString('en-US'):'';
       fact.hidden=!fact.textContent;
     }
-    rows.forEach((row,i)=>drawRows[i]?.(row,loaded));
+    rows.forEach((row,i)=>drawRows[i]?.(row,loaded,choices));
   };
 }
 
@@ -90,13 +98,14 @@ export function setupOptional(guide,session,data,signal){
     // state as its own page, which is where steps are marked.
     const parts=Array.from(guide.querySelectorAll('[data-side-part="'+activity.id+'"]'),
       root=>connect(root,activity,session,signal));
-    return (state,view)=>{
+    return (state,view,choices)=>{
       const progress=activityProgress(activity,state,rewards);
-      chapter(progress,!!state.data);
-      for(const part of parts)part(progress,!!state.data);
+      chapter(progress,!!state.data,choices);
+      for(const part of parts)part(progress,!!state.data,choices);
       const current=view.activities.get(activity.id);
-      tracker(current?.progress||progress,!!(current?.source||state).data,current?.source.history);
+      const source=current?.source||state;
+      tracker(current?.progress||progress,!!source.data,source.data===state.data?choices:storyChoices(source.data),source.history);
     };
   });
-  return (state,view)=>{for(const update of updates)update(state,view);};
+  return (state,view,choices)=>{for(const update of updates)update(state,view,choices);};
 }

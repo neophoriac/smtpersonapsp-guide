@@ -5,6 +5,7 @@ import {trackerView} from './tracker-lists.mjs';
 import {bossAt} from './checklists/boss-state.mjs';
 import {bindSources,drawSources,drawSyncTimes} from './tracker-sources.mjs';
 import {setupOptional} from './checklists/optional.mjs';
+import {storyChoices} from './story-choices.mjs';
 import {node,link,mapLink} from './tracker-dom.mjs';
 import {setupRewards,rewardBadge,specialTrap} from './checklists/reward-view.mjs';
 import {setupReview} from './tracker-review.mjs';
@@ -13,7 +14,7 @@ import {createMapProgress} from '../atlas/map-progress.mjs';
 import {renderCollection,rememberCollectionFocus} from './checklists/collection-controls.mjs';
 import {setupParty} from '../party/party.mjs';
 
-const {w,points,members,milestones,locations,objects,pinBits,towers,shards,recruits}=data;
+const {w,points,members,milestones,locations,objects,pinBits,towers,shards}=data;
 function clock(seconds){
   return [Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(n=>String(n).padStart(2,'0')).join(':');
 }
@@ -28,18 +29,9 @@ function meter(label,n,total){
   row.append(node('span',label),node('strong',n+' / '+total),bar);
   return row;
 }
-function party(page,save,route){
-  const list=page.querySelector('.save-party');
-  const facts=page.querySelector('.save-facts');
-  list.replaceChildren();facts.replaceChildren();
-  for(const id of save.party){
-    const person=members[id];
-    const a=link(person.name,'party/'+id);
-    const img=node('img');
-    img.src=person.image;img.alt='';
-    a.prepend(img);
-    list.append(a);
-  }
+function saveDetails(page,save,route){
+  const facts=page.querySelector('[data-save-details] .save-facts');
+  facts.replaceChildren();
   function fact(label,value){
     const row=node('div'),dd=node('dd');
     dd.append(value);row.append(node('dt',label),dd);facts.append(row);
@@ -51,10 +43,6 @@ function party(page,save,route){
   fact(w.money,'¥'+save.money.toLocaleString('en-US'));
   if(Number.isInteger(save.coins))fact('Casino coins',save.coins.toLocaleString('en-US'));
   fact(w.moon,moon(save.moon));
-  if(route==='sebec'){
-    const member=Object.keys(recruits).find(k=>hasBit(save.flags,recruits[k]));
-    if(member)fact(w.fifth,members[{brown:3,elly:6,ayase:7,reiji:9}[member]].name);
-  }
   if(route==='snow'&&save.towerRunning)fact(w.towerTime,clock(save.towerSeconds));
 }
 function snow(page,save){
@@ -139,6 +127,39 @@ function listBoxes(page,view,session,traps=false){
   if(trap){
     extra.hidden=false;
     extra.querySelector('div').append(trap);
+  }
+}
+function drawQuiz(target,quiz){
+  target.replaceChildren();
+  if(!quiz)return;
+  const result=quiz.passed?'You can still reach the full ending.':
+    'This save leads to the short ending. To try again, reload a save from before the quiz.';
+  const answers=node('div',null,'quiz-answers');
+  quiz.answers.forEach((correct,i)=>{
+    const answer=node('span','Question '+(i+1)+' ');
+    answer.dataset.correct=correct;
+    answer.append(node('strong',correct?'Correct':'Incorrect'));
+    answers.append(answer);
+  });
+  target.append(answers,node('span',result));
+}
+function drawChoices(page,guide,choices){
+  const box=page.querySelector('.story-choices');
+  box.hidden=!Object.values(choices).some(Boolean);
+  for(const row of box.querySelectorAll('[data-choice]')){
+    const key=row.dataset.choice,value=choices[key];
+    row.hidden=!value;
+    const dd=row.querySelector('dd');
+    if(key==='quiz')drawQuiz(dd,value);
+    else dd.textContent=value||'';
+  }
+  const quiz=guide.querySelector('[data-saved-quiz]');
+  quiz.hidden=!choices.quiz;
+  drawQuiz(quiz,choices.quiz);
+  if(choices.quiz)quiz.prepend(node('strong','Quiz result in your save'));
+  for(const el of guide.querySelectorAll('[data-saved-alaya]')){
+    el.hidden=!choices.alaya;
+    el.textContent=choices.alaya?'Saved score · '+choices.alaya:'';
   }
 }
 function drawStory(page,guide,state){
@@ -273,7 +294,11 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     }
     if(changed){
       drawRewards?.(view);
-      drawOptional?.(state,view);
+      if(page){
+        const choices=storyChoices(state.data);
+        drawOptional(state,view,choices);
+        if(previous?.data!==state.data)drawChoices(page,guide,choices);
+      }
       drawReview?.(view);
     }
     if(changed)drawParty?.(state);
@@ -285,10 +310,10 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     drawStory(page,guide,state);
     if(boxesChanged){
       const save=state.data;
-      page.querySelector('[data-track=party]').hidden=!save;
+      page.querySelector('[data-save-details]').hidden=!save;
       page.querySelector('[data-track=snow]').hidden=!save||state.saved?.route!=='snow';
       if(save){
-        party(page,save,state.saved?.route);
+        saveDetails(page,save,state.saved?.route);
         if(state.saved?.route==='snow')snow(page,save);
       }
       listBoxes(page,view,session);
@@ -324,5 +349,5 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     }
     session.start().then(connections.reconnectOnOpen);
   }
-  return {observeSlot,decoratePin,adapter:progress.adapter,showOptional:board?.showOptional,showBoss:board?.showBoss};
+  return {observeSlot,decoratePin,adapter:progress.adapter,showOptional:board?.showOptional,showBoss:board?.showBoss,showList:board?.showList};
 }

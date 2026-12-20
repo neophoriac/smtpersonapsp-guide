@@ -1,4 +1,5 @@
 import {directions} from './directions-path.mjs';
+import {skillMention} from '../compendium/skill-links.mjs';
 
 const fold=s=>s.toLowerCase().replace(/['’.-]/g,'').trim();
 const fields=['from','to'];
@@ -81,7 +82,7 @@ function createPlan(world,signal){
   return plan;
 }
 
-function panel(plan,onEdit){
+function panel(shell,plan,onEdit){
   const box=document.createElement('details');
   box.className='directions';
   box.setAttribute('data-atlas-keep-selection','');
@@ -135,8 +136,8 @@ function panel(plan,onEdit){
     markLeg();
   };
   function close(){results.hidden=true;results.replaceChildren();}
-  function note(text){
-    const p=document.createElement('p');p.textContent=text;status.append(p);
+  function note(...parts){
+    const p=document.createElement('p');p.append(...parts);status.append(p);
   }
   function requirement(text,id){
     const link=document.createElement('a');
@@ -175,7 +176,7 @@ function panel(plan,onEdit){
     status.replaceChildren();
     all.hidden=true;
     if(!places){note('Loading places…');return;}
-    const actions=box.closest('.atlas-shell')?.querySelector('.dir-pin');
+    const actions=shell.querySelector('.dir-pin');
     if(actions)showPinState(actions,plan);
     if(!complete){
       note(from?'Choose a destination.':to?'Choose a starting point.':'Search this map or choose From or To on a pin.');
@@ -204,7 +205,7 @@ function panel(plan,onEdit){
       markLeg();
       if(result.street&&world==='mikage'&&!plan.phase)note(plan.main.later?'Using roads after the hospital.':'Using opening roads.');
       if(result.damage){
-        note((plan.other?'':'This route crosses '+damageText(result.damage)+'. ')+'Use Liftoma or a Core Shield to protect your party.');
+        note((plan.other?'':'This route crosses '+damageText(result.damage)+'. ')+'Use ',skillMention('Liftoma'),' or a Core Shield to protect your party.');
       }
       for(const id of result.levers)requirement('To open this crossing, pull the ',plan.graph.switches[id]);
       for(const id of result.puzzles)requirement('The line assumes you’ve solved the ',id);
@@ -256,7 +257,19 @@ function panel(plan,onEdit){
       suggest(input);
     });
   }
+  // A press moves focus before the click. Collapsing the results then would
+  // move the toolbar out from under the pointer. Tab still closes them on blur.
+  let pointerOutside=false;
+  shell.addEventListener('pointerdown',e=>{
+    pointerOutside=!results.hidden&&!box.contains(e.target);
+  },true);
+  shell.addEventListener('pointercancel',()=>{pointerOutside=false;},true);
+  shell.addEventListener('click',e=>{
+    pointerOutside=false;
+    if(!results.hidden&&!box.contains(e.target))close();
+  },true);
   box.addEventListener('keydown',e=>{
+    pointerOutside=false;
     if(results.hidden)return;
     const button=e.target.closest('button');
     if(e.key==='Escape'){close();inputs.find(i=>i.value&&!plan[i.dataset.end])?.focus();}
@@ -267,7 +280,7 @@ function panel(plan,onEdit){
     e.preventDefault();e.stopPropagation();
   });
   box.addEventListener('focusout',e=>{
-    if(!e.relatedTarget||results.contains(e.relatedTarget))return;
+    if(results.hidden||pointerOutside||!e.relatedTarget||results.contains(e.relatedTarget))return;
     if(!box.contains(e.relatedTarget)||e.relatedTarget.matches('input'))close();
   });
   swap.onclick=()=>{
@@ -332,7 +345,7 @@ export function setupDirections(host,signal,onEdit){
   function render(shell){
     if(panels.has(shell))return panels.get(shell);
     const plan=plans.get(shell.dataset.world);
-    const view=panel(plan,onEdit);
+    const view=panel(shell,plan,onEdit);
     panels.set(shell,view);
     shell.querySelector('[data-atlas-sidebar-top]').after(view.box);
     shell.querySelector('.atlas-stage').append(view.quick);

@@ -42,6 +42,66 @@ function animateFlight(sprite, {path, columns}, pass) {
   return [sprite.animate({transform:travel}, timing), sprite.animate(frames, timing)];
 }
 
+const foreground = () => document.visibilityState === 'visible' && document.hasFocus();
+
+// Keep the deadline and the single visit across reloads in this tab. The
+// guide still works with storage blocked, with one visit per document.
+function scheduleGold(lifetime, purpleFlying) {
+  const key = 'persona:gold-flight:' + new URL('../', import.meta.url).pathname;
+  const read = () => { try { return sessionStorage.getItem(key); } catch { return null; } };
+  const write = value => { try { sessionStorage.setItem(key, value); } catch { /* private browsing */ } };
+  const saved = read();
+  if (saved === 'seen') return () => false;
+  const due = Number(saved) || Date.now() + 25 * 60_000;
+  write(String(due));
+  const controller = new AbortController();
+  const {signal} = controller;
+  let timer, loading, start, playback;
+  function finish() {
+    clearTimeout(timer);
+    controller.abort();
+    start = playback = null;
+  }
+  function update() {
+    if (signal.aborted) return;
+    clearTimeout(timer);
+    if (playback) return playback(foreground());
+    if (read() === 'seen') return finish(); // A different history entry ran it.
+    const remaining = due - Date.now();
+    if (remaining > 15_000) {
+      timer = setTimeout(update, remaining - 15_000);
+      return;
+    }
+    if (!foreground() || loading) return;
+    if (!start) {
+      loading = true;
+      import('./gold-flight.mjs').then(async ({prepareGold, playGold}) => {
+        if (signal.aborted) return;
+        const data = await prepareGold(signal);
+        if (signal.aborted) return;
+        start = () => playGold(data, signal, finish);
+        loading = false;
+        update();
+      }).catch(finish);
+      return;
+    }
+    if (remaining > 0) {
+      timer = setTimeout(update, remaining);
+      return;
+    }
+    if (!purpleFlying()) playback = start();
+    if (playback) {
+      write('seen');
+      start = null;
+    } else timer = setTimeout(update, 1000);
+  }
+  lifetime.addEventListener('abort', finish, {signal});
+  document.addEventListener('visibilitychange', update, {signal});
+  for (const event of ['focus','blur','pageshow']) window.addEventListener(event, update, {signal});
+  update();
+  return () => !signal.aborted && (playback || (Date.now() >= due - duration && Date.now() < due + 15_000));
+}
+
 export function scheduleFlutter(lifetime) {
   const reduce = matchMedia('(prefers-reduced-motion: reduce), (forced-colors: active)');
   if (lifetime.aborted || reduce.matches) return;
@@ -49,6 +109,7 @@ export function scheduleFlutter(lifetime) {
   const controller = new AbortController();
   const {signal} = controller;
   let loading = false, flight, stage, animations;
+  const goldDue = scheduleGold(signal, () => !!animations);
   // Count wall time from navigation. Background timers can fire late, so also
   // check the deadline on return, even if the timer hasn't fired yet.
   let timer, nextAt = 60_000, pass = 0;
@@ -81,7 +142,7 @@ export function scheduleFlutter(lifetime) {
       timer = setTimeout(update, Math.ceil(remaining));
       return;
     }
-    const visible = document.visibilityState === 'visible' && document.hasFocus();
+    const visible = foreground();
     if (animations) {
       for (const animation of animations) {
         if (!visible && animation.playState === 'running') animation.pause();
@@ -90,6 +151,10 @@ export function scheduleFlutter(lifetime) {
       return;
     }
     if (!visible || loading) return;
+    if (goldDue()) {
+      timer = setTimeout(update, 1000);
+      return;
+    }
     if (!flight) {
       loading = true;
       loadFlight(signal).then(data => {

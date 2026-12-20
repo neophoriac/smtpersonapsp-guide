@@ -61,7 +61,7 @@ function personaTile(p,skill,owner,equipped){
   }
   if(party.potentials[p.potential]){
     const potential=node('div');
-    potential.append(node('span','Hidden potential '),party.potentials[p.potential]);
+    potential.append(node('span','Hidden potential '),p.potential===16?skill(110):party.potentials[p.potential]);
     info.append(potential);
   }
   tile.append(info);

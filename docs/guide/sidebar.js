@@ -184,11 +184,12 @@ export function decorateSidebar(template,label,guide) {
   const tools=document.querySelector('#map-tools').content.cloneNode(true);
   tools.querySelector('.town small').textContent=label;
   mark.querySelector('.atlas-guide-link')?.remove();
-  mark.after(tools);
+  // Keep the artwork and its link together if a short map dock scrolls.
+  mark.append(tools);
   // Atlas moves its own shared project picker into this slot on each mount.
   const slot=root.querySelector('[data-atlas-sidebar-top]');
   slot.setAttribute('data-atlas-keep-selection','');
-  root.querySelector('.guide-tools').after(slot);
+  mark.after(slot);
   // Keep the original Atlas actions so mobile Filters can borrow them too.
   const tabs=root.querySelector('.atlas-sidebar-tabs');
   const toolbar=document.createElement('div');

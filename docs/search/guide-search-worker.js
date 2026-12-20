@@ -107,6 +107,7 @@ var AtlasSearchHelpers = (() => {
   return __toCommonJS(search_helpers_exports);
 })();
 
+const createGuideSearchIndex = (function(){
 // Static reference search: the index owns normalized copies and posting lists,
 // never guide visibility, progress, DOM nodes or the caller's authored records.
 function createGuideSearchIndex(source, relevance) {
@@ -188,6 +189,222 @@ function createGuideSearchIndex(source, relevance) {
 
 if (typeof module === 'object' && module.exports) module.exports = { createGuideSearchIndex };
 
+return (function personaIndex(base,contactSearch,fusionTools,recipeText){
+  return function createIndex(source,relevance){
+    const index=base(source.records,relevance);
+    const demons=Object.entries(source.slugs).map(([id,slug])=>({
+      slug,name:source.book.demons[id].name,search:contactSearch(source.book,id)
+    }));
+    const labels={opening:'Speaks first',contact:'During Contact',requests:'Requests',leads:'Requests'};
+    const lower=text=>text.toLowerCase().replace(/[‘’]/g,"'");
+    const sheets=new Map(source.records.filter(row=>row.demons)
+      .map(row=>[row.id,lower(row.demons).split(/\W+/)]));
+    const tools=fusionTools(source.recipes);
+    const recipes=source.recipes.personas.map(p=>({
+      name:p.name,slug:p.slug,totem:p.totem?.name,
+      rows:tools.recipes(p).map(row=>{
+        const text=recipeText(row,source.recipes);
+        return {match:lower(text),snippet:recipeText(row,source.recipes,' · ')};
+      })
+    }));
+    const size=index.size+demons.length+recipes.length;
+    function recipeMatches(term){
+      const results=[];
+      const words=term.split(/\s+/).filter(w=>w!=='+'&&w!=='·');
+      if(!words.length)return results;
+      for(const {name,slug,totem,rows} of recipes){
+        const title=lower(name+' '+(totem||'')).split(' ');
+        const terms=words.filter(w=>!title.includes(w));
+        if(!terms.length)continue;
+        const row=rows.find(r=>terms.every(t=>r.match.includes(t)));
+        if(!row)continue;
+        results.push({id:'recipe:'+slug,title:name+' › Fusion',kind:'Recipe',
+          href:'#personas/'+slug+'/fusion?recipe='+encodeURIComponent(terms.join(' ')),
+          snippet:row.snippet+(totem?' · '+totem:'')});
+      }
+      return results;
+    }
+    function query(value,limit=30,offset=0){
+      const input=value.trim().replace(/^[“"]|[”"]$/g,'').trim();
+      if(!input)return {total:0,items:[]};
+      const term=lower(input);
+      const titles=[],related=[],pages=[],maps=[],exchanges=[],mentions=[],pins=[],phrases=[];
+      const phrase=term.replace(/\s*·\s*/g,' ');
+      let results=index.query(input,index.size).items;
+      if(!results.length){
+        const words=input.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu)?.join(' ');
+        if(words&&words!==input)results=index.query(words,index.size).items;
+      }
+      // When looking up a demon, its personality sheet is more useful than
+      // dozens of skills and items that happen to list it among their sources.
+      const words=term.split(/\s+/);
+      for(const item of results){
+        const title=lower(item.title);
+        const map=item.id.startsWith('pin:');
+        if(item.id.startsWith('spoiler:'))item.snippet='Open this entry to see the matching character and description.';
+        if(map)(title===term?pins:maps).push(item);
+        else if(title===term||title.endsWith(' › '+term)||title.startsWith(term)||
+          (item.kind==='Demon'&&title.endsWith(' '+term)))titles.push(item);
+        else if(sheets.has(item.id)&&words.every(w=>title.includes(w)||sheets.get(item.id).some(name=>name.startsWith(w)))&&
+          words.some(w=>sheets.get(item.id).some(name=>name.startsWith(w))))related.push(item);
+        // A table row can read "Angel · Michael" even when someone types
+        // "Angel Michael". Keep that hit above a page with the words apart.
+        else if(phrase.includes(' ')&&lower(item.snippet).replace(/\s*·\s*/g,' ').includes(phrase))phrases.push(item);
+        else pages.push(item);
+      }
+      const suffix='?find='+encodeURIComponent(input);
+      for(const {slug,name,search} of demons){
+        const {hits,qualified,exact,phrase}=search.find(input);
+        if(!hits.length)continue;
+        const {group,snippet}=hits[0];
+        const at=snippet.length<=180?0:Math.max(0,lower(snippet).indexOf(term.replace(lower(name)+' ',''))-48);
+        const end=at+180;
+        const prominent=qualified||exact||(phrase&&term.includes(' '));
+        (prominent?exchanges:mentions).push({
+          id:'contact:'+slug,title:name+' › '+labels[group],
+          kind:hits.length===1?'Contact':'Contact · '+hits.length+' matches',
+          href:'#demons/'+slug+'/negotiation'+suffix,
+          snippet:(at?'…':'')+snippet.slice(at,end)+(snippet.length>end?'…':'')
+        });
+      }
+      // Prioritize names, quotes and qualified searches. Keep the first few
+      // walkthrough hits ahead of map pins with the same room name.
+      const all=titles.concat(related,exchanges,phrases,pages.slice(0,7),pins,mentions,pages.slice(7),recipeMatches(term),maps);
+      return {total:all.length,items:all.slice(offset,offset+limit)};
+    }
+    return {size,query};
+  };
+})(createGuideSearchIndex,function contactSearch(book,id){
+  const demon=book.demons[id];
+  const fill=text=>text.replaceAll('[demon]',demon.name).replaceAll('[order]',demon.order);
+  const fold=text=>text.normalize('NFKD').toLowerCase().replace(/\p{M}|['‘’]/gu,'')
+    .replace(/[^a-z0-9]+/g,' ').trim();
+  const name=fold(demon.name);
+  const moods=['Eager','Angry','Scared','Happy'];
+  const requests=['Yen','Life Stone','Gem','HP'];
+  const outcome=([g,n],gem=false)=>g===null?'No mood change':moods[g]+(gem&&n?' +75 / +50':' +'+n);
+  const rows=[];
+  function add(group,key,text,context='',choices='',answers=[]){
+    const prompt=fill(text);
+    const snippet=[prompt,fill(choices),context].filter(Boolean).join(' · ');
+    const spoken=[prompt,...answers].map(line=>fold(line)||line.normalize('NFKD'));
+    rows.push({group,key,prompt,snippet,match:fold(snippet),spoken});
+  }
+  for(const group of ['opening','contact']){
+    for(const key of demon[group]){
+      const q=book.questions[key];
+      const context=q.moon||book.actions[q.source[0]]+' · '+moods[q.source[1]]+
+        (q.conditional?' · Repeated reaction only':'');
+      const choices=q.answers.map(([label,g,n,request])=>
+        label+' '+outcome([g,n])+(request?' · Then a request':'')).join(' · ');
+      add(group,key,q.text,context,choices,q.answers.map(a=>fill(a[0])));
+    }
+  }
+  demon.requests.forEach((key,i)=>{
+    const r=book.requests[key];
+    const values=list=>[...new Set(list.map(o=>outcome(o,i===2)))].join(' or ');
+    add('requests',key,r.text,requests[i]+(i===2?' '+book.gems.join(' '):''),
+      'Give '+values([r.give])+' · Refuse '+values(r.refuse)+(r.short?' · Can’t pay '+values(r.short):''));
+  });
+  for(const key of demon.leads)add('leads',key,book.leads[key]);
+
+  function find(value){
+    const original=fold(value);
+    // A few of the actual replies consist entirely of dots.
+    if(!original){
+      const dots=value.trim().normalize('NFKD');
+      return {hits:/^\.{3,}$/.test(dots)?rows.filter(row=>row.spoken.includes(dots)):[],exact:true};
+    }
+    if(value.includes('%'))return {hits:[]};
+    let query=original;
+    // A name can qualify a quote even when the demon doesn't say its name.
+    if(query.startsWith(name+' '))query=query.slice(name.length+1);
+    else if(query.endsWith(' '+name))query=query.slice(0,-name.length-1);
+    const qualified=query!==original;
+    const scope=[['during contact','contact'],['when '+name+' speaks first','opening'],['requests','requests']]
+      .find(([prefix])=>query.startsWith(prefix+' '));
+    if(scope)query=query.slice(scope[0].length+1);
+    const terms=query.split(' ');
+    const exact=[],phrase=[],partial=[];
+    for(const row of rows){
+      if(scope&&scope[1]!==row.group&&!(scope[1]==='requests'&&row.group==='leads'))continue;
+      if(!terms.every(term=>row.match.includes(term)))continue;
+      if(row.spoken.includes(query))exact.push(row);
+      else if(row.spoken.some(line=>line.includes(query)))phrase.push(row);
+      else partial.push(row);
+    }
+    const hits=exact.concat(phrase,partial);
+    return {hits,qualified:qualified||!!scope,exact:!!exact.length,phrase:!!phrase.length};
+  }
+  return {find,fill,rows};
+},function fusionTools(data){
+  const F=data.fusion,byId=new Map(data.personas.map(p=>[p.id,p]));
+  const gated=new Set(F.roster);
+  const arcanaOf=(a,b)=>F.chart[a.raceId-1][b.raceId-1];
+  function result(a,b){
+    const A=arcanaOf(a,b);
+    if(!A)return 0;
+    const [first,count]=F.blocks[A-1],target=Math.floor((a.level+b.level)/2)+3;
+    let found=0;
+    for(let id=first+count-1;id>=first;id--){
+      if(gated.has(id))continue;
+      found=id;
+      if(byId.get(id).level>target)return id;
+    }
+    return found;
+  }
+  // The skill a card passes on (0xE4A78): the card demon's type orders the
+  // inheritable groups; the first listed skill the demon knows, the Persona
+  // lacks and accepts is the one.
+  function inherited(p,card){
+    const type=F.raceType[card.raceId-1];
+    for(const g of F.inherit.byType[type-1]){
+      const [start,count]=F.inherit.groups[g];
+      for(let k=start;k<start+count;k++){
+        const id=F.inherit.list[k];
+        if(!card.skills.includes(id)||p.skills.some(s=>s.id===id)||!p.accepts[F.skills[id].category])continue;
+        return id;
+      }
+    }
+    return 0;
+  }
+  const typePair=(a,b)=>F.typePair[4*(F.raceType[a.raceId-1]-1)+F.raceType[b.raceId-1]-1];
+  const orderPair=(a,b)=>F.orderPair[8*F.orderClass[a.raceId-1]+F.orderClass[b.raceId-1]];
+  // A Persona's recipes, then its gem routes: pairs that make another Persona of its arcana, which a gem moves
+  // onto this one. The card's skill is checked against this Persona, the final result (0xE4A78 after the shift).
+  function recipes(p){
+    const cards=F.cards,out=[];
+    const pair=p.totem?.pair,via=new Map(p.gems.map(r=>[r.from,r.names]));
+    for(let i=0;i<cards.length;i++)for(let j=i+1;j<cards.length;j++){
+      const a=cards[i],b=cards[j];
+      let gems=null;
+      if(pair){if(!(pair.includes(a.id)&&pair.includes(b.id)))continue;}
+      else if(p.totem){if(arcanaOf(a,b)!==p.arcanaId)continue;}
+      else{const id=result(a,b);if(id!==p.id){if(!via.has(id))continue;gems=via.get(id);}}
+      out.push({a,b,gems,type:typePair(a,b),order:orderPair(a,b),skills:[inherited(p,a),inherited(p,b)]});
+    }
+    return out.sort((x,y)=>x.a.level+x.b.level-(y.a.level+y.b.level)||x.a.level-y.a.level||x.a.id-y.a.id||x.b.id-y.b.id);
+  }
+  // Every plain fusion of one card with each other card, weakest result first.
+  function fusions(own){
+    const out=[];
+    for(const b of F.cards){
+      if(b.id===own.id)continue;
+      const id=result(own,b);
+      if(!id)continue;
+      const p=byId.get(id);
+      out.push({a:own,b,p,type:typePair(own,b),order:orderPair(own,b),skills:[inherited(p,own),inherited(p,b)]});
+    }
+    return out.sort((x,y)=>x.p.level-y.p.level||x.b.level-y.b.level||x.b.id-y.b.id);
+  }
+  return {recipes,fusions,byId};
+},function recipeText(row,data,separator=' '){
+  const {a,b,type,order,skills,gems}=row;
+  const labels=data.copy.page;
+  return [a.name,b.name,a.race,b.race,...(gems||[]),labels.typeLabels[type],
+    labels.orderLabels[order],...(order?skills.filter(Boolean).map(id=>data.fusion.skills[id].name):[])].join(separator);
+});
+})();
 // The worker owns the index and query CPU work. It has no DOM or save access.
 let guideSearchIndex;
 self.addEventListener('message', ({ data }) => {

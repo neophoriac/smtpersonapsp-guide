@@ -1,5 +1,6 @@
 // US PSP menus extracted by private-research/negotiation/contact-replies.cjs.
 // Fetch the shared lines only when someone opens a group or searches.
+import {contactSearch} from './contact-search.mjs';
 let book;
 function loadReplies(){
   return book??=fetch(new URL('contact-replies.json',import.meta.url)).then(response=>{
@@ -10,7 +11,6 @@ function loadReplies(){
 
 const moods=['Eager','Angry','Scared','Happy'];
 const requests=['Yen','Life Stone','Gem','HP'];
-const fold=s=>s.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
 const esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;');
 const mood=g=>'<span class="talk-mood m-'+moods[g].toLowerCase()+'">'+moods[g]+'</span>';
 
@@ -43,88 +43,96 @@ function requestCard(r,i,fill,gems){
     (i===3?'<p>The speaker keeps at least 1 HP. The demon with the least HP recovers the amount it asked for.</p>':'')+'</div>';
 }
 
-function entries(data,id){
-  const d=data.demons[id];
-  const fill=s=>s.replaceAll('[demon]',d.name).replaceAll('[order]',d.order);
-  const questions=keys=>keys.map(k=>{
-    const q=data.questions[k];
-    const action=q.source?data.actions[q.source[0]]:'';
-    const context=q.moon||esc(action)+' · '+mood(q.source[1])+(q.conditional?' · Repeated reaction only':'');
-    const words=[q.text,action,q.moon,...q.answers.map(a=>a[0])].join(' ');
-    return {match:fold(fill(words)),html:()=>questionCard(q,context,fill)};
-  });
-  return {
-    contact:questions(d.contact),opening:questions(d.opening),
-    requests:d.requests.map((k,i)=>{
-      const r=data.requests[k];
-      const match=fold(fill(requests[i]+' '+r.text+' '+(i===2?data.gems.join(' '):'')));
-      return {match,html:()=>requestCard(r,i,fill,data.gems)};
-    }),
-    leads:d.leads.map(k=>fill(data.leads[k]))
-  };
+function renderReply(row,data,finder,id){
+  const {group,key}=row;
+  if(group==='requests')return requestCard(data.requests[key],data.demons[id].requests.indexOf(key),finder.fill,data.gems);
+  const q=data.questions[key];
+  const context=q.moon||esc(data.actions[q.source[0]])+' · '+mood(q.source[1])+(q.conditional?' · Repeated reaction only':'');
+  return questionCard(q,context,finder.fill);
 }
 
-const ready=new WeakSet();
+const ready=new WeakMap();
 export function setupContactReplies(page,signal){
   const root=page.querySelector('[data-replies]');
-  if(!root||ready.has(root))return;
-  ready.add(root);
+  if(!root)return;
+  if(ready.has(root))return ready.get(root);
   const input=root.querySelector('input'),status=root.querySelector('[role=status]');
   const groups=[...root.querySelectorAll('details')];
-  let rows,loading=false,prior;
-  function show(group,list){
+  let data,finder,pending,prior,revision=0,fromSearch=false;
+  function show(group,list,leads=[]){
     const body=group.querySelector('div');
-    body.innerHTML=list.map(entry=>entry.html()).join('');
+    body.innerHTML=list.map(row=>renderReply(row,data,finder,root.dataset.replies)).join('');
     if(group.dataset.group==='requests'){
       body.insertAdjacentHTML('afterbegin','<p>When you see “or”, the game picks one result at random. “Can’t pay” applies if you agree but lack the money or Life Stone.</p>');
+      for(const row of leads.toReversed()){
+        const note=document.createElement('p');
+        note.textContent='“'+row.prompt+'” leads to a request. Check what the demon asks for next.';
+        body.prepend(note);
+      }
     }
   }
   function filter(){
-    const terms=fold(input.value).split(' ').filter(Boolean);
-    const matches=s=>terms.every(t=>s.includes(t));
-    if(terms.length&&!prior)prior=groups.filter(g=>g.open);
-    const lead=terms.length&&!rows.requests.some(r=>matches(r.match))&&rows.leads.find(s=>matches(fold(s)));
-    let count=0;
+    const query=input.value.trim();
+    const matches=query?finder.find(query).hits:finder.rows;
+    const leads=query?matches.filter(r=>r.group==='leads'):[];
+    if(query&&!prior)prior=groups.filter(g=>g.open);
+    let target;
     for(const group of groups){
       const key=group.dataset.group;
-      const list=key==='requests'&&lead?rows.requests:rows[key].filter(r=>matches(r.match));
-      count+=list.length;
+      const list=(key==='requests'&&leads.length?finder.rows:matches).filter(r=>r.group===key);
       group.hidden=!list.length;
       group.querySelector('summary span').textContent=list.length;
-      if(terms.length)group.open=!!list.length;
+      if(query)group.open=!!list.length;
       else if(prior)group.open=prior.includes(group);
       if(group.open){
-        show(group,list);
-        if(key==='requests'&&lead){
-          const note=document.createElement('p');
-          note.textContent='“'+lead+'” leads to a request. Check what the demon asks for next.';
-          group.querySelector('div').prepend(note);
-        }
-      }
-      else group.querySelector('div').replaceChildren();
+        show(group,list,leads);
+        if(matches[0]?.group===key)target=group.querySelector('.talk-question');
+        if(key==='requests'&&matches[0]?.group==='leads')target=group.querySelector('p');
+      }else group.querySelector('div').replaceChildren();
     }
-    if(!terms.length)prior=null;
-    status.textContent=!terms.length?'':!count?'No matches. Try a shorter phrase or a reply.':
-      count+(count===1?' match':' matches');
+    if(!query)prior=null;
+    status.textContent=!query?'':!matches.length?'No matches. Try a shorter phrase or a reply.':
+      matches.length+(matches.length===1?' match':' matches');
+    return target||input;
   }
   async function load(){
-    if(loading)return;
-    loading=true;
+    if(finder)return filter();
+    if(pending)return pending;
     status.textContent='Loading replies…';
-    try{
-      const data=await loadReplies();
+    pending=loadReplies().then(book=>{
       if(signal.aborted)return;
-      rows=entries(data,root.dataset.replies);
-      filter();
-    }catch{
+      data=book;
+      finder=contactSearch(data,root.dataset.replies);
+      return filter();
+    }).catch(()=>{
       status.textContent='Couldn’t load replies. Reopen a section or type again to retry.';
-    }finally{loading=false;}
+      return input;
+    }).finally(()=>{pending=null;});
+    return pending;
   }
-  input.addEventListener('input',()=>rows?filter():load(),{signal});
+  input.addEventListener('input',()=>{
+    revision++;
+    if(fromSearch){
+      fromSearch=false;
+      page.dispatchEvent(new CustomEvent('page-tab',{bubbles:true,detail:{key:'negotiation'}}));
+    }
+    load();
+  },{signal});
   for(const group of groups)group.addEventListener('toggle',()=>{
     if(!group.open)return;
-    if(!rows)load();
-    else if(!group.querySelector('div').childElementCount)show(group,rows[group.dataset.group]);
+    if(!finder)load();
+    else if(!group.querySelector('div').childElementCount)
+      show(group,finder.rows.filter(row=>row.group===group.dataset.group));
   },{signal});
+  async function open(query){
+    const current=++revision;
+    if(!query&&!fromSearch)return;
+    fromSearch=!!query;
+    input.value=query||'';
+    const target=await load();
+    if(query&&current===revision&&target&&!signal.aborted)return target;
+  }
+  ready.set(root,open);
   signal.addEventListener('abort',()=>ready.delete(root),{once:true});
+  return open;
 }
