@@ -1,6 +1,7 @@
 // Blender study C. Each tile is one frame at 60 fps, averaging 6.35 wingbeats/s.
 const tile = 216;
-const duration = 5000;
+const framesPerSecond = 60;
+const maxFlightMs = 5000;
 
 async function loadFlight(signal) {
   const image = new Image();
@@ -16,29 +17,62 @@ async function loadFlight(signal) {
   return {path, columns};
 }
 
-// Alternate sides on every pass. Three climbs give each arc a turn in
-// both directions, with the original Blender flight first.
-function animateFlight(sprite, {path, columns}, pass) {
-  const size = Math.max(54, Math.min(92, innerWidth * .062)) * 1.28;
-  const reverse = pass % 2 === 1;
-  const arc = pass % 3;
-  const start = path[0][1], end = path.at(-1)[1];
-  const travel = path.map(([x, y, scale, rise]) => {
-    // Reshape the recorded climb, preserving the small lifts on each wingbeat.
-    const t = (start - y) / (start - end);
-    if (arc === 1) y = .68 - .58 * t * (1.8 - .8 * t); // climb early
-    if (arc === 2) y = .94 - .69 * t * (.24 + .76 * t); // climb late
-    const s = size * scale / tile;
-    return `translate3d(${100*(reverse ? 1-x : x)}vw, calc(${100*y}dvh + ${-rise*size}px), 0) scale(${reverse ? -s : s}, ${s})`;
+// Alternate sides on every pass. Each of the three climbs runs both ways.
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const bearing = (a, b) => Math.atan2(a.y - b.y, b.x - a.x) * 180 / Math.PI;
+
+export function purpleCrossing(path, width, height, arc) {
+  const size = clamp(width * .062, 54, 92) * 1.28 * .9;
+  const margin = Math.max(size * .68, width * .09);
+  const distance = width + 2 * margin;
+  // Keep the original frame rate. A shorter crossing uses a continuous
+  // excerpt of the Blender flight at about 3.35 sprite widths per second.
+  const count = clamp(Math.round(framesPerSecond * distance / (size * 3.35)), 120, path.length);
+  const first = Math.round((path.length - count) * [.34, 0, .94][arc]);
+  const start = path[first], end = path[first + count - 1];
+  const middle = [.47, .36, .63][arc] * height;
+  const climb = Math.min(height * .75, distance * .425) * [1, .81, .87][arc];
+  const yStart = clamp(middle + climb / 2, climb + size * .45, height - size * .42);
+  const bend = [0, .58, -.58][arc];
+  const points = path.slice(first, first + count).map(([x, y, , rise], k) => {
+    const t = (start[1] - y) / (start[1] - end[1]);
+    const f = (x - start[0]) / (end[0] - start[0]);
+    const u = t + bend * t * (1 - t);
+    // Soften the steepest turns without changing the lift of each wingbeat.
+    const py = yStart - climb * (u * .79 + f * .21);
+    return {
+      i:first + k, x:-margin + distance * (f * .83 + k / (count - 1) * .17),
+      y:py, size, drawY:py - rise * size / .9
+    };
   });
-  const frames = path.map((_, i) => ({
+  // Compare the new heading with the original wide-screen path over roughly
+  // two strokes. The little rolls and forward pushes stay in the artwork.
+  const source = path.map(([x, y]) => ({x:x * 1.67, y}));
+  return points.map((point, k) => {
+    const lo = points[Math.max(0, k - 10)], hi = points[Math.min(count - 1, k + 10)];
+    const ref = bearing(source[lo.i], source[hi.i]);
+    return {...point, turn:(ref * .72 + 7.5 - bearing(lo, hi)) * .9};
+  });
+}
+
+function animateFlight(sprite, {path, columns}, pass) {
+  // Hold the launch dimensions for this pass so mobile browser bars
+  // appearing or disappearing cannot move the butterfly mid-stroke.
+  const width = innerWidth;
+  const route = purpleCrossing(path, width, innerHeight, pass % 3);
+  const reverse = pass % 2 === 1;
+  const travel = route.map(({x, drawY, size, turn}) => {
+    const s = size / tile;
+    return `translate3d(${reverse ? width-x : x}px, ${drawY}px, 0) scale(${reverse ? -s : s}, ${s}) rotate(${turn}deg)`;
+  });
+  const frames = route.map(({i}) => ({
     backgroundPosition: `${-tile*(i%columns)}px ${-tile*Math.floor(i/columns)}px`,
     easing: 'steps(1,end)'
   }));
   // Hold the final tile for its full frame. Only the flight path interpolates.
   travel.push(travel.at(-1));
   frames.push(frames.at(-1));
-  const timing = {duration, fill:'both'};
+  const timing = {duration:route.length * 1000 / framesPerSecond, fill:'both'};
   return [sprite.animate({transform:travel}, timing), sprite.animate(frames, timing)];
 }
 
@@ -99,7 +133,7 @@ function scheduleGold(lifetime, purpleFlying) {
   document.addEventListener('visibilitychange', update, {signal});
   for (const event of ['focus','blur','pageshow']) window.addEventListener(event, update, {signal});
   update();
-  return () => !signal.aborted && (playback || (Date.now() >= due - duration && Date.now() < due + 15_000));
+  return () => !signal.aborted && (playback || (Date.now() >= due - maxFlightMs && Date.now() < due + 15_000));
 }
 
 export function scheduleFlutter(lifetime) {
@@ -127,9 +161,13 @@ export function scheduleFlutter(lifetime) {
     clearFlight();
   }
   function scheduleNext() {
+    if (signal.aborted) return;
+    // A missed download should neither skip a path nor cancel the gold visit.
+    // Retry on the next ordinary interval, including after a network outage.
+    if (stage) pass++;
     clearFlight();
-    pass++;
-    // Schedule from landing so time away never queues multiple flights.
+    loading = false;
+    // Schedule from now so time away never queues multiple flights.
     nextAt = performance.now() + (5 + 5 * Math.random()) * 60_000;
     update();
   }
@@ -161,7 +199,7 @@ export function scheduleFlutter(lifetime) {
         flight = data;
         loading = false;
         update(); // Focus may have changed during decoding.
-      }).catch(finish);
+      }).catch(scheduleNext);
       return;
     }
     stage = document.createElement('div');
