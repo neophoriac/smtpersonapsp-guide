@@ -1,26 +1,14 @@
-// The Personas list page (#personas) and the recipe list on each Persona page
-// (#personas/<slug>). personas.cjs ships the toolbar, an empty list and the
-// rows with the fusion tables as JSON. This module owns the list's state
-// (view, sort, direction and each view's columns, kept in localStorage; the
-// filter and arcana last as long as the page) and draws the chosen view. The
-// Persona pages are static HTML; setupPersonaPage fills in their recipes, and
-// setupDemonFusion fills the Fusion list on a demon page from the same tables.
-// The markup reuses the Demons list's demon-* classes (demons.css).
+// Persona-specific list columns and cards. Profile recipes and demon fusion
+// lists below use the same game data.
 import {skillLink} from './skill-links.mjs';
-import {catalogProgress} from './compendium.mjs';
+import {setupCatalog,esc,fold,RESIST_RANK} from './catalog-list.mjs';
 import {guide} from '../guide/guide-root.js';
 import {fusionTools,recipeText} from './recipe-data.mjs';
 export {fusionTools};
 
-const KEY='persona:ulus10432:personas:v1';
-const lists=new WeakMap(),pages=new WeakSet();
-const fold=s=>s.normalize('NFKD').replace(/\p{M}/gu,'').replace(/[‘’]/g,"'").toLowerCase();
-const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const pages=new WeakSet();
 const number=n=>n.toLocaleString('en-US');
 const fill=(text,values)=>text.replace(/\{(\w+)\}/g,(m,k)=>values[k]??m);
-// Damage taken, most protective first: absorb, reflect, null, then the multipliers.
-const RESIST_RANK=[0,.25,.5,.75,1,1.25,1.5,1.75,2,2.5,-1,-2,-3,-4,-5,-6];
-const resistClass=code=>code===4?'normal':code===0?'null':code<4?'resist':code<10?'weak':code<13?'reflect':'absorb';
 const STATS=['st','vi','dx','ag','lu','ma','md'];
 
 let cached;
@@ -62,243 +50,28 @@ function columnSet(data){
   return new Map(cols.map(c=>[c.key,c]));
 }
 
-// Resistances view: fixed widths (rem) for every other column; the resistance
-// columns share what is left equally, never under MIN_RESIST, as on the Demons page.
-const WIDTHS={arcana:5.5,level:2.5,sp:3.5,type:5,subtype:5.5,st:2.75,vi:2.75,dx:2.75,ag:2.75,lu:2.75,ma:3.25,md:3.25,
-  st8:3.25,vi8:3.25,dx8:3.25,ag8:3.25,lu8:3.25,ma8:3.5,md8:3.5,how:9,totem:8,returns:9,refuses:12,skills:16};
-const NAME_WIDTH=10,MIN_RESIST=1.34375,MIN_AFFINITY=3,PAD_WIDTH=2.375;
-
 const DEFAULTS={
   table:['arcana','level','sp','st','vi','dx','ag','lu','ma','md','type','how'],
-  resist:['level',...Array.from({length:28},(_,i)=>'r'+i)],
+  resist:['arcana','level',...Array.from({length:28},(_,i)=>'r'+i)],
 };
 
-function loadPrefs(columns){
-  let saved={};
-  try{saved=JSON.parse(localStorage.getItem(KEY))||{};}catch{}
-  const keep=list=>Array.isArray(list)?list.filter(k=>columns.has(k)):undefined;
+function personaCatalog(){
+  const data=readData();
+  const {copy}=data;
+  const searchTerms=p=>[p.name,p.arcana,copy.types[p.type],p.subtype?copy.subtypes[p.subtype]:copy.normalType,p.returns,p.totem?.name,
+    ...p.skills.map(s=>s.name),...p.ways.map(w=>copy.how[w]),...p.gems.flatMap(r=>r.names),
+    ...p.affinity.flatMap((a,i)=>a?[copy.characters[data.characters[i]]]:[])];
+  const image=(p,small)=>small?
+    '<span class="persona-thumb"><img src="assets/personas/'+p.id+'-s.webp" width="64" height="96" alt="" loading="lazy" decoding="async"></span>':
+    '<img src="assets/personas/'+p.id+'.webp" width="96" height="144" alt="" loading="lazy" decoding="async">';
   return {
-    view:['table','resist','lineup'].includes(saved.view)?saved.view:'table',
-    sort:saved.sort==='arcana'||saved.sort==='name'||columns.has(saved.sort)?saved.sort:'arcana',
-    desc:saved.desc===true,
-    columns:{table:keep(saved.columns?.table)||[...DEFAULTS.table],resist:keep(saved.columns?.resist)||[...DEFAULTS.resist]},
+    items:data.personas,orders:data.arcana,orderKey:'arcana',copy,columns:columnSet(data),defaults:DEFAULTS,searchTerms,image,
   };
 }
 
 export function setupPersonas(page,signal,observeSlot){
-  if(lists.has(page))return;
-  const progress=catalogProgress(page,false);
-  const data=readData();
-  const {copy}=data,L=copy.labels;
-  const columns=columnSet(data);
-  const prefs=loadPrefs(columns);
-  const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(prefs));}catch{}};
-  const el={
-    input:page.querySelector('.demon-filter input'),arcana:page.querySelector('[data-persona-arcana]'),
-    sort:page.querySelector('[data-persona-sort]'),direction:page.querySelector('[data-persona-direction]'),
-    views:page.querySelector('.demon-views'),picker:page.querySelector('[data-persona-columns]'),
-    list:page.querySelector('[data-persona-list]'),empty:page.querySelector('.demon-empty'),
-    count:page.querySelector('.demon-count'),
-  };
-  const toggle=el.picker.querySelector('button'),panel=el.picker.querySelector('.demon-column-panel');
-  const baseSorts=Array.from(el.sort.options,o=>o.value);
-  const search=new Map(data.personas.map(p=>[p,fold([p.name,p.arcana,copy.types[p.type],p.subtype?copy.subtypes[p.subtype]:copy.normalType,p.returns,p.totem?.name,
-    ...p.skills.map(s=>s.name),...p.ways.map(w=>copy.how[w]),...p.gems.flatMap(r=>r.names),
-    ...p.affinity.flatMap((a,i)=>a?[copy.characters[data.characters[i]]]:[])].filter(Boolean).join(' '))]));
-  const order=new Map(data.personas.map((p,i)=>[p,i])); // arcana, then level
-
-  function rows(){
-    const words=fold(el.input.value.trim()).split(/\s+/).filter(Boolean);
-    const arcana=el.arcana.value;
-    const list=data.personas.filter(p=>progress.matches(p.id)&&(!arcana||p.arcana===arcana)&&words.every(w=>search.get(p).includes(w)));
-    const dir=prefs.desc?-1:1;
-    if(prefs.sort==='arcana')return prefs.desc?list.reverse():list;
-    const get=prefs.sort==='name'?p=>fold(p.name):columns.get(prefs.sort).sort;
-    return list.sort((a,b)=>{
-      const x=get(a),y=get(b);
-      const c=typeof x==='number'&&typeof y==='number'?x-y:String(x).localeCompare(String(y));
-      return c*dir||order.get(a)-order.get(b);
-    });
-  }
-  // Grouped by arcana only in arcana order; an arcana heading makes the Arcana column redundant.
-  const grouped=()=>prefs.sort==='arcana';
-  const visible=()=>prefs.columns[prefs.view].map(k=>columns.get(k)).filter(c=>c&&!(grouped()&&c.key==='arcana'));
-
-  function header(c){
-    const sorted=prefs.sort===(c?c.key:'name');
-    const label=c?c.label:copy.columns.name;
-    const cls=c?(c.kind==='text'?'':' class="'+(c.kind==='resist'?'r-head':'num')+'"'):' class="c-name"';
-    return '<th scope="col"'+cls+(sorted?' aria-sort="'+(prefs.desc?'descending':'ascending')+'"':'')+'>'+
-      '<button type="button" data-sort="'+(c?c.key:'name')+'"><span>'+esc(label)+'</span></button></th>';
-  }
-  function cell(c,p){
-    if(c.kind==='resist'){
-      const code=c.code(p),[short,,long]=copy.resist[code];
-      return '<td class="r r-'+resistClass(code)+'" data-tip="'+esc(long)+'">'+
-        (code===4?'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>':esc(short))+'</td>';
-    }
-    if(c.kind==='affinity'){
-      const a=c.code(p),[short,,long]=copy.affinity[a];
-      return '<td class="aff a'+a+'" data-tip="'+esc(long)+'">'+(a?esc(short):'<span aria-hidden="true">—</span><span class="sr-only">'+esc(long)+'</span>')+'</td>';
-    }
-    // The longer text columns wrap, so the table keeps to the Guide's width.
-    return '<td'+(c.kind==='num'?' class="num"':c.group==='more'?' class="c-wrap"':'')+'>'+c.cell(p)+'</td>';
-  }
-  const thumb=p=>'<img src="assets/personas/'+p.id+'-s.webp" width="64" height="96" alt="" loading="lazy" decoding="async">';
-  function table(list){
-    const cols=visible();
-    // A spacer column after a last resistance column holds its slanted header.
-    const pad=cols.at(-1)?.kind==='resist';
-    let open='<table class="demon-table persona-table">';
-    if(prefs.view==='resist'){
-      const width=c=>c.kind==='resist'?MIN_RESIST:c.kind==='affinity'?MIN_AFFINITY:WIDTHS[c.key];
-      const min=cols.reduce((sum,c)=>sum+width(c),NAME_WIDTH+(pad?PAD_WIDTH:0));
-      open='<table class="demon-table demon-matrix persona-table" style="min-width:'+min+'rem"><colgroup><col style="width:'+NAME_WIDTH+'rem">'+
-        cols.map(c=>c.kind==='resist'?'<col>':'<col style="width:'+width(c)+'rem">').join('')+
-        (pad?'<col style="width:'+PAD_WIDTH+'rem">':'')+'</colgroup>';
-    }
-    const spacer=tag=>pad?'<'+tag+' class="r-pad" aria-hidden="true"></'+tag+'>':'';
-    return '<div class="demon-scroll">'+open+'<thead><tr>'+header(null)+cols.map(header).join('')+spacer('th')+'</tr></thead><tbody>'+
-      list.map(p=>'<tr><th scope="row" class="c-name"><a href="#personas/'+p.slug+'"><span class="persona-thumb">'+thumb(p)+'</span>'+
-        '<span>'+esc(p.name)+progress.marks(p.id)+'</span></a></th>'+cols.map(c=>cell(c,p)).join('')+spacer('td')+'</tr>').join('')+'</tbody></table></div>';
-  }
-  // Cards stand in a row per arcana, as the fusion screen deals them.
-  function lineup(list){
-    const extra=prefs.sort!=='arcana'&&prefs.sort!=='name'&&prefs.sort!=='level'?columns.get(prefs.sort):null;
-    const value=p=>extra.kind==='resist'?esc(copy.resist[extra.code(p)][0]):extra.kind==='affinity'?esc(copy.affinity[extra.code(p)][0]):extra.cell(p);
-    return '<ul class="demon-lineup persona-lineup">'+list.map(p=>'<li><a href="#personas/'+p.slug+'">'+
-      '<img src="assets/personas/'+p.id+'.webp" width="96" height="144" alt="" loading="lazy" decoding="async">'+
-      '<span class="demon-lineup-name">'+esc(p.name)+'</span>'+
-      '<span class="demon-lineup-meta">'+esc(L.level.replace('{level}',p.level))+'</span>'+progress.marks(p.id)+
-      (extra?'<span class="demon-lineup-meta">'+esc(extra.label)+' '+value(p)+'</span>':'')+
-      '</a></li>').join('')+'</ul>';
-  }
-  const members=n=>(n===1?L.member:L.members).replace('{count}',n);
-
-  function draw(){
-    const list=rows();
-    const body=prefs.view==='lineup'?lineup:table;
-    if(grouped()){
-      const arcana=prefs.desc?[...data.arcana].reverse():data.arcana;
-      el.list.innerHTML=arcana.map(a=>{
-        const group=list.filter(p=>p.arcana===a);
-        return group.length?'<section class="demon-group"><h2>'+esc(a)+' <span class="demon-group-count">'+
-          esc(members(group.length))+'</span></h2>'+body(group)+'</section>':'';
-      }).join('');
-    }else el.list.innerHTML=list.length?'<section class="demon-group">'+body(list)+'</section>':'';
-    el.list.dataset.view=prefs.view;
-    el.empty.hidden=list.length>0;
-    el.count.textContent=list.length+' / '+data.personas.length;
-  }
-
-  function syncControls(){
-    if(!baseSorts.includes(prefs.sort)&&!el.sort.querySelector('[data-extra]')){
-      el.sort.insertAdjacentHTML('beforeend','<option data-extra></option>');
-    }
-    const extra=el.sort.querySelector('[data-extra]');
-    if(extra){
-      if(baseSorts.includes(prefs.sort))extra.remove();
-      else{extra.value=prefs.sort;extra.textContent=columns.get(prefs.sort).label;}
-    }
-    el.sort.value=prefs.sort;
-    const label=prefs.desc?L.descending:L.ascending;
-    el.direction.setAttribute('aria-label',label);
-    el.direction.dataset.tip=label;
-    el.direction.classList.toggle('is-up',!prefs.desc);
-    for(const radio of el.views.querySelectorAll('input'))radio.checked=radio.value===prefs.view;
-    // Columns apply to the table views only.
-    el.picker.hidden=prefs.view==='lineup';
-    if(el.picker.hidden)closePanel(false);
-    else if(!panel.hidden)fillPanel();
-  }
-
-  const same=(a,b)=>a.length===b.length&&a.every((k,i)=>k===b[i]);
-  function fillPanel(){
-    const chosen=new Set(prefs.columns[prefs.view]);
-    const groups=Object.entries(copy.groups).map(([group,title])=>{
-      const items=[...columns.values()].filter(c=>c.group===group);
-      return '<fieldset><legend>'+esc(title)+'</legend>'+items.map(c=>
-        '<label><input type="checkbox" value="'+c.key+'"'+(chosen.has(c.key)?' checked':'')+'><span>'+esc(c.label)+'</span></label>').join('')+
-        '</fieldset>';
-    }).join('');
-    panel.innerHTML='<div class="demon-panel-head"><strong>'+esc(L.columnsTitle)+'</strong>'+
-      '<button type="button" data-reset hidden>'+esc(L.reset)+'</button>'+
-      '<button type="button" data-close aria-label="'+esc(L.close)+'"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>'+
-      '<div class="demon-panel-groups">'+groups+'</div>';
-    showReset();
-  }
-  // Reset shows only when the view's columns differ from its defaults.
-  function showReset(){
-    panel.querySelector('[data-reset]').hidden=same(prefs.columns[prefs.view],DEFAULTS[prefs.view]);
-  }
-  function openPanel(){
-    fillPanel();
-    panel.hidden=false;
-    toggle.setAttribute('aria-expanded','true');
-    panel.querySelector('input')?.focus();
-  }
-  function closePanel(focus=true){
-    if(panel.hidden)return;
-    panel.hidden=true;
-    toggle.setAttribute('aria-expanded','false');
-    if(focus)toggle.focus();
-  }
-
-  function setSort(key,desc){
-    prefs.sort=key;
-    prefs.desc=desc;
-    save();syncControls();draw();
-  }
-  // Text columns sort A to Z first; numbers, affinity and resistances start from the top.
-  const startsDescending=c=>c?c.kind!=='text':false;
-  el.input.addEventListener('input',draw,{signal});
-  el.arcana.addEventListener('change',draw,{signal});
-  el.sort.addEventListener('change',()=>setSort(el.sort.value,startsDescending(columns.get(el.sort.value))),{signal});
-  el.direction.addEventListener('click',()=>setSort(prefs.sort,!prefs.desc),{signal});
-  el.views.addEventListener('change',event=>{
-    prefs.view=event.target.value;
-    save();syncControls();draw();
-  },{signal});
-  el.list.addEventListener('click',event=>{
-    const button=event.target.closest('[data-sort]');
-    if(!button)return;
-    const key=button.dataset.sort,c=columns.get(key);
-    const desc=prefs.sort===key?!prefs.desc:startsDescending(c);
-    setSort(key,desc);
-    el.list.querySelector('[data-sort="'+key+'"]')?.focus();
-  },{signal});
-  toggle.addEventListener('click',()=>panel.hidden?openPanel():closePanel(),{signal});
-  panel.addEventListener('change',event=>{
-    const box=event.target.closest('input[type=checkbox]');
-    if(!box)return;
-    // Keep the order of the definitions, whatever order the boxes were ticked in.
-    const chosen=new Set(prefs.columns[prefs.view]);
-    if(box.checked)chosen.add(box.value);else chosen.delete(box.value);
-    prefs.columns[prefs.view]=[...columns.keys()].filter(k=>chosen.has(k));
-    save();draw();showReset();
-  },{signal});
-  panel.addEventListener('click',event=>{
-    if(event.target.closest('[data-close]'))return closePanel();
-    if(event.target.closest('[data-reset]')){
-      prefs.columns[prefs.view]=[...DEFAULTS[prefs.view]];
-      save();draw();
-      const chosen=new Set(prefs.columns[prefs.view]);
-      for(const box of panel.querySelectorAll('input[type=checkbox]'))box.checked=chosen.has(box.value);
-      showReset();
-      // Reset hides itself, so focus moves to the first box.
-      panel.querySelector('input')?.focus();
-    }
-  },{signal});
-  el.picker.addEventListener('keydown',event=>{
-    if(event.key==='Escape'&&!panel.hidden){event.stopPropagation();closePanel();}
-  },{signal});
-
-  lists.set(page,{draw});
-  signal.addEventListener('abort',()=>lists.delete(page),{once:true});
-  syncControls();
-  progress.start(draw,observeSlot,signal);
+  setupCatalog(page,signal,observeSlot,personaCatalog);
 }
-
 
 const FIRST=40;
 // Sort keys of the fusion lists. rows arrive in the default order (sortBy,

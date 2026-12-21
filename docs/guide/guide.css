@@ -840,7 +840,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
 @media (width > 48rem) {
   .atlas-shell:not(.reading) .atlas-browse-brand,
   .atlas-shell .atlas-browse-utilities { row-gap:4px; }
-  .atlas-shell .directions summary { min-height:34px; }
+  .atlas-shell :is(.directions,.explore-map) summary { min-height:34px; }
   .atlas-shell .atlas-browse-brand + #atlas-map-panel { padding-top:0; }
   .atlas-shell .atlas-sidebar .atlas-layer-panel summary { min-block-size:2.25rem; }
 }
@@ -946,32 +946,43 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .atlas-project-landing .atlas-project-intro p { margin-top:1.1rem; font-size:clamp(1.5rem,8vw,2rem); gap:.7rem; }
 }
 /* Directions stays in the map dock. The article sidebar has its own layout. */
-.atlas-shell .directions {
+.atlas-shell :is(.directions,.explore-map) {
   color:var(--ink);font:normal .9375rem/1.35 var(--body-font);
   border-block:1px solid var(--hairline);min-width:0;
 }
-.directions summary {
+:is(.directions,.explore-map) summary {
   display:flex;align-items:center;gap:.55rem;min-height:42px;
   cursor:pointer;padding:4px;font-weight:700;list-style:none;
 }
-.directions summary::-webkit-details-marker {display:none}
-.directions summary span {
+:is(.directions,.explore-map) summary::-webkit-details-marker {display:none}
+:is(.directions,.explore-map) summary span {
   flex:1;text-align:right;color:var(--plum);font-size:.875rem;font-weight:400;
   white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-.directions summary::after {
+:is(.directions,.explore-map) summary::after {
   content:"";width:7px;height:7px;margin:0 6px 4px 0;border:solid currentColor;
   border-width:0 2px 2px 0;transform:rotate(45deg);
 }
-.directions[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
-.directions summary:hover,.directions summary svg {color:var(--plum)}
+:is(.directions,.explore-map)[open] summary::after {transform:rotate(225deg);margin-block:4px 0}
+:is(.directions,.explore-map) summary:is(:hover,:focus-visible),:is(.directions,.explore-map) summary svg {color:var(--plum)}
+.atlas-shell .explore-map {border-block-start:0}
+.explore-body {padding:0 4px 9px;overflow-wrap:anywhere}
+.explore-body label,.explore-current {display:flex;align-items:center;gap:.55rem;min-height:40px}
+.explore-current {justify-content:space-between;flex-wrap:wrap;gap:0 .5rem}
+.explore-body label {cursor:pointer;font-weight:700}
+.explore-body input {width:18px;height:18px;flex:none;margin:0;accent-color:var(--plum)}
+.explore-body p {color:var(--soft);font-size:.875rem;line-height:1.45;margin:.2rem 0 0}
+.explore-body a {font-weight:700;color:var(--plum);text-decoration:underline;text-underline-offset:.18em}
+.explore-current a {display:inline-flex;align-items:center;min-height:40px}
+.explore-map :focus-visible {outline:2px solid var(--plum);outline-offset:2px}
+.explore-map summary:focus-visible {outline-offset:-2px}
 /* Let the dock scroll the full route, including Show on map and Clear.
    Only the list of matching destinations needs its own scroll area. */
 .dir-body {padding:2px 4px 8px}
 .dir-fields {display:grid;grid-template-columns:minmax(0,1fr) 38px;gap:6px;align-items:center}
 .dir-row {display:grid;grid-template-columns:2.5rem minmax(0,1fr);align-items:center;font-size:.875rem}
 .dir-input {position:relative;min-width:0}
-.directions :is(input,select) {
+.directions :is(input,select),.explore-body select {
   min-width:0;width:100%;height:39px;padding:0 .5rem;background:var(--field);color:var(--ink);
   font:1rem var(--body-font);border:1px solid var(--edge);border-radius:8px;text-overflow:ellipsis;
 }
@@ -1055,7 +1066,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .dir-tools label:not([hidden]) {flex-basis:100%}
 }
 @media (pointer:coarse) {
-  #map-view .directions :is(input,select,button) {min-height:44px}
+  #map-view .directions :is(input,select,button),.explore-map :is(summary,label,select,.explore-current a) {min-height:44px}
   #map-view .directions input {padding-inline-end:46px}
   #map-view .dir-input .dir-remove {inset-block:0;width:44px}
   .dir-fields {grid-template-columns:minmax(0,1fr) 44px}

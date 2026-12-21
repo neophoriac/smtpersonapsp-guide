@@ -321,6 +321,9 @@ export async function decodePersonaSave(bytes){
   const {stock,...items}=inventoryProof(bag,members,storedPersonas,flag,chest);
   return {
     fusion,formations:battleFormations(data),
+    // Keep only the numbered slot's automap range. One 24-bit row per
+    // three bytes, with the leftmost square in the most significant bit.
+    exploration:btoa(String.fromCharCode(...data.subarray(0x16a4,0x4044))),
     storedPersonas,stockTraces:stockTraces(data,party),
     inventory:Object.fromEntries([...bag].filter(([id,count])=>id<=386&&count)),
     encounters:Array.from({length:152},(_,i)=>hasBit(knowledge,i+1)),

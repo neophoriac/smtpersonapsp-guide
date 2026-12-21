@@ -7440,6 +7440,25 @@ function prepareAtlasRouteAppearance(routes) {
 }
 
 // scene-static-geometry.js
+function prepareAreaShading(groups, toAreaWorld, toLngLat) {
+  if (!Array.isArray(groups)) return;
+  const features = [];
+  for (const group of groups) {
+    const { area: area2, rectangles, color: color2 = "#111121", opacity = 0.65 } = group ?? {};
+    if (typeof area2 !== "string" || !Array.isArray(rectangles) || typeof color2 !== "string" || !/^#[a-f0-9]{6}$/i.test(color2) || !Number.isFinite(opacity) || opacity < 0 || opacity > 1) return;
+    const project = (x, y) => toLngLat(toAreaWorld(area2, [x, y]));
+    for (const rect of rectangles) {
+      if (!Array.isArray(rect) || rect.length !== 4 || !rect.every((v) => Number.isFinite(v) && v >= 0 && v <= 1) || !(rect[0] < rect[2] && rect[1] < rect[3])) return;
+      const [l, t, r, b] = rect;
+      const first = project(l, t);
+      features.push(atlasSceneFeature("shade:" + features.length, {
+        type: "Polygon",
+        coordinates: [[first, project(r, t), project(r, b), project(l, b), first]]
+      }, { color: color2, opacity }));
+    }
+  }
+  return features;
+}
 function atlasPanelStyle({ fillColor = "#303a33", fillOpacity, strokeColor = "#647268", titleColor = "#fcf3dd" } = {}) {
   return { fillColor, strokeColor, titleColor, ...fillOpacity !== void 0 && { fillOpacity } };
 }
@@ -28792,7 +28811,19 @@ async function createAtlasCanvasRenderer(options) {
     return control;
   }
   try {
-    let publishRoutes = function() {
+    let publishShading = function() {
+      const id = "atlas-area-shading";
+      if (map.getSource(id)) sources.set(id, shading);
+      else if (shading.length) sources.add(id, shading, { tolerance: 0 });
+      if (shading.length && !map.getLayer(id)) {
+        const before2 = map.getStyle().layers.find((layer) => layer.source === "atlas-geometry")?.id;
+        map.addLayer({ id, source: id, type: "fill", paint: {
+          "fill-antialias": false,
+          "fill-color": ["get", "color"],
+          "fill-opacity": ["get", "opacity"]
+        } }, before2 ?? "atlas-travel-routes");
+      }
+    }, publishRoutes = function() {
       for (const id of ["atlas-travel-alt-casing", "atlas-travel-casing"]) {
         if (routeGeometry.alternativeSegments) picking.registerLayer(id);
         else picking.forgetLayer(id);
@@ -29077,6 +29108,7 @@ async function createAtlasCanvasRenderer(options) {
     const captions = await geometryScene.beginCaptions();
     if (!geometryScene.adoptCaptions(captions)) throw abortError2();
     geometryScene.installNormal();
+    let shading = [];
     let { features: routeFeatures, routeGeometry, appearance: routeAppearance } = prepareAtlasTravelRoutes(scene.routes, localWorld, worldToLngLat);
     addSource("atlas-routes", routeFeatures, { tolerance: 0 });
     const routeLineColor = (fallback) => routeAppearance?.lineColor ? ["coalesce", ["get", "routeLineColor"], fallback] : fallback;
@@ -29282,6 +29314,7 @@ async function createAtlasCanvasRenderer(options) {
     }
     restoreScene = () => {
       sources.invalidateSignatures();
+      publishShading();
       publishRoutes();
       if (rasterLayer?.kind === "native-raster") rasterLayer.restore?.();
       else if (!map.getLayer(rasterLayer?.id)) mountRaster();
@@ -29440,6 +29473,14 @@ async function createAtlasCanvasRenderer(options) {
           throw new TypeError("Expected an increasing route scale range.");
         }
         markerScene.setRouteReveal(reveal, contextLost);
+        return control;
+      },
+      setAreaShading(groups) {
+        if (destroyed || signal?.aborted) return control;
+        const next = prepareAreaShading(groups, localWorld, worldToLngLat);
+        if (!next) throw new TypeError("Invalid Atlas area shading.");
+        shading = next;
+        if (!contextLost) publishShading();
         return control;
       },
       setTravelRoutes(routes, options2) {
@@ -41359,6 +41400,15 @@ function mountAtlasView(root, {
     }
     hoverLabels.show(record, preview);
   }
+  const deliveredShading = /* @__PURE__ */ new WeakMap();
+  function publishShading() {
+    const renderer = rendererHost?.activeRenderer;
+    if (viewSignal.aborted || !renderer) return;
+    const groups = adapter.areaShading.current();
+    if (deliveredShading.get(renderer) === groups) return;
+    renderer.setAreaShading(groups);
+    deliveredShading.set(renderer, groups);
+  }
   const deliveredRoutes = /* @__PURE__ */ new WeakMap();
   function publishTravelRoutes() {
     const renderer = rendererHost?.activeRenderer;
@@ -41378,6 +41428,7 @@ function mountAtlasView(root, {
     deliveredRoutes.set(renderer, { routes, alternative });
   }
   function renderCanvasScene() {
+    if (adapter.areaShading && !deliveredShading.has(rendererHost.activeRenderer)) publishShading();
     if (adapter.travelRoutes) publishTravelRoutes();
     if (markers.placesDirty) {
       const places2 = markers.preparePlaces({
@@ -42095,6 +42146,7 @@ function mountAtlasView(root, {
     userPinPanel?.render();
   }
   updateLayers(false);
+  adapter.areaShading?.subscribe(publishShading, viewSignal);
   adapter.travelRoutes?.subscribe((request) => {
     if (viewSignal.aborted) return;
     travelReveal.cancel();

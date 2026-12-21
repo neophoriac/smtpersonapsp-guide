@@ -16,6 +16,7 @@ import {setupStats} from '../reference/stats-calc.js';
 import {setupPersonas,setupPersonaPage,setupDemonFusion} from '../compendium/personas.js';
 import {setupConversations} from '../atlas/conversations.js';
 import {setupDirections} from '../atlas/directions.mjs';
+import {setupExploration} from '../atlas/exploration.mjs';
 import {setupTracker} from '../tracker/tracker.mjs';
 import {openPartyMember} from '../party/party.mjs';
 import {setupReach} from '../party/formations.mjs';
@@ -127,16 +128,19 @@ const directions=setupDirections(host,lifetime.signal,()=>{
   history.replaceState(history.state,'',lastMap);
   host.querySelector('.town').href=lastMap;
 });
+let mapLifetime,mapController;
+const exploration=setupExploration(host,lifetime.signal,tracker.observeSlot,!guide,(map,area)=>{
+  mapController?.open({map,area});
+});
 const adapters=Object.fromEntries([...state.maps.keys()].map(id=>[id,{
-  ...tracker.adapter(id),travelRoutes:directions.adapter(id)
+  ...tracker.adapter(id),travelRoutes:directions.adapter(id),areaShading:exploration.adapter(id)
 }]));
-let mapLifetime;
 
 function mountMap() {
   unmountMap();
   mapLifetime=new AbortController();
   const signal=mapLifetime.signal;
-  mountAtlasProject(project,{signal,state,adapters,urlNavigation:true});
+  mapController=mountAtlasProject(project,{signal,state,adapters,urlNavigation:true});
   // Registered after the project's own listeners, so these run once Atlas has
   // routed the new address or handled the click.
   window.addEventListener('hashchange',mapRouted,{signal});
@@ -145,6 +149,7 @@ function mountMap() {
 function unmountMap() {
   mapLifetime?.abort();
   mapLifetime=undefined;
+  mapController=undefined;
 }
 lifetime.signal.addEventListener('abort',unmountMap,{once:true});
 const mapWorld=()=>new URLSearchParams(lastMap.slice(1)).get('map')||'mikage';
@@ -369,6 +374,7 @@ function showMapShell() {
   updateSidebar(shell,undefined,lastMap);
   const planner=directions.render(shell);
   const params=new URLSearchParams(lastMap.slice(1));
+  exploration.render(shell,activeLinks.get(shell)??{area:params.get('area'),place:params.get('pin')});
   if(params.get('map')===id&&params.has('from')&&params.has('to')){
     planner.follow(params.get('from'),params.get('to'),params.get('roads'),lastMap);
   }
@@ -481,6 +487,7 @@ window.addEventListener('hashchange',event=>{
 // Keep area titles and return links away from the centre of the artwork.
 host.addEventListener('atlas-selection-change',({target:shell,detail:{link}})=>{
   activeLinks.set(shell,link);
+  exploration.select(shell,link);
   const area=link?.area || (link?.location?.startsWith('area:') && link.location.slice(5));
   if(link?.place)queueMicrotask(()=>{
     if(activeLinks.get(shell)===link){

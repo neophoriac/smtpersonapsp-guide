@@ -9,7 +9,8 @@
 
 /* Affinity: High reads in the accent, Can't use recedes. */
 .persona-table td.aff { text-align:center; font-size:.875rem; }
-.persona-table td.a0 { color:var(--edge); }
+.persona-table thead th.aff button { justify-content:center; }
+.persona-table td.a0 { color:var(--soft); }
 .persona-table td.a1 { color:var(--soft); }
 .persona-table td.a3 { color:var(--plum); font-weight:650; }
 .persona-thumb { display:grid; place-items:center; width:1.75rem; height:2.625rem; flex:none; }
@@ -28,7 +29,6 @@
 #guide .persona-aside { color:var(--soft); font-size:.9375rem; margin-top:.5rem; }
 #guide .persona-gems { margin:.5rem 0 0; }
 #guide .persona-gems li { border:0; padding:.15rem 0; }
-.persona-table td.c-wrap { white-space:normal; min-width:7.5rem; line-height:1.3; }
 .persona-ranks { margin-top:.5rem; width:fit-content; max-width:100%; }
 .persona-ranks .demon-table { width:auto; min-width:min(100%,32rem); }
 .persona-ranks .demon-table :is(th,td) { padding:.35rem .75rem; }

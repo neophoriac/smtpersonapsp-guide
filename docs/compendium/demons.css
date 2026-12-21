@@ -58,8 +58,8 @@
   font:inherit; font-weight:400; width:100%; min-width:0; min-height:2.75rem;
   padding:.5rem .75rem; background:var(--nav); color:var(--ink); border:1px solid var(--edge); border-radius:8px;
 }
-.demon-sort { display:flex; align-items:end; gap:.375rem; flex:1 1 13rem; }
-.demon-sort label { flex:1; }
+.demon-sort { display:flex; align-items:end; gap:.375rem; flex:1 1 13rem; min-width:0; }
+.demon-sort label { flex:1; grid-template-columns:minmax(0,1fr); }
 .demon-tools button, .demon-views label {
   font:inherit; color:var(--ink); background:var(--nav); border:1px solid var(--edge); border-radius:8px; min-height:2.75rem;
 }
@@ -87,15 +87,15 @@
 .demon-column-panel {
   order:1; flex:1 1 100%; min-width:0; padding:.75rem 1rem 1rem; background:var(--nav); border:1px solid var(--edge); border-radius:12px;
 }
-.demon-panel-head { display:flex; align-items:center; gap:.5rem; margin-bottom:.5rem; }
+.demon-panel-head { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem; margin-bottom:.5rem; }
 .demon-panel-head strong { margin-right:auto; }
 .demon-panel-head button { min-height:2.25rem; padding:0 .75rem; cursor:pointer; color:var(--plum); background:transparent; border:1px solid var(--hairline); border-radius:8px; }
 .demon-panel-head [data-close] { display:grid; place-items:center; width:2.25rem; padding:0; color:var(--soft); }
 .demon-panel-groups { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(17rem,100%),1fr)); gap:.25rem 2rem; }
-.demon-panel-groups fieldset { border:0; padding:0; margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .75rem; align-content:start; }
+.demon-panel-groups fieldset { border:0; padding:0; margin:0; min-width:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 .75rem; align-content:start; }
 .demon-panel-groups legend { font-weight:650; color:var(--soft); font-size:.875rem; padding:.5rem 0 .25rem; }
-.demon-panel-groups label { display:flex; align-items:center; gap:.5rem; min-height:1.875rem; cursor:pointer; white-space:nowrap; }
-.demon-panel-groups input { accent-color:var(--plum); width:1.05rem; height:1.05rem; margin:0; }
+.demon-panel-groups label { display:flex; align-items:center; gap:.5rem; min-height:2rem; cursor:pointer; line-height:1.25; overflow-wrap:anywhere; }
+.demon-panel-groups input { accent-color:var(--plum); width:1.05rem; height:1.05rem; margin:0; flex:none; }
 
 /* Lists */
 .demon-empty { margin-top:1.5rem; color:var(--soft); }
@@ -103,6 +103,18 @@
 #guide .demon-group h2 { font:400 1.65rem/1.3 var(--display-font); margin:0 0 .75rem; }
 .demon-group-count { font:400 .9375rem var(--body-font); color:var(--soft); margin-left:.35rem; }
 .demon-scroll { overflow-x:auto; border:1px solid var(--hairline); border-radius:10px; }
+.demon-list .demon-scroll { position:relative; --name-width:10.5rem; scroll-padding-inline-start:var(--name-width); }
+.demon-list[data-view=resist] .demon-scroll { --name-width:8rem; }
+.demon-list .c-name { width:var(--name-width); }
+.demon-list .c-name a { width:calc(var(--name-width) - 1rem); }
+.demon-list .c-name a > span:last-child { min-width:0; white-space:normal; line-height:1.25; overflow-wrap:anywhere; }
+.demon-list td.c-wrap { white-space:normal; min-width:7.5rem; max-width:22rem; line-height:1.35; overflow-wrap:anywhere; }
+.demon-browser:not(.persona-browser) .demon-list td.c-wrap:not(.c-drop) { min-width:12rem; }
+.demon-list td.c-drop { min-width:6.25rem; }
+.demon-list .c-order { min-width:4.875rem; }
+.persona-table .c-order { min-width:6.75rem; }
+.demon-list thead th:not(.r-head) button { min-width:max-content; }
+.demon-list thead button:focus-visible { outline:2px solid var(--plum); outline-offset:-2px; }
 .demon-table { border-collapse:separate; border-spacing:0; width:100%; font-size:.9375rem; }
 .demon-table :is(th,td) { padding:.4rem .5rem; border-bottom:1px solid var(--hairline); white-space:nowrap; }
 .demon-table tbody tr:last-child > * { border-bottom:0; }
@@ -128,13 +140,14 @@
    (.r-pad) holds the overhang of the last one. */
 .demon-table thead tr:has(> .r-head) { background:var(--nav); }
 .demon-table thead th:is(.r-head,.r-pad) { background:transparent; }
-.demon-table thead th.r-head { height:6.75rem; overflow:visible; }
+.demon-table thead th.r-head { height:7.5rem; overflow:visible; }
 .demon-table thead th.r-head button { position:absolute; left:50%; bottom:.4rem; width:max-content; min-height:0; align-items:center;
-  padding:.1rem .35rem; font-size:.8125rem; line-height:1.25; border-radius:4px; transform-origin:0 50%; transform:rotate(-60deg); }
+  padding:.05rem .25rem; font-size:.8125rem; line-height:1.25; border-radius:4px; transform-origin:0 50%; transform:rotate(-60deg); }
 /* The slanted headings turn their arrow back upright (the button leans -60°). */
 .demon-table thead th.r-head[aria-sort] button::after { width:.875em; height:.875em; margin:0 0 0 .2em; align-self:center; transform:rotate(60deg); }
 .demon-table thead th.r-head[aria-sort=ascending] button::after { transform:rotate(240deg); }
-.demon-table .r-pad { width:2.375rem; padding:0; }
+.demon-table .r-pad { width:2.5rem; min-width:2.5rem; padding:0; }
+.demon-table .r-pad-wide { width:3.5rem; min-width:3.5rem; }
 .demon-table td.num { text-align:end; }
 .demon-table tbody tr:hover > * { background:var(--tint); }
 .demon-table .c-name { position:sticky; left:0; z-index:1; background:var(--field); text-align:start; }
@@ -150,16 +163,19 @@
 .demon-table td.r-normal { color:var(--edge); }
 .demon-table tbody tr:hover td.r:not(.r-normal) { box-shadow:inset 0 0 0 2px var(--tint); }
 
-/* Resistances view: the colgroup fixes every column but the resistances,
-   which share the rest; compact labels keep each one narrow. */
-.demon-matrix { table-layout:fixed; }
-.demon-matrix :is(th,td) { overflow:hidden; text-overflow:ellipsis; }
+/* Size optional columns from their actual content, including the sort arrow.
+   The diagonal headings share the space left after readable names and stats. */
+.demon-matrix:has(.r-head) thead th:not(.r-head,.c-name,.r-pad) { width:1px; }
+.demon-matrix thead th.r-head { min-width:1.34375rem; }
+.demon-matrix .c-order { min-width:4.25rem; }
+.persona-table.demon-matrix .c-order { min-width:6.125rem; }
 .demon-matrix tbody :is(th,td):not(.r) { padding-inline:.4rem; }
 .demon-matrix .c-name a { gap:.4rem; font-size:.875rem; }
-.demon-matrix .c-name a span:last-child { white-space:normal; line-height:1.15; overflow-wrap:break-word; hyphens:auto; }
 .demon-matrix .demon-thumb { width:2rem; height:2rem; }
-.demon-matrix thead th button { padding-inline:.4rem; }
-.demon-matrix thead th.num button { padding-inline:.25rem; }
+.demon-table.demon-matrix thead th:not(.r-head) button { padding-inline:.375rem; font-size:.875rem; }
+.demon-table.demon-matrix thead th.num button { padding-inline:.25rem; }
+.demon-table.demon-matrix thead th.num[aria-sort] button::after { width:.85em; margin-left:.1em; }
+.demon-matrix tbody td:not(.num,.r,.aff,.c-wrap) { font-size:.875rem; }
 .demon-table.demon-matrix td.r { padding:.3rem 0; font:650 .6875rem/1.2 "Source Sans 3",sans-serif; letter-spacing:-.02em; text-overflow:clip; }
 .demon-table.demon-matrix td.r:not(.r-normal) { box-shadow:inset 0 0 0 1.5px var(--field); }
 .demon-table.demon-matrix tbody tr:hover td.r:not(.r-normal) { box-shadow:inset 0 0 0 1.5px var(--tint); }
@@ -169,9 +185,12 @@
    instead of lifting its sprite off the shelf. */
 .demon-lineup { list-style:none; margin:0; padding:0 .125rem; display:flex; flex-wrap:wrap; align-items:baseline; gap:.375rem;
   min-height:7.5rem; border-bottom:2px solid var(--hairline); }
-.demon-lineup li { width:max(5.5rem,calc(var(--w) + .5rem)); }
-#guide .demon-lineup a { display:grid; justify-items:center; gap:.25rem; padding:.375rem .25rem; border-radius:10px 10px 0 0;
+.demon-lineup li { width:max(6.75rem,calc(var(--w) + .5rem)); text-align:center; overflow-wrap:anywhere; }
+#guide .demon-lineup li > a { display:grid; justify-items:center; gap:.25rem; padding:.375rem .25rem; border-radius:10px 10px 0 0;
   text-align:center; text-decoration:none; color:var(--ink); }
+.demon-lineup li > .demon-lineup-meta { display:block; padding:0 .25rem .5rem; font-size:.875rem; line-height:1.35; }
+.demon-lineup:is([data-detail=skills],[data-detail=refuses],[data-detail=traits],[data-detail=how]) li { width:10rem; }
+.demon-lineup[data-detail=places] li { width:min(18rem,100%); }
 .demon-lineup a:hover { background:var(--selected); }
 .demon-lineup a:focus-visible { background:var(--selected); outline:2px solid var(--plum); outline-offset:-2px; }
 .demon-lineup img { image-rendering:pixelated; }
@@ -268,6 +287,12 @@
 :is(.boss-weak,.boss-waves) dd { margin:0; }
 .boss-weak dt { color:var(--r-ink); background:var(--r-bg); font-size:.9rem; font-weight:700; padding:.1rem .25rem; text-align:center; border-radius:6px; }
 .boss-waves dt { font-weight:650; }
+:is(.boss-effects,.demon-effects) { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(21rem,100%),1fr)); gap:.8rem 2rem;
+  margin:0 0 1rem; padding-bottom:1rem; border-bottom:1px solid var(--hairline); }
+:is(.boss-effects,.demon-effects) dt { font-weight:650; }
+:is(.boss-effects,.demon-effects) dd { margin:.2rem 0 0; max-width:65ch; text-wrap:pretty; font-variant-numeric:tabular-nums; }
+:is(.boss-effects,.demon-effects) .skill-link { white-space:nowrap; }
+#guide .boss-effects + p { max-width:100%; text-wrap:pretty; margin-bottom:.75rem; }
 .boss-page .demon-tiles { grid-template-columns:repeat(auto-fit,minmax(min(9rem,100%),1fr)); }
 .boss-page .demon-resists { grid-template-columns:repeat(auto-fill,minmax(min(11.25rem,100%),1fr)); }
 #guide .boss-page .demon-bars { margin:1.15rem 0 0; padding:0; max-width:40rem; }
@@ -308,14 +333,55 @@
   .demon-sort { flex-basis:100%; }
   .demon-views { flex:1 1 100%; }
   .demon-segments { width:100%; }
-  .demon-views label { flex:1; justify-content:center; padding:0 .5rem; }
+  .demon-views label { flex:1 1 auto; justify-content:center; padding:0 .5rem; }
   .demon-count { min-width:0; }
   .demon-column-panel { padding:.75rem; }
   #guide .demon-group h2 { font-size:1.4rem; }
-  .demon-table .c-name a span:last-child { max-width:8.5rem; overflow:hidden; text-overflow:ellipsis; }
   .demon-head { grid-template-columns:1fr; }
   .demon-portrait { max-width:12rem; width:100%; margin-inline:auto; }
   .demon-personality { grid-template-columns:1fr; }
+}
+@container (width < 55rem) {
+  .demon-list[data-view=table] .demon-scroll { --name-width:9rem; }
+  .demon-list[data-view=table] :is(td:not(.r,.r-pad), th:not(.r-head) button) { padding-inline:.35rem; }
+  .demon-list[data-view=table] .c-name a { gap:.4rem; }
+}
+@container (width < 32rem) {
+  .demon-list[data-view=table] .demon-scroll,
+  .demon-list .demon-scroll { --name-width:8.5rem; }
+  .demon-list .c-name a { font-size:.875rem; gap:.4rem; }
+  .demon-list .demon-thumb { width:2rem; height:2rem; }
+  .demon-panel-groups label { min-height:2.5rem; }
+}
+@container (width < 25rem) {
+  .demon-panel-head [data-reset] { order:1; flex-basis:100%; }
+  .demon-list[data-view=table] .demon-table { font-size:.875rem; }
+  .demon-list[data-view=table] .persona-table .c-order { min-width:6.125rem; }
+}
+@container (width < 20rem) {
+  .demon-views label { padding-inline:.25rem; }
+}
+/* Keep the first four fields together on small phones. */
+@container (16rem <= width < 20rem) {
+  .demon-list[data-view=table] .demon-scroll { --name-width:7.75rem; margin-inline:-.5rem; }
+  .demon-list[data-view=table] .demon-thumb { width:1.75rem; }
+  .demon-list[data-view=table] .demon-table:not(.persona-table) .c-order { min-width:4.375rem; }
+  .demon-list .persona-table button[data-sort=sp] span { white-space:normal; width:min-content; line-height:1.15; }
+}
+@container (width < 16rem) {
+  .demon-list .demon-scroll { scroll-padding-inline-start:0; }
+  .demon-list .demon-table .c-name { position:static; }
+  .demon-sort { flex-wrap:wrap; }
+  .demon-sort label { flex-basis:100%; }
+  .demon-sort .demon-direction { width:100%; }
+  .demon-panel-groups fieldset { grid-template-columns:minmax(0,1fr); }
+  .demon-segments { flex-direction:column; gap:.25rem; }
+  .demon-views .demon-segments label { margin:0; border-radius:8px; }
+  .demon-column-panel { padding-inline:.375rem; }
+  .demon-tools :is(button,label,strong), .catalog-totals { overflow-wrap:anywhere; }
+  .demon-columns > button { padding-inline:.5rem; max-width:100%; }
+  .catalog-totals > span { flex-wrap:wrap; }
+  .demon-lineup li { max-width:100%; }
 }
 @media (forced-colors:active) {
   .demon-table td.r:not(.r-normal), .demon-resists b { forced-color-adjust:none; border:1px solid CanvasText; }
