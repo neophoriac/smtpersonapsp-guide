@@ -1,3 +1,18 @@
+/* Keep the map and its walkthrough reachable while Atlas loads or is offline. */
+#map-overview {
+  position:fixed; inset:0; z-index:9999; overflow:auto; background:var(--field);
+  padding:clamp(1.25rem,5vw,4rem) max(1.25rem,env(safe-area-inset-left)) 9rem;
+  scroll-padding-bottom:8rem; overflow-wrap:anywhere; color:var(--ink);
+}
+#map-overview > div { max-width:42rem; margin-inline:auto; }
+#map-overview h1 { font:400 clamp(1.9rem,5vw,3rem)/1.12 var(--display-font); text-wrap:balance; }
+#map-overview p { margin:1rem 0 .5rem; font:1.1rem/1.55 var(--body-font); }
+#map-overview nav { display:flex; flex-wrap:wrap; gap:0 1.25rem; margin-block:.75rem 1rem; }
+#map-overview a { display:inline-flex; align-items:center; min-height:44px; color:var(--plum); }
+#map-overview a:hover { text-decoration-thickness:2px; }
+#map-overview img { display:block; width:100%; height:auto; border-radius:.75rem; }
+body:has(#map-overview:not([hidden])) #load-status button { min-height:44px; padding-inline:.65rem; }
+
 /* Atlas project picker, mounted once and moved by Atlas between world sidebars. */
 .atlas-shell .atlas-sidebar-project-slot { padding:0 .85rem .65rem; }
 .atlas-shell .atlas-project-picker { display:flex; align-items:stretch; gap:.35rem; padding:0; border:0; }

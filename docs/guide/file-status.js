@@ -5,4 +5,15 @@ if (location.protocol==='file:') {
   app.addEventListener('error',()=>{
     document.getElementById('file-status').hidden=false;
   },{once:true});
+} else if(document.querySelector('[data-map-entry]')){
+  // A missing entry module cannot provide its own recovery controls.
+  document.querySelector('script[data-guide-app]').addEventListener('error',()=>{
+    const status=document.getElementById('load-status');
+    const reload=document.createElement('button');
+    reload.textContent='Reload';
+    reload.onclick=()=>location.reload();
+    status.replaceChildren('Couldn’t load the map. ',reload);
+    status.hidden=false;
+    if(document.activeElement===document.body)reload.focus({preventScroll:true});
+  },{once:true});
 }

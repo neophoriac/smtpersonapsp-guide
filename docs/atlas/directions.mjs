@@ -71,10 +71,12 @@ function createPlan(world,signal){
     const overview=preview&&plan.result.firstLeg>=0?plan.full():undefined;
     publish({instructions:plan.instructions,step,overview});
   };
+  plan.resume=()=>plan.show(plan.bookmark?.index??0);
   plan.jump=step=>publish({step});
   plan.overview=()=>publish({fit:plan.full()});
-  plan.choose=(shortest,previous)=>{
+  plan.choose=shortest=>{
     if(!plan.other||plan.shortest===shortest)return;
+    const previous=plan.instructions.steps[plan.bookmark?.index??0];
     plan.shortest=shortest;
     plan.instructions=itinerary();
     plan.show(correspondingStep(previous,plan.instructions.steps));
@@ -83,6 +85,7 @@ function createPlan(world,signal){
     // Only a walkthrough link supplies objectives. Editing or reversing the
     // trip clears them, but comparing paths keeps the same objectives.
     plan.actions=actions;
+    plan.bookmark=undefined;
     const {graph,from,to,phase,via}=plan;
     let result=directions(graph,from,to,phase,via);
     if(!phase&&world==='mikage'&&from&&to&&!result.legs.length){
@@ -129,12 +132,12 @@ function panel(shell,plan,onEdit){
   const card=directionCard(shell,plan,routeChoice,box,choose);
   function choose(shortest){
     close();
-    card.choose(shortest);
+    plan.choose(shortest);
     draw();
   }
   show.onclick=()=>{
     close();
-    card.resume();
+    plan.resume();
     if(document.activeElement===show)card.focusStep();
   };
   function close(){results.hidden=true;results.replaceChildren();}
@@ -285,7 +288,7 @@ function panel(shell,plan,onEdit){
   }
   launcher.onclick=async()=>{
     close();
-    if(plan.instructions)card.resume();
+    if(plan.instructions)plan.resume();
     else plan.edit();
     if(!plan.graph&&!await load())return;
     draw();
@@ -318,9 +321,14 @@ function panel(shell,plan,onEdit){
       plan.edit();
     }else plan.show(0,true);
   }
-  return {launcher,change,follow,choose,dismiss,
+  return {launcher,change,follow,choose,dismiss,resume:plan.resume,
+    canResume:()=>plan.bookmark?.open,
     setStepFit(fitted){show.disabled=fitted;},
     select(index,planning){
+      // Remember only stops Atlas actually displayed. A pin can cover the
+      // directions without losing the stop or reopening over that pin later.
+      if(!planning&&plan.instructions?.steps[index])plan.bookmark={index,open:true};
+      else if(plan.bookmark)plan.bookmark.open=false;
       if(index===undefined)close();
       card.select(index,planning);
     }};
@@ -379,7 +387,11 @@ export function setupDirections(host,signal,onEdit){
     actions.append(message);target.prepend(actions);
     showPinState(actions,plan);
   }
-  return {render,decoratePin,adapter(world){
+  return {render,decoratePin,adapter(world,resume){
+    // Only the exact trip we left for the guide can cross a map remount.
+    // Atlas drops its subscriber on unmount. The plan holds no panel nodes.
+    const previous=plans.get(world);
+    if(resume&&previous?.bookmark)return previous.adapter;
     const plan=createPlan(world,signal);
     plan.adapter.onStepFit=(shell,fitted)=>panels.get(shell)?.setStepFit(fitted);
     plan.adapter.onClose=()=>{

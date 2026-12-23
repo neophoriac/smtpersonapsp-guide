@@ -119,26 +119,17 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
       b.querySelector('span').textContent=option.steps;
     }
   }
-  // These callbacks remember where to resume after closing the card. They
-  // are renewed from Atlas's selection event, never advanced by button clicks.
-  function remember(index){
-    const previous=plan.instructions?.steps[index];
-    reopen.onclick=()=>plan.show(index);
-    return shortest=>plan.choose(shortest,previous);
-  }
-  let switchRoute=remember(0);
+  reopen.onclick=plan.resume;
   let presented;
   function update(){
     if(presented!==plan.instructions){
       presented=plan.instructions;
-      switchRoute=remember(0);
       showList(false);
     }
     reopen.hidden=!plan.instructions||card.hasAttribute('data-directions');
   }
   function render(index){
     const steps=plan.instructions.steps,step=steps[index];
-    switchRoute=remember(index);
     const origin='From '+plan.places.get(plan.from).name+' · '+
       (plan.result.legs.length===1?step.floor:steps.length+' stops');
     intro.textContent=origin;
@@ -194,7 +185,7 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     update();
     if(active)render(index);
   }
-  return {update,select,choose:shortest=>switchRoute(shortest),resume:()=>reopen.onclick(),
+  return {update,select,
     focusStep:()=>sub.focus({preventScroll:true}),
     edit(){
       if(card.hasAttribute('data-mobile-sheet')&&handle.getAttribute('aria-expanded')==='false')handle.click();

@@ -16,6 +16,18 @@ import {setupPageTabs,showTab,selectedTab} from './page-tabs.js';
 
 const project=document.querySelector('[data-atlas-project]');
 const host=project.querySelector('[data-atlas-project-view]');
+const overview=document.querySelector('[data-map-entry]');
+const entryHash=overview && '#map='+overview.dataset.mapEntry;
+const entryTitle=document.title;
+// A map directory has a site-root <base> for artwork and Guide links. Its
+// selections and history belong to the current document, including its query.
+const mapURL=hash=>new URL(hash,location.href);
+const replaceMapHash=hash=>history.replaceState(history.state,'',mapURL(hash));
+// Atlas reads the hash synchronously on mount and traversal. Supply the
+// directory's default only for a bare URL and retire it after routing.
+function supplyWorld(){
+  if(entryHash&&!location.hash)replaceMapHash(entryHash);
+}
 const lifetime=new AbortController();
 const pages=createShelf(lifetime.signal);
 setupTooltips(lifetime.signal);
@@ -85,7 +97,7 @@ function initialCamera(panel) {
 }
 
 const dock=document.getElementById('reader-sidebar');
-const loadMap=createMapLoader({project,guide,starts,signal:lifetime.signal});
+const loadMap=createMapLoader({project,keepSelection:!!(guide||overview),starts,signal:lifetime.signal});
 function initializeMap(modules){
   if(atlas)return;
   const features=setupMapFeatures(modules,host,lifetime.signal,progress.current.observeSlot,!guide,routeEdited,
@@ -113,20 +125,20 @@ function routeEdited(){
   const params=new URLSearchParams(location.hash.slice(1));
   if(!params.has('from')||!params.has('to'))return;
   lastMap='#map='+mapWorld();
-  history.replaceState(history.state,'',lastMap);
+  replaceMapHash(lastMap);
   host.querySelector('.town').href=lastMap;
 }
 let mapLifetime,mapController;
-const adapters=()=>Object.fromEntries([...state.maps.keys()].map(id=>[id,{
-  ...progress.current.adapter(id),travelRoutes:directions.adapter(id),areaShading:exploration.adapter(id)
+const adapters=resumeWorld=>Object.fromEntries([...state.maps.keys()].map(id=>[id,{
+  ...progress.current.adapter(id),travelRoutes:directions.adapter(id,id===resumeWorld),areaShading:exploration.adapter(id)
 }]));
 
-function mountMap(incoming=location.hash) {
+function mountMap(incoming=location.hash,resumeWorld) {
   unmountMap();
   mapLifetime=new AbortController();
   const signal=mapLifetime.signal;
   try{
-    mapController=atlas.mountAtlasProject(project,{signal,state,adapters:adapters(),urlNavigation:true});
+    mapController=atlas.mountAtlasProject(project,{signal,state,adapters:adapters(resumeWorld),urlNavigation:true});
   }catch(error){unmountMap();throw error;}
   queueMicrotask(()=>{if(!signal.aborted)conversations.readHash(incoming);});
   // Registered after the project's own listeners, so these run once Atlas has
@@ -152,7 +164,7 @@ function rewriteLegacy() {
   if(p.get('map')==='mikage' && (Object.hasOwn(moved,previous)||p.get('pin')==='reward-88-6-5')){
     p.set('map','other');
     if(Object.hasOwn(moved,previous)){p.delete('location');p.set('area',moved[previous]);}
-    history.replaceState(history.state,'','#'+p);
+    replaceMapHash('#'+p);
     return;
   }
   const match=/^(hermelin-(?:1f|2f|3f|gym))(-rooms|-game|-compare)?$/.exec(p.get('map'));
@@ -167,7 +179,7 @@ function rewriteLegacy() {
     if(target===key) return;
     p.delete('location');
     p.set('area',target);
-    history.replaceState(history.state,'','#'+p);
+    replaceMapHash('#'+p);
     return;
   }
   const [,floor,kind]=match;
@@ -176,7 +188,7 @@ function rewriteLegacy() {
   if(kind==='-rooms') next.set('area',floor+'-'+(pin||starts.mikage.rooms[floor]));
   else if(pin && !kind) next.set('pin',pin==='room-512' && floor==='hermelin-gym'?'hermelin-gym-room-512-45-1':pin);
   else next.set('area',floor);
-  history.replaceState(history.state,'','#'+next);
+  replaceMapHash('#'+next);
 }
 
 // The address names an article. Show it in the Guide's view, unmounting the
@@ -362,16 +374,16 @@ function leaveGuide() {
   const hash=location.hash;
   const resume=hash===lastMap;
   if(resume) history.replaceState(history.state,'','#map='+mapWorld());
-  try { mountMap(hash); }
+  try { mountMap(hash,resume?mapWorld():undefined); }
   finally { if(resume) history.replaceState(history.state,'',hash); }
-  mapRouted();
+  mapRouted({resume});
   // Focus left with the Guide's view. Unless Atlas has placed it, give it to the map.
   if(focused && (!document.activeElement || document.activeElement===document.body))
     host.querySelector('#atlas-map')?.focus({preventScroll:true});
 }
 
 // The map's own sidebar and title, after Atlas has routed an address.
-function showMapShell() {
+function showMapShell(resume=false) {
   const shell=host.querySelector('.atlas-shell');
   if(!shell) {
     document.title='Choose a map · Shin Megami Tensei Persona';
@@ -387,25 +399,38 @@ function showMapShell() {
     params.set('via','black-market-north');
     params.append('via','d0e-00-exit-28-10');
     lastMap='#'+params;
-    history.replaceState(history.state,'',lastMap);
+    replaceMapHash(lastMap);
   }
   updateSidebar(shell,undefined,lastMap);
   const planner=directions.render(shell);
   exploration.render(shell,activeLinks.get(shell)??{area:params.get('area'),place:params.get('pin')});
-  if(params.get('map')===id&&params.has('from')&&params.has('to')){
+  if(resume&&planner.canResume())planner.resume();
+  else if(params.get('map')===id&&params.has('from')&&params.has('to')){
     planner.follow(params.get('from'),params.get('to'),params.get('roads'),lastMap,params.getAll('via'));
   }
-  document.title=starts[id].label+' · Shin Megami Tensei Persona';
+  document.title=id===overview?.dataset.mapEntry?entryTitle:starts[id].label+' · Shin Megami Tensei Persona';
 }
 
-function mapRouted() {
+function mapRouted({resume=false}={}) {
   const params=new URLSearchParams(location.hash.slice(1));
   if(params.get('map') && ([...params.keys()].length===1 || params.has('from')&&params.has('to')) &&
     host.querySelector('#atlas-selection:not([hidden])')) {
     host.querySelector('#atlas-clear-selection')?.click();
   }
-  showMapShell();
+  showMapShell(resume);
+  if(location.hash===entryHash)replaceMapHash('');
   routing=false;
+}
+
+if(overview){
+  project.querySelector('[data-atlas-show-landing]').href=mapURL('#maps');
+  project.addEventListener('click',event=>{
+    const link=event.target.closest('a[href^="#map="]:not([data-atlas-open-map])');
+    if(!link||link.target||link.hasAttribute('download')||event.defaultPrevented||event.button||
+       event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    event.preventDefault();
+    location.hash=link.hash;
+  },events);
 }
 
 if(guide) {
@@ -508,6 +533,7 @@ async function navigate(options={}){
   const token=++visit,address=location.href;
   const current=()=>token===visit&&!lifetime.signal.aborted&&location.href===address;
   const article=hasPage(key);
+  const retryFocused=status.contains(document.activeElement);
   status.hidden=true;
   const timer=setTimeout(()=>{
     if(!current())return;
@@ -537,8 +563,19 @@ async function navigate(options={}){
       if(guideView?.shown)leaveGuide();
       else{
         guideView?.hide();
-        mountMap();
-        mapRouted();
+        supplyWorld();
+        try{
+          mountMap();
+          mapRouted();
+        }finally{
+          // A failed mount must still match this visit for the retry handler.
+          if(!new URL(address).hash&&location.hash===entryHash)replaceMapHash('');
+        }
+        if(overview){
+          const transfer=overview.contains(document.activeElement)||(retryFocused&&document.activeElement===document.body);
+          overview.hidden=true;
+          if(transfer)(host.querySelector('#atlas-map')||project.querySelector('.atlas-project-title'))?.focus({preventScroll:true});
+        }
       }
     }
   }catch(error){
@@ -570,6 +607,7 @@ window.addEventListener('hashchange',event=>{
     ++visit;
     status.hidden=true;
     routing=true;
+    supplyWorld();
   }
 },events);
 
@@ -599,7 +637,12 @@ host.addEventListener('atlas-selection-change',({target:shell,detail:{link}})=>{
 const projectAction=e=>!e.button&&!e.ctrlKey&&!e.metaKey&&!e.shiftKey&&!e.altKey &&
   e.target.closest('a[data-atlas-open-map],a[data-atlas-show-landing]');
 project.addEventListener('click',e=>{
-  if(projectAction(e) && !e.defaultPrevented) routing=true;
+  const action=projectAction(e);
+  if(action && !e.defaultPrevented){
+    routing=true;
+    // Atlas pushes a chooser entry only when leaving a non-empty fragment.
+    if(action.hasAttribute('data-atlas-show-landing'))supplyWorld();
+  }
 },{...events,capture:true});
 
 host.addEventListener('atlas-selection-change',({detail})=>{
@@ -610,7 +653,7 @@ host.addEventListener('atlas-selection-change',({detail})=>{
   if(location.hash!==hash){
     ++visit;
     status.hidden=true;
-    history.pushState(history.state,'',hash);
+    history.pushState(history.state,'',mapURL(hash));
   }
   lastMap=hash;
   shell.querySelector('.town').href=hash;
@@ -623,13 +666,13 @@ function projectClicked(event) {
   status.hidden=true;
   // Atlas clears the hash for All maps. Keep its history entry and focus,
   // but use the chooser's own address so reload and Back can distinguish it.
-  if(guide && action.hasAttribute('data-atlas-show-landing'))
-    history.replaceState(history.state,'',action.hash);
+  if((guide||overview) && action.hasAttribute('data-atlas-show-landing'))
+    replaceMapHash(action.hash);
   const shell=host.querySelector('.atlas-shell');
   const restored=shell && activeLinks.get(shell);
   if(restored) {
     const hash='#'+atlas.atlasLinkParams(restored,new URLSearchParams({map:shell.dataset.world}));
-    if(hash!==location.hash) history.replaceState(history.state,'',hash);
+    if(hash!==location.hash) replaceMapHash(hash);
   }
   routing=false;
   showMapShell();

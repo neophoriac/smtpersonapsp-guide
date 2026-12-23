@@ -184,7 +184,7 @@ function decorateBrand(root,label) {
 }
 
 // Decorate the project templates before Atlas clones the active one.
-export function decorateSidebar(template,label,guide) {
+export function decorateSidebar(template,label,keepSelection) {
   const root=template.content;
   const shell=root.querySelector('.atlas-shell');
   arrangeLayers(root);
@@ -212,7 +212,7 @@ export function decorateSidebar(template,label,guide) {
   root.querySelector('.atlas-browse-footer span').textContent=label;
   // Opening the menu is the first step to the Guide on a phone. Keep the
   // selected pin through that tap, so the map reopens with it on the way back.
-  if(guide) root.querySelector('.sidebar-toggle').setAttribute('data-atlas-keep-selection','');
+  if(keepSelection) root.querySelector('.sidebar-toggle').setAttribute('data-atlas-keep-selection','');
 }
 
 // The static reader template contains just the banner, toggle and resize

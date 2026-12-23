@@ -3,8 +3,8 @@
 import {loadStyles} from './guide-styles.mjs';
 import {decorateSidebar} from './sidebar.js';
 
-async function readTemplates(project,guide,starts,signal){
-  if(!guide)return project;
+async function readTemplates(project,starts,signal){
+  if(project.querySelector('template[data-atlas-map]'))return project;
   const response=await fetch('assets/map-templates.html',{signal});
   if(!response.ok)throw Error('Missing map templates');
   const template=document.createElement('template');
@@ -15,7 +15,7 @@ async function readTemplates(project,guide,starts,signal){
   return template.content;
 }
 
-export function createMapLoader({project,guide,starts,signal}){
+export function createMapLoader({project,keepSelection,starts,signal}){
   let pending;
   function moduleRequest(task){
     return task.catch(cause=>{
@@ -28,13 +28,13 @@ export function createMapLoader({project,guide,starts,signal}){
     return pending??=Promise.all([
       moduleRequest(import('../atlas/atlas.mjs')),moduleRequest(import('../atlas/conversations.js')),
       moduleRequest(import('../atlas/directions.mjs')),moduleRequest(import('../atlas/exploration.mjs')),
-      readTemplates(project,guide,starts,signal),loadStyles('map')
+      readTemplates(project,starts,signal),loadStyles('map')
     ]).then(([atlas,talk,travel,explore,root])=>{
       signal.throwIfAborted();
       for(const template of root.querySelectorAll('template[data-atlas-map]')){
-        decorateSidebar(template,starts[template.dataset.atlasMap].label,guide);
+        decorateSidebar(template,starts[template.dataset.atlasMap].label,keepSelection);
       }
-      if(guide)project.append(root);
+      if(root!==project)project.append(root);
       return {atlas,talk,travel,explore};
     }).catch(error=>{pending=undefined;throw error;});
   }

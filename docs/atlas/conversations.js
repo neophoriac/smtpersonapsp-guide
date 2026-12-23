@@ -94,7 +94,7 @@ function position(room,person){
     }
   }
   const link=element('a','talk-map-link',L.map);
-  link.href='#'+new URLSearchParams({map:room.world,pin:person.id});
+  link.href=new URL('#'+new URLSearchParams({map:room.world,pin:person.id}),location.href).href;
   content.append(link);
   item.append(content);
   return item;
