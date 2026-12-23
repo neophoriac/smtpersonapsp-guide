@@ -5220,6 +5220,81 @@ function routeStepZoomRatio(from, to, world) {
   return 1 - 0.68 * fraction * (2 - fraction);
 }
 
+// travel-label-layout.js
+var cueRadius = 34;
+var turnGap = cueRadius + 1;
+var returnMargin = 16;
+function fitTurnLabel(fit, frame, points) {
+  const y = (point) => fit.targetY + (point.y - fit.centerY) * fit.scale;
+  const spare = Math.min(...points.map(y)) - frame.y - 28;
+  const room = frame.y + frame.h - y(points.at(-1));
+  const shift2 = Math.min(spare, 40 + turnGap + returnMargin - room);
+  return shift2 > 0 ? { ...fit, targetY: fit.targetY - shift2 } : fit;
+}
+function labelPointer(x, y, pin, width, radius, clearance) {
+  const centerX = Math.min(width - radius, Math.max(radius, pin.x - x));
+  const dx = pin.x - x - centerX, dy = pin.y - y - radius;
+  const distance = Math.hypot(dx, dy), inset = radius - 3;
+  return {
+    x: centerX + dx * inset / distance,
+    y: radius + dy * inset / distance,
+    angle: Math.atan2(dy, dx),
+    length: distance - inset - clearance
+  };
+}
+function coversPath(path, x, y, w, h) {
+  const margin = 10;
+  for (let i = 1; i < path.length; i++) {
+    const a = path[i - 1], b = path[i];
+    if (Math.max(a.x, b.x) > x - margin && Math.min(a.x, b.x) < x + w + margin && Math.max(a.y, b.y) > y - margin && Math.min(a.y, b.y) < y + h + margin) return true;
+  }
+  return false;
+}
+function travelLabelLayout(frame, pin, size, end, cue, approach, dot = false, previousSide, path) {
+  const { w, h } = size, r = h / 2;
+  const clearance = dot ? 10 : 21;
+  const right = frame.x + frame.w, bottom = frame.y + frame.h;
+  if (pin.x < frame.x || pin.x > right || pin.y < frame.y || pin.y > bottom || w > frame.w || h > frame.h) return;
+  const left = pin.x - w - 13, middle = pin.x - w / 2, next = pin.x + 13;
+  const preferRight = cue ? cue.x - pin.x > Math.abs(cue.y - pin.y) : end.x < pin.x;
+  const sides = preferRight ? [next, left] : [left, next];
+  const columns = cue ? [...sides, middle] : [middle, ...sides];
+  const onPath = Math.hypot(pin.x - end.x, pin.y - end.y) < 19;
+  const horizontal = cue && Math.abs(cue.y - pin.y) < 1;
+  const gap = horizontal ? turnGap : clearance + 11;
+  const roomBelow = bottom - pin.y >= h + gap + (previousSide === "above" ? returnMargin : 0);
+  const aboveSheet = horizontal && !roomBelow && pin.y - frame.y >= h + gap;
+  const below = cue ? horizontal || cue.y < pin.y : onPath && approach && approach.y < end.y - 1;
+  if (dot && !cue && approach && Math.abs(approach.y - end.y) > Math.abs(approach.x - end.x)) {
+    const nearEdge = (below ? bottom - pin.y : pin.y - frame.y) < h + gap;
+    for (const side of previousSide === "left" ? ["left", "right"] : ["right", "left"]) {
+      if (!nearEdge && side !== previousSide) continue;
+      const x = side === "left" ? pin.x - gap - w : pin.x + gap;
+      if (x < frame.x || x + w > right) continue;
+      const y = Math.max(frame.y, Math.min(pin.y - r, bottom - h));
+      return { x, y, side, pointer: labelPointer(x, y, pin, w, r, clearance) };
+    }
+  }
+  const rows = aboveSheet ? [-gap, -r] : below ? [gap, -gap] : [-gap, gap];
+  let best, penalty = Infinity;
+  for (const offset of rows) {
+    const top = pin.y + offset - (offset < 0 ? h : 0);
+    const y = Math.max(frame.y, Math.min(top, bottom - h));
+    for (const column of columns) {
+      const x = Math.max(frame.x, Math.min(column, right - w));
+      const distance = (point) => Math.hypot(Math.max(x + r - point.x, point.x - x - w + r, 0), y + r - point.y);
+      if (distance(pin) < r + clearance + 8 || cue && distance(cue) < r + cueRadius) continue;
+      const score = Math.max(0, r + 12 - distance(end)) + (path && coversPath(path, x, y, w, h) ? 1 : 0);
+      if (score >= penalty) continue;
+      best = { x, y, pointer: labelPointer(x, y, pin, w, r, clearance) };
+      if (horizontal && offset < 0) best.side = "above";
+      if (!score) return best;
+      penalty = score;
+    }
+  }
+  return best;
+}
+
 // travel-steps.js
 function validTravelFit(points, areas) {
   return Array.isArray(points) && points.length > 0 && points.every((point) => point && areas.has(point.area) && Number.isFinite(point.x) && Number.isFinite(point.y));
@@ -5270,10 +5345,13 @@ function createTravelStepFit(worldPoint) {
       return;
     }
     const place = travelPlace(selection);
-    if (cached?.step !== step || cached.place !== place || cached.frame !== frame || cached.coarse !== coarse || cached.overlayFit !== overlayFit) {
+    const horizontalCue = Boolean(!overlayFit && selection.travel.pinLabels && step.cue && step.cue.y === step.fit.at(-1).y);
+    if (cached?.step !== step || cached.place !== place || cached.frame !== frame || cached.coarse !== coarse || cached.overlayFit !== overlayFit || cached.horizontalCue !== horizontalCue) {
       const points = (overlayFit ?? step.fit).map((point) => worldPoint(point));
       if (place) points.push(worldPoint(place));
-      cached = { step, place, frame, coarse, overlayFit, fit: pointBoundsFit(points, frame, coarse, Boolean(overlayFit)) };
+      const bounds = pointBoundsFit(points, frame, coarse, Boolean(overlayFit));
+      const fit = horizontalCue ? fitTurnLabel(bounds, frame, points) : bounds;
+      cached = { step, place, frame, coarse, overlayFit, horizontalCue, fit };
     }
     return cached.fit;
   };
@@ -6086,60 +6164,14 @@ function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, inv
   };
 }
 
-// travel-label-layout.js
-function labelPointer(x, y, pin, width, radius, clearance) {
-  const centerX = Math.min(width - radius, Math.max(radius, pin.x - x));
-  const dx = pin.x - x - centerX, dy = pin.y - y - radius;
-  const distance = Math.hypot(dx, dy), inset = radius - 3;
-  return {
-    x: centerX + dx * inset / distance,
-    y: radius + dy * inset / distance,
-    angle: Math.atan2(dy, dx),
-    length: distance - inset - clearance
-  };
-}
-function travelLabelLayout(frame, pin, size, end, cue, approach, dot = false) {
-  const { w, h } = size, r = h / 2;
-  const clearance = dot ? 10 : 21;
-  const right = frame.x + frame.w, bottom = frame.y + frame.h;
-  if (pin.x < frame.x || pin.x > right || pin.y < frame.y || pin.y > bottom || w > frame.w || h > frame.h) return;
-  const left = pin.x - w - 13, middle = pin.x - w / 2, next = pin.x + 13;
-  const side = pin.x > frame.x + frame.w / 2 ? [left, next] : [next, left];
-  const columns = cue ? [...side, middle] : [middle, ...side];
-  const onPath = Math.hypot(pin.x - end.x, pin.y - end.y) < 19;
-  const below = cue ? cue.y <= pin.y : onPath && approach && approach.y < end.y - 1;
-  const cueRadius = 34;
-  const gap = cue && Math.abs(cue.y - pin.y) < 1 ? cueRadius + 1 : clearance + 11;
-  if (dot && !cue && approach && Math.abs(approach.y - end.y) > Math.abs(approach.x - end.x) && (below ? bottom - pin.y : pin.y - frame.y) < h + gap) {
-    const x = pin.x + gap + w <= right ? pin.x + gap : pin.x - gap - w;
-    const y = Math.max(frame.y, Math.min(pin.y - r, bottom - h));
-    if (x >= frame.x) return { x, y, pointer: labelPointer(x, y, pin, w, r, clearance) };
-  }
-  let best, penalty = Infinity;
-  for (const sign of below ? [1, -1] : [-1, 1]) {
-    const y = Math.max(frame.y, Math.min(Math.round(pin.y + sign * (r + gap) - r), bottom - h));
-    for (const column of columns) {
-      const x = Math.max(frame.x, Math.min(Math.round(column), right - w));
-      const distance = (point) => Math.hypot(Math.max(x + r - point.x, point.x - x - w + r, 0), y + r - point.y);
-      if (distance(pin) < r + clearance + 8 || cue && distance(cue) < r + cueRadius) continue;
-      const score = Math.max(0, r + 12 - distance(end));
-      if (score >= penalty) continue;
-      best = { x, y, pointer: labelPointer(x, y, pin, w, r, clearance) };
-      if (!score) return best;
-      penalty = score;
-    }
-  }
-  return best;
-}
-
 // travel-label.js
 function createTravelLabel({ stage, signal, worldPoint, project, frame, invalidate, redraw }) {
-  let label, key, name, observer, size, previous;
+  let label, key, name, observer, size, previous, last;
   function clear() {
     if (!label) return;
     observer?.disconnect();
     label.remove();
-    label = key = name = observer = size = previous = void 0;
+    label = key = name = observer = size = previous = last = void 0;
     if (!signal.aborted) invalidate("content");
   }
   signal.addEventListener("abort", clear, { once: true });
@@ -6167,8 +6199,7 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
     const step = route.steps[selection.linkedRouteStep];
     const target = travelPlace(selection);
     if (!step || !target && !step.pinLabel) return clear();
-    const end = project(worldPoint(route.locations[step.letter]));
-    const pin = target ? project(worldPoint(target)) : end, bounds = frame();
+    const bounds = frame();
     if (!label) mount();
     const changed = previous !== step || label.hidden;
     if (previous !== step) {
@@ -6186,6 +6217,31 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       label.hidden = false;
       size = { w: label.offsetWidth, h: label.offsetHeight };
     }
+    position2(selection, step, target, bounds, changed);
+  }
+  function move(selection) {
+    const route = selection.travel;
+    if (!size || !route?.pinLabels || previous !== route.steps[selection.linkedRouteStep]) return;
+    position2(selection, previous, travelPlace(selection), frame(), label.hidden);
+  }
+  function turnPath(selection, step, end) {
+    const here = step.fit.at(-1), next = selection.travel.steps[selection.linkedRouteStep + 1]?.fit;
+    const path = [end];
+    for (let i = step.fit.length - 2; i >= 0 && path.length <= 3; i--) {
+      if (step.fit[i].area !== here.area) break;
+      path.unshift(project(worldPoint(step.fit[i])));
+    }
+    if (next && next[0].area === here.area && next[0].x === here.x && next[0].y === here.y) {
+      for (let i = 1; i < next.length && i <= 3 && next[i].area === here.area; i++) {
+        path.push(project(worldPoint(next[i])));
+      }
+    }
+    return path;
+  }
+  function position2(selection, step, target, bounds, changed) {
+    const route = selection.travel;
+    const end = project(worldPoint(route.locations[step.letter]));
+    const pin = target ? project(worldPoint(target)) : end;
     let cue;
     if (step.cue) {
       const point = project(worldPoint(step.cue));
@@ -6193,7 +6249,17 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       cue = { x: point.x + dx, y: point.y + dy };
     }
     const approach = !cue && step.fit.length > 1 ? project(worldPoint(step.fit.at(-2))) : void 0;
-    const placement = travelLabelLayout(bounds, pin, size, end, cue, approach, !target);
+    const placement = travelLabelLayout(
+      bounds,
+      pin,
+      size,
+      end,
+      cue,
+      approach,
+      !target,
+      changed ? void 0 : last?.side,
+      cue && turnPath(selection, step, end)
+    );
     if (!placement) {
       if (!label.hidden) {
         label.hidden = true;
@@ -6201,11 +6267,12 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       }
       return;
     }
-    label.hidden = false;
     const { x, y, pointer: pointer2 } = placement;
-    const moved2 = label.style.left !== x + "px" || label.style.top !== y + "px";
-    label.style.left = x + "px";
-    label.style.top = y + "px";
+    const moved2 = last?.x !== x || last.y !== y;
+    if (!changed && !moved2 && last.pinX === pin.x && last.pinY === pin.y && last.size === size) return;
+    last = { x, y, pinX: pin.x, pinY: pin.y, size, side: placement.side };
+    label.hidden = false;
+    label.style.transform = `translate(${x}px, ${y}px)`;
     label.style.setProperty("--pointer-length", pointer2.length + "px");
     label.style.setProperty(
       "--pointer-transform",
@@ -6213,7 +6280,7 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
     );
     if (changed || moved2) invalidate(changed ? "content" : "panels");
   }
-  return { update, clear };
+  return { update, move, clear };
 }
 
 // place-overlay.js
@@ -42016,6 +42083,7 @@ function mountAtlasView(root, {
       if (next.dragging || next.userInteraction || next.interrupted) popoverPresentation?.interrupt("native-input");
       userPinPlacement?.viewChanged();
       mobileSheet.refreshHint();
+      if (next.eventType === "move") travelLabel?.move(selectionStore);
       requestPan();
     } else if (intent.kind === "pick") {
       const event = intent.event;
