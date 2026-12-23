@@ -28,14 +28,14 @@ export function createMapLoader({project,keepSelection,starts,signal}){
     return pending??=Promise.all([
       moduleRequest(import('../atlas/atlas.mjs')),moduleRequest(import('../atlas/conversations.js')),
       moduleRequest(import('../atlas/directions.mjs')),moduleRequest(import('../atlas/exploration.mjs')),
-      readTemplates(project,starts,signal),loadStyles('map')
-    ]).then(([atlas,talk,travel,explore,root])=>{
+      readTemplates(project,starts,signal),moduleRequest(import('../atlas/puzzle-overlay.mjs')),loadStyles('map')
+    ]).then(([atlas,talk,travel,explore,root,puzzles])=>{
       signal.throwIfAborted();
       for(const template of root.querySelectorAll('template[data-atlas-map]')){
         decorateSidebar(template,starts[template.dataset.atlasMap].label,keepSelection);
       }
       if(root!==project)project.append(root);
-      return {atlas,talk,travel,explore};
+      return {atlas,talk,travel,explore,puzzles};
     }).catch(error=>{pending=undefined;throw error;});
   }
   return load;

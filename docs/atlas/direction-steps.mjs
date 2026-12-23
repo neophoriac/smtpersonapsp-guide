@@ -1,4 +1,5 @@
 import {playerIcon} from './direction-player.mjs';
+import {crossingText,townInstruction} from './direction-crossings.mjs';
 
 // One stop per transfer, turn manoeuvre or destination. Keep the planner's
 // original points (including forced moves) for framing the active section.
@@ -135,20 +136,36 @@ function transferInstruction(graph,leg,next,name){
   }
 }
 
-function crossingText(leg,next){
-  if(!next)return;
-  const pair=leg.area+'>'+next.area;
-  if(leg.stop==='black-market-north'&&next.area==='d0e-00')return 'Enter the Black Market through the north door.';
-  if(leg.stop==='d0e-00-exit-28-10'&&next.area==='other-4')return 'Walk past Rosa Candida and leave through the east door.';
-  if(pair==='d08-04>d09-01')return 'After the battle in the President’s Office, press the desk switch to open the hidden passage.';
-  if(pair==='d1a-02>d1b-00')return 'Choose Yes at the stained-glass door to enter the Dream World.';
-  if(pair==='d1b-00>d1a-02')return 'Go back through the stained-glass door to Hypnos Tower 3F.';
-  if(pair==='d1d-01>d1e-00')return 'Use the door in the south room to enter Tartarus.';
-  if(pair==='d0a-05>d17-00')return 'Bring all three compacts to the Library and leave through the north exit.';
-}
-
 function stairsLabel(destination){
   return 'Stairs to '+destination.replace(/^St\. Hermelin · (?=Maze )/,'');
+}
+
+// The school and dungeon plans are north-up. Count the actual grid moves
+// on short passages, especially where a wall separates two adjacent stairs.
+function stairInstruction(graph,placeId,points,target){
+  const type=graph.places.find(p=>p[0]===placeId)?.[3];
+  if(type!=='stairs-up'&&type!=='stairs-down')return 'Take the stairs to '+target+'.';
+  const direction=type==='stairs-up'?'up':'down';
+  const floor=target.match(/\b(?:Maze \d+|B\d+|\d+F)\b/)?.[0]||target;
+  const action=direction+' to '+floor+'.';
+  if(points.length===1)return 'Take these stairs back '+action;
+  if(points.length<=11){
+    const runs=[];
+    for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1],[u,v]=points[i];
+      const heading=x===u?(y>v?'north':'south'):(x>u?'west':'east');
+      if(runs.at(-1)?.heading===heading)runs.at(-1).tiles++;
+      else runs.push({heading,tiles:1});
+    }
+    if(runs.length<=3){
+      const moves=runs.map(({heading,tiles},i)=>tiles+(i?'':tiles===1?' tile':' tiles')+' '+heading);
+      const last=moves.pop();
+      return 'Go '+(moves.length?moves.join(', ')+' and ':'')+last+'. Take the stairs '+action;
+    }
+  }
+  const [x,y]=points.at(-1);
+  const side=(y<1/3?'north':y>2/3?'south':'')+(x<1/3?'west':x>2/3?'east':'');
+  return 'Take the '+(side||'central')+' stairs '+action;
 }
 
 export function directionSteps(graph,walk,destination,actions){
@@ -158,6 +175,10 @@ export function directionSteps(graph,walk,destination,actions){
   const stopVisits=new Map();
   function objective(id){
     const action=actions?.[id];
+    // Both manually planned walks and multi-stop chapters end at the same
+    // approach square, one step short of the first switch.
+    if(!action&&id==='d14-05-point-10-14')return 'Start just east of the middle row. Light a plus sign and exit north.';
+    if(!action&&id==='d21-03-point-11-10')return 'Start just south of the middle column. Light a diamond around the blocked center and exit north.';
     if(!Array.isArray(action))return action;
     const visit=stopVisits.get(id)||0;
     stopVisits.set(id,visit+1);
@@ -175,7 +196,11 @@ export function directionSteps(graph,walk,destination,actions){
         const door=room==='d1c-02-room-337-18-20'?{north:'left',south:'right',west:'center'}[side]+' exit ('+side+')':side+' door';
         instruction={...instruction,text:'Leave by the '+door+'. '+instruction.text};
       }
-      steps.push({letter:letter(steps.length),legIndex,floor,title,fit,...instruction,...extra});
+      const step={letter:letter(steps.length),legIndex,floor,title,fit,...instruction,...extra};
+      // Some goals, including the locked classroom, stop outside the room.
+      // Label the approach dot without moving it onto the room's interior pin.
+      if(!step.placeId&&!step.pinLabel)step.pinLabel=title;
+      steps.push(step);
     }
     const turns=leg.turns||[];
     for(let i=0;i<turns.length;){
@@ -210,8 +235,10 @@ export function directionSteps(graph,walk,destination,actions){
     }
     const target=next?graph.areas[next.area][0]:destination;
     const stairs=next&&graph.stairs[leg.endNode];
+    const placeId=stopPlace(graph,leg,!next&&walk.to);
     let text=stairs?'Take the stairs to '+target+'.':next?'Continue to '+target+'.':points.length===1?'Arrive at '+target+'.':'Follow the path to '+target+'.';
-    if(next)text=crossingText(leg,next)||text;
+    if(stairs&&actions)text=stairInstruction(graph,placeId,points.slice(start),target);
+    else if(next)text=crossingText(leg,next)||townInstruction(graph,leg,next,placeId,walk.to)||text;
     else if(walk.to?.startsWith('boss-alice-'))text='Walk around '+floor+' for a chance to meet Alice. She appears at random.';
     else if(walk.to==='boss-134')text='Enter the chamber at the south end of 5F to face Saurva.';
     else if(walk.to==='boss-213')text='Walk north through the center door to enter Pandora’s Nest.';
@@ -222,8 +249,8 @@ export function directionSteps(graph,walk,destination,actions){
     else if(['room-536','d24-03-room-40-46-29','reward-40-7-5'].includes(walk.to))
       text='Enter the Gym and go through to Gym Storage.';
     if(!next)text=objective(walk.to)||text;
-    add(points.length-1,walk.legs.length===1?destination:floor,{text,placeId:stopPlace(graph,leg,!next&&walk.to),
-      ...(stairs&&{pinLabel:stairsLabel(target)})});
+    const pinLabel=stairs?stairsLabel(target):!placeId&&next?'To '+target:undefined;
+    add(points.length-1,walk.legs.length===1?destination:floor,{text,placeId,...(pinLabel&&{pinLabel})});
   }
   return steps;
 }

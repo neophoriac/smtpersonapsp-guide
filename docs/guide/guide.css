@@ -9,12 +9,6 @@
 [data-guide-theme="light"] .guide-flutter > div { filter:drop-shadow(0 1px 5px #8143b961); }
 .guide-flutter .wing-sheet { position:absolute; inset:0 auto auto 0; max-width:none; }
 .guide-gold { contain:strict; }
-.guide-gold .hide-flight {
-  pointer-events:auto; position:absolute; right:max(.75rem,env(safe-area-inset-right)); bottom:max(.75rem,env(safe-area-inset-bottom));
-  font:inherit; border:1px solid var(--edge); border-radius:9px; color:var(--ink); background:var(--nav);
-  padding:.55rem .85rem; min-height:44px; cursor:pointer;
-}
-.guide-gold .hide-flight:hover { background:var(--over); }
 .guide-gold > div {
   position:absolute; top:0; left:0; width:320px; height:320px; translate:-50% -50%;
 }

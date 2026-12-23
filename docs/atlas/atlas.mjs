@@ -4863,7 +4863,8 @@ var MobileSelectionSheet = class {
       height = Math.min(availableHeight, panel.offsetHeight);
     } else panel.style.removeProperty("--atlas-choice-room");
     panel.style.setProperty("--atlas-sheet-height", `${height}px`);
-    const contentBottom = (this.#controls.hidden ? header.offsetTop + header.offsetHeight + 120 : this.#controls.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 20) + bottomRoom;
+    const controls = panel.querySelector("[data-atlas-sheet-controls]") ?? this.#controls;
+    const contentBottom = (controls.hidden ? header.offsetTop + header.offsetHeight + 120 : controls.getBoundingClientRect().bottom - panel.getBoundingClientRect().top + 20) + bottomRoom;
     const peek = Math.min(height, Math.max(190, contentBottom));
     const stops = selectionSheetStops(height, peek);
     if (Math.abs(stops.hidden - this.#stops.hidden) > 1 || Math.abs(stops.peek - this.#stops.peek) > 1) {
@@ -4878,13 +4879,13 @@ var MobileSelectionSheet = class {
       const top = panel.getBoundingClientRect().top;
       const visibleHeight = height - this.#stops.peek;
       for (const node of panel.querySelectorAll("#atlas-step-facts, #atlas-selection-collectible, .atlas-selection-footer")) {
-        const controls = [...node.querySelectorAll("button,a,input,select,summary,[tabindex]")];
+        const controls2 = [...node.querySelectorAll("button,a,input,select,summary,[tabindex]")];
         const visible = (control) => {
           const box2 = control.getBoundingClientRect();
           return box2.top >= top && box2.bottom <= top + visibleHeight;
         };
-        if (!controls.some(visible)) this.#makeInert(node);
-        else for (const control of controls) if (!visible(control)) this.#makeInert(control);
+        if (!controls2.some(visible)) this.#makeInert(node);
+        else for (const control of controls2) if (!visible(control)) this.#makeInert(control);
       }
     }
     this.refreshHint();
@@ -5193,13 +5194,13 @@ function unobstructedFrame(viewport, obstacles) {
   }
   return best ?? { x: inset, y: inset, w: Math.max(40, viewportWidth - 2 * inset), h: Math.max(40, viewportHeight - 2 * inset) };
 }
-function pointBoundsFit(points, frame, coarse) {
+function pointBoundsFit(points, frame, coarse, padded = false) {
   const xs = points.map(({ x }) => x);
   const ys = points.map(({ y }) => y);
   const left = Math.min(...xs), right = Math.max(...xs);
   const top = Math.min(...ys), bottom = Math.max(...ys);
   const verticalSpan = Math.max(70, bottom - top);
-  const inset = Math.min(coarse ? 36 : 28, frame.w / 6, frame.h / 6);
+  const inset = Math.min(padded ? 4 : coarse ? 36 : 28, frame.w / 6, frame.h / 6);
   const scale = Math.min(
     (frame.w - 2 * inset) / Math.max(70, right - left),
     (frame.h - 2 * inset) / verticalSpan,
@@ -5262,17 +5263,17 @@ function travelPlace(selection) {
 }
 function createTravelStepFit(worldPoint) {
   let cached;
-  return (selection, frame, coarse) => {
+  return (selection, frame, coarse, overlayFit) => {
     const step = selection.travel?.steps[selection.linkedRouteStep];
     if (!step) {
       cached = void 0;
       return;
     }
     const place = travelPlace(selection);
-    if (cached?.step !== step || cached.place !== place || cached.frame !== frame || cached.coarse !== coarse) {
-      const points = step.fit.map((point) => worldPoint(point));
+    if (cached?.step !== step || cached.place !== place || cached.frame !== frame || cached.coarse !== coarse || cached.overlayFit !== overlayFit) {
+      const points = (overlayFit ?? step.fit).map((point) => worldPoint(point));
       if (place) points.push(worldPoint(place));
-      cached = { step, place, frame, coarse, fit: pointBoundsFit(points, frame, coarse) };
+      cached = { step, place, frame, coarse, overlayFit, fit: pointBoundsFit(points, frame, coarse, Boolean(overlayFit)) };
     }
     return cached.fit;
   };
@@ -5309,7 +5310,8 @@ function travelMarkers(route, index, worldPoint, scale) {
   }
   if (step.cue) {
     const cue = worldPoint(step.cue);
-    const offset = travelCueOffset(cue, target, scale, route.pinLabels && route.targets[step.letter]);
+    const labelled = route.pinLabels && (route.targets[step.letter] || step.pinLabel);
+    const offset = travelCueOffset(cue, target, scale, labelled);
     records.push({
       ...base,
       id: "step:cue",
@@ -6085,7 +6087,7 @@ function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, inv
 }
 
 // travel-label-layout.js
-function labelPointer(x, y, pin, width, radius) {
+function labelPointer(x, y, pin, width, radius, clearance) {
   const centerX = Math.min(width - radius, Math.max(radius, pin.x - x));
   const dx = pin.x - x - centerX, dy = pin.y - y - radius;
   const distance = Math.hypot(dx, dy), inset = radius - 3;
@@ -6093,11 +6095,12 @@ function labelPointer(x, y, pin, width, radius) {
     x: centerX + dx * inset / distance,
     y: radius + dy * inset / distance,
     angle: Math.atan2(dy, dx),
-    length: distance - inset - 21
+    length: distance - inset - clearance
   };
 }
-function travelLabelLayout(frame, pin, size, end, cue, approach) {
+function travelLabelLayout(frame, pin, size, end, cue, approach, dot = false) {
   const { w, h } = size, r = h / 2;
+  const clearance = dot ? 10 : 21;
   const right = frame.x + frame.w, bottom = frame.y + frame.h;
   if (pin.x < frame.x || pin.x > right || pin.y < frame.y || pin.y > bottom || w > frame.w || h > frame.h) return;
   const left = pin.x - w - 13, middle = pin.x - w / 2, next = pin.x + 13;
@@ -6106,17 +6109,22 @@ function travelLabelLayout(frame, pin, size, end, cue, approach) {
   const onPath = Math.hypot(pin.x - end.x, pin.y - end.y) < 19;
   const below = cue ? cue.y <= pin.y : onPath && approach && approach.y < end.y - 1;
   const cueRadius = 34;
-  const gap = cue && Math.abs(cue.y - pin.y) < 1 ? cueRadius + 1 : 32;
+  const gap = cue && Math.abs(cue.y - pin.y) < 1 ? cueRadius + 1 : clearance + 11;
+  if (dot && !cue && approach && Math.abs(approach.y - end.y) > Math.abs(approach.x - end.x) && (below ? bottom - pin.y : pin.y - frame.y) < h + gap) {
+    const x = pin.x + gap + w <= right ? pin.x + gap : pin.x - gap - w;
+    const y = Math.max(frame.y, Math.min(pin.y - r, bottom - h));
+    if (x >= frame.x) return { x, y, pointer: labelPointer(x, y, pin, w, r, clearance) };
+  }
   let best, penalty = Infinity;
   for (const sign of below ? [1, -1] : [-1, 1]) {
     const y = Math.max(frame.y, Math.min(Math.round(pin.y + sign * (r + gap) - r), bottom - h));
     for (const column of columns) {
       const x = Math.max(frame.x, Math.min(Math.round(column), right - w));
       const distance = (point) => Math.hypot(Math.max(x + r - point.x, point.x - x - w + r, 0), y + r - point.y);
-      if (distance(pin) < r + 21 + 8 || cue && distance(cue) < r + cueRadius) continue;
+      if (distance(pin) < r + clearance + 8 || cue && distance(cue) < r + cueRadius) continue;
       const score = Math.max(0, r + 12 - distance(end));
       if (score >= penalty) continue;
-      best = { x, y, pointer: labelPointer(x, y, pin, w, r) };
+      best = { x, y, pointer: labelPointer(x, y, pin, w, r, clearance) };
       if (!score) return best;
       penalty = score;
     }
@@ -6155,10 +6163,12 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
   }
   function update(selection) {
     const route = selection.travel;
-    const target = route?.pinLabels && travelPlace(selection);
-    if (!target) return clear();
+    if (!route?.pinLabels) return clear();
     const step = route.steps[selection.linkedRouteStep];
-    const pin = project(worldPoint(target)), bounds = frame();
+    const target = travelPlace(selection);
+    if (!step || !target && !step.pinLabel) return clear();
+    const end = project(worldPoint(route.locations[step.letter]));
+    const pin = target ? project(worldPoint(target)) : end, bounds = frame();
     if (!label) mount();
     const changed = previous !== step || label.hidden;
     if (previous !== step) {
@@ -6176,7 +6186,6 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       label.hidden = false;
       size = { w: label.offsetWidth, h: label.offsetHeight };
     }
-    const end = project(worldPoint(route.locations[step.letter]));
     let cue;
     if (step.cue) {
       const point = project(worldPoint(step.cue));
@@ -6184,7 +6193,7 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       cue = { x: point.x + dx, y: point.y + dy };
     }
     const approach = !cue && step.fit.length > 1 ? project(worldPoint(step.fit.at(-2))) : void 0;
-    const placement = travelLabelLayout(bounds, pin, size, end, cue, approach);
+    const placement = travelLabelLayout(bounds, pin, size, end, cue, approach, !target);
     if (!placement) {
       if (!label.hidden) {
         label.hidden = true;
@@ -6205,6 +6214,51 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
     if (changed || moved2) invalidate(changed ? "content" : "panels");
   }
   return { update, clear };
+}
+
+// place-overlay.js
+function createPlaceOverlay({ lookup, stage, panel, signal, worldPoint, project }) {
+  let active;
+  function clear() {
+    const old = active;
+    active = void 0;
+    old?.lifetime.abort();
+  }
+  signal.addEventListener("abort", clear, { once: true });
+  function definition(place) {
+    if (!place || signal.aborted) return;
+    const value = lookup(place.id);
+    const fit = value?.fit;
+    if (!Array.isArray(fit) || fit.length !== 2 || typeof value.mount !== "function") return;
+    if (fit.every((p) => p?.area === place.area && Number.isFinite(p.x) && Number.isFinite(p.y)) && fit[0].x < fit[1].x && fit[0].y < fit[1].y) return value;
+  }
+  function select(place, travel) {
+    if (active && active.place === place && active.travel === travel) return;
+    clear();
+    const def = definition(place);
+    if (!def) return;
+    const lifetime = new AbortController();
+    const session = { lifetime, place, travel, fit: def.fit, corners: def.fit.map(worldPoint) };
+    active = session;
+    try {
+      session.paint = def.mount({ stage, panel, travel, signal: lifetime.signal });
+    } catch (error) {
+      if (active === session) clear();
+      throw error;
+    }
+  }
+  return {
+    covers: (place) => Boolean(definition(place)),
+    select,
+    get fit() {
+      return active?.fit;
+    },
+    draw(settled) {
+      if (!active) return;
+      const [a, b] = active.corners;
+      active.paint(project(a), project(b), settled);
+    }
+  };
 }
 
 // camera-flight.js
@@ -6921,7 +6975,7 @@ var ClickSelectionSurface = class {
       }
     }));
     if (!this.#active()) return;
-    this.#popover = !nodes.panel.hidden && !this.hasSteps();
+    this.#popover = !nodes.panel.hidden && !this.hasSteps() && !this.#metadata.panelForPlace?.(this.#selection.place);
     nodes.panel.dataset.presentation = this.#popover ? "popover" : "left";
     nodes.panel.setAttribute("role", this.#popover ? "dialog" : "region");
     const closeLabel = this.#selection.travel ? this.#metadata.clearTravelOnClose ? "Clear and close directions" : "Close directions" : this.#popover ? "Close pin details" : "Clear selection";
@@ -40598,6 +40652,14 @@ function mountAtlasView(root, {
     invalidate: mapGlass.invalidate,
     redraw: requestPan
   });
+  const placeOverlay = adapter.placeOverlay && createPlaceOverlay({
+    lookup: adapter.placeOverlay,
+    stage: query(".atlas-stage"),
+    panel: selectionPanel,
+    signal: viewSignal,
+    worldPoint: (point) => markers.worldPoint(point),
+    project: projectMapPoint
+  });
   const clickSurface = new ClickSelectionSurface({
     document,
     signal: viewSignal,
@@ -40614,7 +40676,7 @@ function mountAtlasView(root, {
       mapTools,
       results
     },
-    metadata: { byArea, places, clearTravelOnClose: Boolean(adapter.travelRoutes?.onClose) },
+    metadata: { byArea, places, clearTravelOnClose: Boolean(adapter.travelRoutes?.onClose), panelForPlace: placeOverlay?.covers },
     geometry: { worldPoint: (point) => markers.worldPoint(point), project: projectMapPoint },
     userPin: readSelectedUserPin
   });
@@ -40995,6 +41057,7 @@ function mountAtlasView(root, {
   }
   function focusTile(tile, point, stepZoomRatio, { w, h } = tile, fly = pointNeedsFlight(point)) {
     if (viewSignal.aborted) return;
+    if (point && placeOverlay?.fit && point === selectionStore.place) return;
     const position2 = point ? markers.worldPoint(point) : { x: tile.x + tile.w / 2, y: tile.y + tile.h / 2 };
     const frame2 = availableMapFrame();
     const scale = Math.min(frame2.w * 0.85 / w, frame2.h * 0.85 / h);
@@ -41074,6 +41137,7 @@ function mountAtlasView(root, {
     if (editing && selectedUserPin && renderedUserPinEpisode === userPinEpisode) return;
     selectionView.render();
     if (viewSignal.aborted) return;
+    placeOverlay?.select(travelPlace(selectionStore) ?? selectionStore.place, Boolean(selectionStore.travel));
     const userPinKey = selectedUserPin ? userPinEpisode : void 0;
     renderedUserPinEpisode = userPinKey;
     mobileSheet.present(
@@ -41118,7 +41182,12 @@ function mountAtlasView(root, {
   const travelStepFit = createTravelStepFit((point) => markers.worldPoint(point));
   function frameLocations(locations2, fly, animate = true) {
     const step = selectionStore.travel?.steps[selectionStore.linkedRouteStep];
-    const fit2 = step && step.fit === locations2 ? travelStepFit(selectionStore, availableMapFrame(), coarse.matches) : pointBoundsFit(Object.values(locations2).map((point) => markers.worldPoint(point)), availableMapFrame(), coarse.matches);
+    const fit2 = step && step.fit === locations2 ? travelStepFit(selectionStore, availableMapFrame(), coarse.matches, placeOverlay?.fit) : pointBoundsFit(
+      Object.values(locations2).map((point) => markers.worldPoint(point)),
+      availableMapFrame(),
+      coarse.matches,
+      locations2 === placeOverlay?.fit
+    );
     overview = false;
     centerAt(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetY, animate, void 0, fit2.targetX, fit2.scale, fly);
   }
@@ -41129,7 +41198,7 @@ function mountAtlasView(root, {
   }
   let reportedStepFit;
   function reportTravelStepFit() {
-    const fit2 = travelStepFit(selectionStore, availableMapFrame(), coarse.matches);
+    const fit2 = travelStepFit(selectionStore, availableMapFrame(), coarse.matches, placeOverlay?.fit);
     if (!fit2) {
       reportedStepFit = void 0;
       return;
@@ -41680,6 +41749,7 @@ function mountAtlasView(root, {
       docked.hideAndClear();
       renderSelectionPanel();
       if (viewSignal.aborted) return;
+      if (placeOverlay?.fit) fitQuestSteps(placeOverlay.fit, pointNeedsFlight(place));
       if (compact.matches) viewport.scrollIntoView({ block: "nearest" });
       requestDraw();
       return;
@@ -41985,7 +42055,10 @@ function mountAtlasView(root, {
     mobileSheet.refreshHint();
     popoverPresentation?.refresh();
     renderCanvasScene();
-    travelLabel?.update(selectionStore);
+    if (placeOverlay?.fit) {
+      travelLabel?.clear();
+      placeOverlay.draw(!cameraController.hasFlight);
+    } else travelLabel?.update(selectionStore);
     travelReveal?.painted();
     clickSurface.position();
   }

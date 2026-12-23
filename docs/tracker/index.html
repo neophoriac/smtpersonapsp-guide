@@ -17,6 +17,7 @@
 <link rel="stylesheet" data-sheet="map" data-href="atlas/map-view.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/direction-card.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/pin-cards.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/puzzle.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/conversations.css">
 <link rel="stylesheet" data-sheet="reader" href="search/search.css">
 <link rel="stylesheet" data-sheet="catalog" data-href="reference/stores.css">
@@ -69,13 +70,24 @@
     </button>
     <div id="story-panel" role="region" aria-labelledby="story-label" hidden>
       <label id="story-label" for="story-objective">Story checkpoint</label>
-      <select id="story-objective"></select>
+      <div class="story-picker"><select id="story-objective"></select><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div data-questions hidden></div>
       <p data-story-help></p>
-      <div class="story-links"></div>
+      <div class="story-links" hidden>
+    <a data-story-chapter><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>Open guide chapter</a>
+    <a href="#tracker/list-rewards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C12 3 6 1 6 5c0 3 3 3 6 3s6 0 6-3c0-4-6-2-6 3z"/></svg>Story rewards</a>
+  </div>
       <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
-      <div class="save-actions"><button type="button" class="save-btn" data-save-action="import">Open save file</button><button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button></div>
+      <div class="story-source" hidden>
+        <strong data-story-method></strong>
+        <span hidden>Last read <time></time></span>
+      </div>
       <p class="save-status" role="status"></p>
+      <div class="save-actions" data-story-sync role="group" aria-label="Auto-sync" hidden>
+        <button type="button" class="save-btn" data-save-action="sync"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Refresh</button>
+        <button type="button" class="save-btn" data-save-action="reconnect"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Reconnect</button>
+        <button type="button" class="save-btn" data-save-action="stop"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.25 12a9.25 9.25 0 1 1-18.5 0 9.25 9.25 0 0 1 18.5 0ZM9.5 9.5h5v5h-5z"/></svg>Stop following</button>
+      </div>
       <a class="save-view" href="#tracker">Open save tracker<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
   </div>  <form class="guide-search" role="search" data-guide-search data-guide-search-source="search/guide-search-data.js" aria-label="Guide search">
@@ -89,13 +101,96 @@
       <p role="status" aria-live="polite"></p><ul aria-label="Search results"></ul>
     </div>
   </form>
-</div><article data-page="tracker"><a class="crumb" href="./">‹ Guide</a><h1 tabindex="-1">Save Tracker</h1><div class="source-profile">
-      <img src="assets/characters/face-0.webp" width="46" height="46" alt="">
-      <div><strong data-slot-chapter hidden></strong><span class="save-source"></span></div>
+</div><article data-page="tracker"><a class="crumb" href="./">‹ Guide</a><h1 tabindex="-1">Save Tracker</h1><div class="profile-actions">
+      <div class="source-profile">
+        <img src="assets/characters/face-0.webp" width="46" height="46" alt="">
+        <div><strong data-slot-chapter hidden></strong><span class="save-source"></span></div>
+      </div>
+      <button type="button" class="save-btn" data-manage-saves aria-haspopup="dialog" aria-controls="save-manager"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 5h5v4H6zm7 10h5v4h-5z"/></svg>Manage saves</button>
     </div>
-    <div class="save-connect">
+    <dialog class="save-manager" id="save-manager" aria-labelledby="save-manager-title">
+    <header>
+      <h2 id="save-manager-title">Manage saves</h2>
+      <button type="button" data-close-manager aria-label="Close Manage saves" autofocus><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button>
+    </header>
+    <div class="manager-body">
+      <div class="source-settings">
+        <p class="save-empty">Open a save or start auto-sync to manage it here.</p>
+        <div role="group" aria-labelledby="slot-settings-title">
+          <div class="save-info">
+    <strong id="slot-settings-title">Numbered save</strong>
+    <span data-slot-method role="status"></span>
+    <span data-slot-folder-error role="alert" hidden></span>
+    <div class="save-clocks">
+      <p data-slot-sync hidden>Last checked · <time></time></p>
+      <p data-slot-read hidden>Last read · <time></time></p>
+    </div>
+  </div>
+          <div class="save-actions"><button type="button" class="save-btn" data-save-action="follow" aria-label="Follow save folder · Numbered save">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync" aria-label="Refresh · Numbered save">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect" aria-label="Reconnect · Numbered save">Reconnect</button><button type="button" class="save-btn" data-save-action="stop" aria-label="Stop following · Numbered save">Stop following</button></div>
+        </div>
+        <div role="group" aria-labelledby="system-settings-title">
+          <div class="save-info">
+    <strong id="system-settings-title">System save</strong>
+    <span data-system-method role="status"></span>
+    <span data-system-folder-error role="alert" hidden></span>
+    <div class="save-clocks">
+      <p data-system-sync hidden>Last checked · <time></time></p>
+      <p data-system-read hidden>Last read · <time></time></p>
+    </div>
+  </div>
+          <div class="save-actions"><button type="button" class="save-btn" data-system-action="follow" aria-label="Follow save folder · System save">Follow save folder</button><button type="button" class="save-btn" data-system-action="sync" aria-label="Refresh · System save">Refresh</button><button type="button" class="save-btn" data-system-action="reconnect" aria-label="Reconnect · System save">Reconnect</button><button type="button" class="save-btn" data-system-action="stop" aria-label="Stop following · System save">Stop following</button></div>
+        </div>
+      </div>
+      <details class="save-help">
+        <summary>Loading your saves</summary>
+        <div>
+          <div>
+            <h3>Which file do I need?</h3>
+            <p>Both files are named <b>PERSONA.SAV</b>. Look under <b>memstick/PSP/SAVEDATA</b>.</p>
+            <p><b>Numbered slots</b> like ULUS104320000 track story, party, items and activities.</p>
+            <p>The <b>system save</b> in ULUS10432SYSI tracks movies and route clears across playthroughs.</p>
+          </div>
+          <div>
+            <h3>Manual import</h3>
+            <p><b>Open save file</b> detects either type. <b>Open system save</b> loads only the shared profile.</p>
+            <p>Reopen the file after saving. ZIP files and emulator save states won’t load.</p>
+          </div>
+          <div>
+            <h3>Auto-sync</h3>
+            <p>Sync <b>SAVEDATA</b> for the latest slot and system save.</p>
+            <p><b>Both routes</b> tracks each route’s newest slot. Story, map and party use the newest overall.</p>
+            <p data-folder-help="drop" hidden>Drop folders again after reloading the guide.</p>
+          </div>
+          <div>
+            <h3>Stop or clear?</h3>
+            <p><b>Stop following</b> pauses updates and keeps your progress.</p>
+            <p><b>Clear numbered progress</b> resets tracking for both routes, including checks and answers.</p>
+            <p><b>Clear system save</b> removes only the shared profile.</p>
+            <p>Clearing affects this browser only. The tracker never edits or uploads PSP saves.</p>
+          </div>
+        </div>
+      </details>
+      <details class="save-reset" hidden>
+        <summary>Reset tracker data</summary>
+        <div class="reset-actions">
+          <p>Clearing only affects this browser. Your PSP save files stay intact.</p>
+          <button type="button" class="save-btn" data-save-action="forget" aria-controls="clear-numbered" aria-expanded="false">Clear numbered progress</button>
+          <button type="button" class="save-btn" data-system-action="forget">Clear system save</button>
+        </div>
+        <div id="clear-numbered" role="group" aria-labelledby="clear-question" aria-describedby="clear-impact" data-owns-escape hidden>
+          <strong id="clear-question">Clear progress for SEBEC and Snow Queen?</strong>
+          <p id="clear-impact">This removes both routes’ numbered snapshots, sync link, markers, manual story selection, checks and answers from this browser. Your system profile and PSP save files stay intact.</p>
+          <div class="save-actions">
+            <button type="button" class="save-btn" data-cancel-clear>Cancel</button>
+            <button type="button" class="save-btn" data-confirm-clear>Clear both routes</button>
+          </div>
+        </div>
+      </details>
+    </div>
+  </dialog>
+    <section class="save-connect" aria-labelledby="sync-title">
     <div class="source-rail" role="group" aria-label="Auto-sync source">
-      <h2>Auto-sync</h2>
+      <h2 id="sync-title">Auto-sync</h2>
       <div class="connection-choices">
         <div class="sync-choice">
     <button type="button" data-connection="local" aria-pressed="true" aria-controls="source-controls">
@@ -127,10 +222,6 @@
   </div>
       </div>
       <span class="sr-only" role="status" data-sync-notice></span>
-      <div class="sync-times" hidden>
-        <div><span data-sync-label>Last sync</span> <time data-last-sync></time></div>
-        <div><span data-modified-label></span> <time data-save-modified></time></div>
-      </div>
     </div>
     <div class="source-workspace">
       <div id="source-controls">
@@ -161,13 +252,11 @@
         </form>
         <div class="connection-active" hidden>
           <div class="connection-summary" data-cloud-summary><strong></strong> <small></small></div>
-          <div class="connection-actions" data-cloud-actions>
-            <button type="button" class="save-btn" data-cloud-refresh>Refresh</button>
-            <button type="button" class="save-btn" data-dropbox-folder hidden>Change folder</button>
-            <button type="button" class="save-btn" data-cloud-change>Change</button>
-            <button type="button" class="save-btn" data-cloud-disconnect>Disconnect</button>
+          <div class="sync-pair" data-cloud-actions>
+            <button type="button" class="save-btn" data-cloud-refresh><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg><span>Refresh</span></button>
+            <button type="button" class="save-btn" data-cloud-disconnect><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l1-1a3.55 3.55 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0M9 19l-1 1a3.55 3.55 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0M8 3v3M3 8h3m10 10v3m2-5h3"/></svg>Disconnect</button>
           </div>
-          <div class="connection-actions" data-disconnect-check hidden>
+          <div class="connection-actions" data-disconnect-check data-owns-escape hidden>
             <strong data-disconnect-label></strong>
             <button type="button" class="save-btn" data-keep-connected>Keep connected</button>
             <button type="button" class="save-btn" data-confirm-disconnect>Disconnect</button>
@@ -176,20 +265,50 @@
         <div class="sync-primary">
           <div class="folder-drop" data-browser-drive hidden>
             <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg>
-            <strong data-drive-state role="status"></strong>
-            <span data-drive-help></span>
+            <div><strong data-drive-state role="status"></strong>
+              <span data-drive-help></span></div>
           </div>
-          <span data-sync-tip hidden></span>
-          <button type="button" class="save-btn" data-folder-connect hidden>
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19H2V5a1 1 0 0 1 1-1h6l2 3h10a1 1 0 0 1 1 1v2M2 9h20M8 16a6.5 6.5 0 0 1 11-2l1 1m0-4v4h-4m4 3a6.5 6.5 0 0 1-11 2l-1-1m0 4v-4h4"/></svg><span>Auto-sync save folder</span>
-          </button>
-          <button type="button" class="save-btn" data-enter-drive hidden>Enter drive letter</button>
+          <div data-sync-tip hidden>
+            <div data-folder-help="pick" hidden>
+              <strong><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg>PPSSPP save folder</strong>
+              <code>memstick/PSP/SAVEDATA</code>
+              <p data-picker-hint></p>
+            </div>
+            <div data-folder-help="file" hidden>
+              <strong><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg>Folder sync unavailable</strong>
+              <p>This browser can’t follow a local folder.</p>
+              <p>Choose <b>Dropbox</b> for a synced copy of SAVEDATA in your app folder.</p>
+              <p>Choose <b>WebDAV</b> if you have a server URL for your save folder.</p>
+            </div>
+          </div>
+          <div class="sync-pair" data-folder-actions hidden>
+            <button type="button" class="save-btn" data-folder-refresh><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg><span>Refresh</span></button>
+            <button type="button" class="save-btn" data-folder-stop><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l1-1a3.55 3.55 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0M9 19l-1 1a3.55 3.55 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0M8 3v3M3 8h3m10 10v3m2-5h3"/></svg>Stop following</button>
+          </div>
+        </div>
+        <div class="connection-details">
+          <div class="sync-times" hidden>
+            <div><span data-sync-label>Last sync</span> <time data-last-sync></time></div>
+            <div><span data-modified-label></span> <time data-save-modified></time></div>
+          </div>
+          <div class="folder-options">
+            <button type="button" class="save-btn" data-folder-connect hidden>
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19H2V5a1 1 0 0 1 1-1h6l2 3h10a1 1 0 0 1 1 1v2M2 9h20M8 16a6.5 6.5 0 0 1 11-2l1 1m0-4v4h-4m4 3a6.5 6.5 0 0 1-11 2l-1-1m0 4v-4h4"/></svg><span>Auto-sync save folder</span>
+            </button>
+            <button type="button" class="save-btn" data-enter-drive hidden>Enter drive letter</button>
+          </div>
+          <div class="cloud-changes" hidden>
+            <button type="button" class="save-btn" data-dropbox-folder hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg>Change folder</button>
+            <button type="button" class="save-btn" data-cloud-change><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-2a5 5 0 0 1 5-5h6a5 5 0 0 1 5 5v2"/></svg><span>Change</span></button>
+          </div>
         </div>
         <div class="saved-connection dropbox-saved" hidden>
           <span data-dropbox-status role="status"></span>
-          <label class="connection-check" hidden><input type="checkbox" data-dropbox-auto aria-describedby="dropbox-auto-hint">Reconnect on open</label>
+          <div class="reconnect-option">
+            <label class="connection-check" hidden><input type="checkbox" data-dropbox-auto aria-describedby="dropbox-auto-hint">Reconnect on open</label>
+            <span id="dropbox-auto-hint" hidden>Allow Dropbox sign-in popups.</span>
+          </div>
           <button type="button" class="save-btn" data-dropbox-forget>Forget Dropbox settings</button>
-          <span id="dropbox-auto-hint" hidden>Allow popups for this site. Dropbox may ask you to sign in again.</span>
           <span role="alert" class="save-error" hidden></span>
         </div>
         <div class="saved-connection webdav-saved" hidden>
@@ -199,61 +318,52 @@
           <span role="alert" class="save-error" hidden></span>
         </div>
       </div>
-      <div class="source-alternatives">
-        <div class="save-actions">
-          <span><button type="button" class="save-btn" data-save-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open save file</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-slot" aria-label="How to use Open save file" data-tip="How to use Open save file">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
-    </svg>
-  </button></span>
-          <span><button type="button" class="save-btn" data-system-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open system save</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-system" aria-label="How to use Open system save" data-tip="How to use Open system save">
-    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
-    </svg>
-  </button></span>
-        </div>
-        <input type="file" id="persona-save" aria-label="Open save file" accept=".sav,.SAV" multiple hidden>
-        <input type="file" id="persona-system" aria-label="Open system save" accept=".sav,.SAV" hidden>
-        <span data-import-status role="status" hidden></span>
-        <details class="file-options"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 5h5v4H6zm7 10h5v4h-5z"/></svg>Save folders &amp; settings</summary>
-          <div class="source-settings">
-            <div><strong>Numbered save</strong><p data-slot-sync hidden>Last sync · <time></time></p><p data-slot-read hidden></p><div class="save-actions">
-              <button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button>
-              <button type="button" class="save-btn" data-save-action="forget">Clear slot</button>
-            </div></div>
-            <div><strong>System save</strong><p data-system-sync hidden>Last sync · <time></time></p><p data-system-read hidden></p><div class="save-actions">
-              <button type="button" class="save-btn" data-system-action="follow">Follow save folder</button><button type="button" class="save-btn" data-system-action="sync">Refresh</button><button type="button" class="save-btn" data-system-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-system-action="stop">Stop following</button>
-              <button type="button" class="save-btn" data-system-action="forget">Clear system save</button>
-            </div></div>
-          </div>
-          <p class="save-drop"></p>
-          <details><summary>Loading your saves</summary>
-            <p>PPSSPP keeps US PSP saves in its memstick under PSP/SAVEDATA, and both kinds are named PERSONA.SAV. Your regular Agastya Tree save sits in a numbered slot folder such as ULUS104320000. It holds your story checkpoint, party, item and trap boxes, story rewards, optional activities, shards, towers and spell-card credits. The system profile in ULUS10432SYSI holds the Movie gallery and route clears shared across playthroughs. Load either or both, and each updates its own lists. Switch between the six layouts with Layout at any time.</p><p>Open save file reads either kind of PERSONA.SAV and recognizes which one it is. Open system save loads only the profile from ULUS10432SYSI. Choose the PERSONA.SAV file itself, since ZIP files and save states can&#39;t be read.</p><p>PPSSPP keeps the game and system saves in memstick/PSP/SAVEDATA, each named PERSONA.SAV. Use Auto-sync save folder and choose SAVEDATA to follow the slot you saved to most recently (ULUS104320000 and so on) and your system save (ULUS10432SYSI). In Both routes it also follows your newest SEBEC save and newest Snow Queen save, even if a save from before the routes split is newer. Story, map and party still follow your most recent slot. If a route has no readable save, the tracker keeps what this browser last loaded for it. You can also pick a single slot folder or the system folder, though each only reads its own save. Some browsers need you to drop the folder onto the tracker instead, and to drop it again after the page reloads. For a one-time read, use Open save file or Open system save. In Both routes, Open save file holds one save per route. The tracker never uploads or changes your saves.</p><p>The tracker reads your saves only while it is open and never changes or uploads them. This browser keeps your progress, checks, answers, folder links, layout and list choices. Clear slot removes every numbered snapshot, the slot sync link, markers, the manual story selection, and optional activity checks and answers for both routes. Clear system save removes only the system profile and its link. Either clear keeps your layout, route and list choices, and map settings.</p>
-          </details>
-        </details>
-      </div>
+      <span data-drop-notice role="status" hidden></span>
     </div>
+  </section>
+    <section class="manual-import" aria-labelledby="imports-title">
+    <h2 id="imports-title">Manual import</h2>
+    <div>
+      <div class="save-actions">
+        <span><button type="button" class="save-btn" data-save-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open save file</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-slot" aria-label="How to use Open save file" data-tip="How to use Open save file">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button></span>
+        <span><button type="button" class="save-btn" data-system-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open system save</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-system" aria-label="How to use Open system save" data-tip="How to use Open system save">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button></span>
+      </div>
+      <input type="file" id="persona-save" aria-label="Open save file" accept=".sav,.SAV" multiple hidden>
+      <input type="file" id="persona-system" aria-label="Open system save" accept=".sav,.SAV" hidden>
+      <p><span data-import-drop hidden>Drop PERSONA.SAV here. </span><span data-import-hint></span></p>
+      <p data-import-status role="status" hidden></p>
+    </div>
+  </section>
     
     <dialog class="sync-help" id="sync-help-local" aria-labelledby="sync-title-local">
       <header><h2 id="sync-title-local">Folder</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
-      <ol><li>Use PPSSPP's PSP/SAVEDATA, any synced folder with the ULUS10432 slots directly inside or a WebDAV drive mapped in Windows. Syncthing, Dropbox Desktop with offline files or Android FolderSync over SMB can keep a synced copy current.</li><li>Open <b>Auto-sync</b> and choose <b>Folder</b>. In Chrome, select <b>Auto-sync save folder</b> and pick the folder. In Firefox, or if Chrome's picker refuses a drive, drag it from File Explorer onto the drop area. Pick single slot folders to follow only those slots.</li><li>Keep the guide tab visible and check Live and Last sync.</li></ol>
-      <details class="sync-device" id="folder-webdav-example">
+      <ol data-folder-help="pick" hidden><li>Choose <b>Auto-sync save folder</b> and select PPSSPP’s <b>PSP/SAVEDATA</b> folder. The tracker follows your newest numbered save and the system save.</li><li>Check for <b>Live</b> and <b>Last sync</b>.</li></ol><ol data-folder-help="file" hidden><li>This browser can’t follow a local folder. For automatic updates, choose <b>Dropbox</b> or <b>WebDAV</b>.</li><li>To load a file once, use <b>Manual import</b> below Auto-sync.</li></ol><ol data-folder-help="drop" hidden><li>Use PPSSPP's PSP/SAVEDATA, any synced folder with the ULUS10432 slots directly inside or a WebDAV drive mapped in Windows. Syncthing, Dropbox Desktop with offline files or Android FolderSync over SMB can keep a synced copy current.</li><li>Open <b>Auto-sync</b> and choose <b>Folder</b>. In Chrome, select <b>Auto-sync save folder</b> and pick the folder. In Firefox, or if Chrome's picker refuses a drive, drag it from File Explorer onto the drop area. Pick single slot folders to follow only those slots.</li><li>Keep the guide tab visible and check Live and Last sync.</li></ol>
+      
+      <details class="sync-device" id="folder-webdav-example" data-folder-help="drop" hidden>
         <summary>Windows 11 mapped WebDAV drive example</summary>
         <ol><li>In WebDAV FS on the Android handheld, share PSP/SAVEDATA as read only and start the server. This method doesn't need CORS.</li><li>Keep the handheld and PC on the same trusted network.</li><li>In Windows 11 File Explorer, select <b>This PC</b>, then <b>…</b> (See more) and <b>Map network drive</b>.</li><li>Pick a drive letter, paste the address WebDAV FS shows into the <b>Folder</b> box and select <b>Finish</b>.</li><li>Sign in if Windows asks. A password-protected share needs a trusted HTTPS address.</li><li>Drag the drive from <b>This PC</b> onto the guide's <b>Folder</b> drop area. If it doesn't open straight onto the ULUS10432 folders, drag the SAVEDATA folder inside it instead.</li></ol>
       </details>
-      <p>Dropped folders and drives are forgotten on reload. Drag them in again.</p>
+      <p data-folder-help="drop" hidden>Dropped folders and drives are forgotten on reload. Drag them in again.</p>
     </dialog>
     <dialog class="sync-help" id="sync-help-dropbox" aria-labelledby="sync-title-dropbox">
       <header><h2 id="sync-title-dropbox">Dropbox</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
-      <ol><li>Open the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Create a scoped app with <b>App folder</b> access, or open your existing app.</li><li>In <b>Permissions</b>, check <b>files.metadata.read</b> and <b>files.content.read</b>, then select <b>Submit</b>.</li><li>In <b>Settings → OAuth 2</b>, set <b>Allow public clients</b> to <b>Allow</b>. The tracker always uses PKCE and never needs your app secret, so keep that secret private.</li><li>In the tracker, enter your <b>Dropbox app key</b> and select <b>Continue</b>.</li><li>In <b>Folder inside the app</b>, enter where your saves will go and select <b>Continue</b>. Any name inside Apps / your app works. For example, <b>/Persona</b> means <b>Apps / your app / Persona</b>. Leave the field empty to use the app root.</li><li>Choose one sign-in method, then follow its steps.
+      <ol><li>Open the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Create a scoped app with <b>App folder</b> access, or open your existing app.</li><li>In <b>Permissions</b>, check <b>files.metadata.read</b> and <b>files.content.read</b>, then select <b>Submit</b>.</li><li>In <b>Settings → OAuth 2</b>, set <b>Allow public clients</b> to <b>Allow</b>. The tracker always uses PKCE and never needs your app secret, so keep that secret private.</li><li data-sync-host="browser" hidden>In the tracker, enter your <b>Dropbox app key</b> and select <b>Continue</b>.</li><li data-sync-host="launcher" hidden>Enter your <b>Dropbox app key</b> and <b>Folder inside the app</b> together. Use <b>/Persona</b> for <b>Apps / your app / Persona</b>, or leave the folder blank for the app root.</li><li data-sync-host="browser" hidden>In <b>Folder inside the app</b>, enter where your saves will go and select <b>Continue</b>. Any name inside Apps / your app works. For example, <b>/Persona</b> means <b>Apps / your app / Persona</b>. Leave the field empty to use the app root.</li><li data-sync-host="launcher" hidden>Select <b>Start Dropbox sign-in</b>, then <b>Authorize on Dropbox</b>. Allow read access and copy the one-time code.</li><li data-sync-host="browser" hidden>Choose one sign-in method, then follow its steps.
       <details class="sync-device"><summary>One-time code</summary>
         <ol>
           <li>Select <b>One-time code</b>. After you approve access, Dropbox shows a short code that you paste here.</li>
@@ -271,7 +381,7 @@
           <li>Select <b>Sign in to Dropbox</b>, then allow access.</li>
           <li>Optional. Once a successful sync has saved your Dropbox key and folder with <b>Remember</b> checked, turn on <b>Reconnect on open</b> and allow popups for this site. The guide then tries to reconnect once when it opens if you are still following Dropbox, and Dropbox may ask you to sign in again. The guide stores no login, and <b>Disconnect</b> stops these automatic attempts.</li>
         </ol>
-      </details></li><li>Upload the contents of PPSSPP <b>PSP/SAVEDATA</b> to your chosen destination in the same Dropbox account, keeping the slot folders directly inside it. The tracker reads only slot folders such as <b>ULUS104320000/PERSONA.SAV</b>. If <b>Apps / your app</b> is missing, connect first so Dropbox creates it.
+      </details></li><li data-sync-host="launcher" hidden>Return to the tracker, paste the <b>One-time code</b> and select <b>Connect Dropbox</b>.</li><li>Upload the contents of PPSSPP <b>PSP/SAVEDATA</b> to your chosen destination in the same Dropbox account, keeping the slot folders directly inside it. The tracker reads only slot folders such as <b>ULUS104320000/PERSONA.SAV</b>. If <b>Apps / your app</b> is missing, connect first so Dropbox creates it.
       <details class="sync-device"><summary>Android with FolderSync</summary>
         <ol>
           <li>In <a href="https://foldersync.io/docs/help/v2/folderpairs/" target="_blank" rel="noopener noreferrer">FolderSync</a>, add your Dropbox account, create a folderPair and choose <b>To right folder</b>.</li>
@@ -293,37 +403,40 @@
           <li>Run the first backup manually. iOS decides when later backups run.</li>
         </ol>
       </details></li><li>After uploading, select <b>Check Dropbox again</b> if the tracker is still waiting. Look for <b>Live</b>.</li></ol>
-      <p>Remembered settings are saved only after the tracker reads your folder. Closing or reloading the page still signs you out. <b>Change folder</b> switches to another folder in the same app. <b>Forget Dropbox settings</b> removes the remembered app key and folder.</p>
+      
+      <p data-sync-host="browser" hidden>Remembered settings are saved only after the tracker reads your folder. Closing or reloading the page still signs you out. <b>Change folder</b> switches to another folder in the same app. <b>Forget Dropbox settings</b> removes the remembered app key and folder.</p><p data-sync-host="launcher" hidden>To use a different app or folder, select <b>Change</b> and sign in again.</p>
     </dialog>
     <dialog class="sync-help" id="sync-help-webdav" aria-labelledby="sync-title-webdav">
       <header><h2 id="sync-title-webdav">WebDAV</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
-      <ol><li>Share the <b>SAVEDATA</b> folder with read access. For a handheld on your home network, connect both devices to the same Wi-Fi and keep the server running.</li><li>Enable <b>CORS</b> for the guide’s site. In WebDAV FS, look under <b>Settings → Advanced</b>. Use HTTPS with a trusted certificate for password access.</li><li>Paste the folder URL that lists the <b>ULUS10432</b> folders. If you shared <b>SAVEDATA</b> itself, use the server address with a trailing slash. Enter login details in the separate fields.</li><li>Choose <b>Connect WebDAV</b> and allow local network access if prompted. Check for <b>Live</b> and an advancing <b>Last sync</b>.</li></ol>
-      <p>Only the address is remembered. After a reload, sign in again to a protected share. If the browser blocks the direct connection, use the Windows mapped drive example in the info beside Folder.</p>
-      <button type="button" data-folder-example aria-haspopup="dialog" aria-controls="sync-help-local">Windows mapped drive example</button>
+      <ol><li>Share the <b>SAVEDATA</b> folder with read access. For a handheld on your home network, connect both devices to the same Wi-Fi and keep the server running.</li><li data-sync-host="browser" hidden>Enable <b>CORS</b> for the guide’s site. In WebDAV FS, look under <b>Settings → Advanced</b>. Use HTTPS with a trusted certificate for password access.</li><li>Paste the folder URL that lists the <b>ULUS10432</b> folders. If you shared <b>SAVEDATA</b> itself, use the server address with a trailing slash. Enter login details in the separate fields.</li><li data-sync-host="browser" hidden>Choose <b>Connect WebDAV</b> and allow local network access if prompted. Check for <b>Live</b> and an advancing <b>Last sync</b>.</li><li data-sync-host="launcher" hidden>Leave <b>Remember this server and reconnect automatically</b> checked to resume syncing when you reopen the guide. Choose <b>Connect WebDAV</b> and check for <b>Live</b>.</li></ol>
+      
+      <p data-sync-host="browser" hidden>The browser can remember the server address. For a protected share, sign in again after reloading. <span data-folder-help="drop">If the browser blocks the connection, try a mapped drive.</span></p><p data-sync-host="launcher" hidden>The local guide server keeps your login in memory. You can reload the page while it runs. After the guide server restarts, sign in again for a protected share. A remembered public folder can reconnect without a password.</p>
+      <button type="button" data-folder-example data-folder-help="drop" hidden aria-haspopup="dialog" aria-controls="sync-help-local">Windows mapped drive example</button>
     </dialog>
     <dialog class="sync-help" id="sync-help-slot" aria-labelledby="sync-title-slot">
       <header><h2 id="sync-title-slot">Open save file</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
       <ol><li>Save in the game at an Agastya Tree. In <b>PSP/SAVEDATA</b>, open the numbered folder for your slot, such as <b>ULUS104320000</b>.</li><li>Choose <b>Open save file</b> and select <b>PERSONA.SAV</b>. Check that the story checkpoint matches your save.</li></ol>
+      
       <p>This loads a snapshot. Open the file again after saving, or choose an auto-sync method. PPSSPP save states use a different format.</p>
     </dialog>
     <dialog class="sync-help" id="sync-help-system" aria-labelledby="sync-title-system">
       <header><h2 id="sync-title-system">Open system save</h2>
         <button type="button" aria-label="Close setup instructions" autofocus>
-          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
         </button>
       </header>
       <ol><li>Find <b>PSP/SAVEDATA/ULUS10432SYSI</b> in the memory stick folder. This is the system profile shared across playthroughs.</li><li>Choose <b>Open system save</b> and select <b>PERSONA.SAV</b> inside that folder to update movie and route clear progress.</li></ol>
+      
       <p>This is a one-time read. Your numbered save still controls the story checkpoint and party.</p>
     </dialog>
-  </div>
     <div class="route-control">
       <div class="route-options" role="group" aria-label="Routes to track">
         <button type="button" data-route-mode="auto" aria-pressed="true">Current route</button>
@@ -1096,9 +1209,9 @@
       <a href="mikage-ruins/">Open guide · Mikage Ruins</a>
       <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="door">
       <div class="side-row">
-        <strong id="list-mikage-ruins-door">Open the B2 seal and descend to B8</strong>
+        <strong id="list-mikage-ruins-door">Pass the B2 seal and descend to B8</strong>
         <div class="side-control">
-          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the B2 seal and descend to B8" aria-describedby="list-mikage-ruins-door-state">Done</label>
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the B2 seal and descend to B8" aria-describedby="list-mikage-ruins-door-state">Done</label>
           <button type="button" aria-describedby="list-mikage-ruins-door" hidden></button>
         </div>
       </div>
@@ -1902,7 +2015,10 @@
         <div><p data-track-route></p><strong data-story-value></strong></div>
         <button type="button" class="save-btn" data-save-action="select">Choose a checkpoint</button>
       </div>
-      <div class="story-links"></div>
+      <div class="story-links" hidden>
+    <a data-story-chapter><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>Open guide chapter</a>
+    <a href="#tracker/list-rewards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C12 3 6 1 6 5c0 3 3 3 6 3s6 0 6-3c0-4-6-2-6 3z"/></svg>Story rewards</a>
+  </div>
       <p data-story-help></p>
       <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
       <div class="story-choices" hidden>

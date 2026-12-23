@@ -17,6 +17,7 @@
 <link rel="stylesheet" data-sheet="map" data-href="atlas/map-view.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/direction-card.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/pin-cards.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/puzzle.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/conversations.css">
 <link rel="stylesheet" data-sheet="reader" href="search/search.css">
 <link rel="stylesheet" data-sheet="catalog" data-href="reference/stores.css">
@@ -69,13 +70,24 @@
     </button>
     <div id="story-panel" role="region" aria-labelledby="story-label" hidden>
       <label id="story-label" for="story-objective">Story checkpoint</label>
-      <select id="story-objective"></select>
+      <div class="story-picker"><select id="story-objective"></select><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div data-questions hidden></div>
       <p data-story-help></p>
-      <div class="story-links"></div>
+      <div class="story-links" hidden>
+    <a data-story-chapter><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>Open guide chapter</a>
+    <a href="#tracker/list-rewards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C12 3 6 1 6 5c0 3 3 3 6 3s6 0 6-3c0-4-6-2-6 3z"/></svg>Story rewards</a>
+  </div>
       <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
-      <div class="save-actions"><button type="button" class="save-btn" data-save-action="import">Open save file</button><button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button></div>
+      <div class="story-source" hidden>
+        <strong data-story-method></strong>
+        <span hidden>Last read <time></time></span>
+      </div>
       <p class="save-status" role="status"></p>
+      <div class="save-actions" data-story-sync role="group" aria-label="Auto-sync" hidden>
+        <button type="button" class="save-btn" data-save-action="sync"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Refresh</button>
+        <button type="button" class="save-btn" data-save-action="reconnect"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Reconnect</button>
+        <button type="button" class="save-btn" data-save-action="stop"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.25 12a9.25 9.25 0 1 1-18.5 0 9.25 9.25 0 0 1 18.5 0ZM9.5 9.5h5v5h-5z"/></svg>Stop following</button>
+      </div>
       <a class="save-view" href="#tracker">Open save tracker<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
   </div>  <form class="guide-search" role="search" data-guide-search data-guide-search-source="search/guide-search-data.js" aria-label="Guide search">
@@ -186,7 +198,7 @@
       </div>
       <span class="side-state" id="step-devils-peak-eleven-state"></span>
       <p>From the down stairs, go W1 S2 W2 N5 W1 N1 W1 N2 W2 S2 W1 S2. The game turns you left and moves you 1 tile east. Let it happen, then go E1 S1 E1 S2 W1 S1 W2. The game turns you left and moves you 1 tile south. Let it happen, then go N1 back onto the tile that moved you. That tile now turns you left and moves you 1 tile west. Let it happen, then go W1 S2 W2 S2 E2 and face south to enter the chamber. Fight 5 Ocelot, then Black Widow, 2 Malphas and 3 Catoblepas. After both wins, go back into the chamber to open the warded door. From the same square outside the chamber, go E3 S2 E1 to the up stairs.</p><div class="side-links"><a href="#map=snow&amp;pin=d19-10-stairs-32-16"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>11F down stairs</span></a><a href="#map=snow&amp;pin=d19-10-room-1228-12-31"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>11F chamber door</span></a><a href="#map=snow&amp;pin=peak-1228-6"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>11F monument</span></a><a href="#map=snow&amp;pin=d19-10-stairs-20-32"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M20 10c0 5-8 12-8 12S4 15 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="2.7"/></svg><span>11F up stairs</span></a><a class="guide-link" href="bosses/devils-peak-11f/"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M6 4h10a2 2 0 0 1 2 2v14H8a2 2 0 0 1-2-2z"/><path d="M6 18a2 2 0 0 1 2-2h10"/></svg><span>Boss stats</span></a></div>
-    </li></ol><h2>12F chambers</h2><p>Devil’s Peak 12F has six chambers with three monuments each. Clear the chambers in the order below. The correct monument in each chamber starts two battles back to back. After you win both, return to the chamber. This opens the warded door in the first five chambers and grants the Snow Medal in the sixth. Any other monument starts a battle with 6 Slime and earns no progress.</p><p class="walk-trip"><a class="walk-route" href="#map=snow&amp;from=d19-10-stairs-20-32&amp;to=reward-1234-6-2&amp;via=save-1054&amp;via=peak-1229-3&amp;via=peak-1230-9&amp;via=peak-1231-3&amp;via=peak-1232-3&amp;via=peak-1233-9" aria-label="Show route from 11F up stairs to North center room on the map" data-tip="Show route from 11F up stairs to North center room on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Show route</a></p><ol class="side-steps" start="10"><li data-side-step="first">
+    </li></ol><h2>12F chambers</h2><p>Devil’s Peak 12F has six chambers with three monuments each. Clear the chambers in the order below. The correct monument in each chamber starts two battles back to back. After you win both, return to the chamber. This opens the warded door in the first five chambers and grants the Snow Medal in the sixth. Any other monument starts a battle with 6 Slime and earns no progress.</p><p class="walk-trip"><a class="walk-route" href="#map=snow&amp;from=d19-11-stairs-20-34&amp;to=reward-1234-6-2&amp;via=save-1054&amp;via=peak-1229-3&amp;via=peak-1230-9&amp;via=peak-1231-3&amp;via=peak-1232-3&amp;via=peak-1233-9" aria-label="Show route from 12F landing to North center room on the map" data-tip="Show route from 12F landing to North center room on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Show route</a></p><ol class="side-steps" start="10"><li data-side-step="first">
       <div class="side-row">
         <strong id="step-devils-peak-first">Clear the south middle room</strong>
         <div class="side-control">

@@ -52,11 +52,7 @@ export function playGold({frames, images, heading}, signal, finish) {
   if (!spot) return null;
   const stage = document.createElement('div');
   stage.className = 'guide-gold';
-  const hide=document.createElement('button');
-  hide.className='hide-flight';
-  hide.type='button';
-  hide.textContent='Hide butterfly';
-  hide.addEventListener('click',finish,{signal});
+  stage.setAttribute('aria-hidden','true');
   document.addEventListener('keydown',event=>{
     if(event.key==='Escape'&&!event.defaultPrevented)finish();
   },{signal});
@@ -66,8 +62,7 @@ export function playGold({frames, images, heading}, signal, finish) {
   const ctx = canvas.getContext('2d');
   if (!ctx) throw Error('Canvas unavailable');
   perch.append(canvas);
-  perch.setAttribute('aria-hidden','true');
-  stage.append(perch,hide);
+  stage.append(perch);
 
   let anchor = spot.anchor, dock, relocation, rest, exit, lastTile;
   let time = 0, tick, previous, magnification;

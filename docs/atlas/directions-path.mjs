@@ -70,7 +70,12 @@ function openingLegs(g,reverse){
   return (reverse?[...g.opening].reverse():g.opening).map(({from,to,via})=>{
     const area=from[0],[,x,y,w,h]=g.areas[area];
     const points=[from.slice(1),...via.map(([u,v])=>[(u-x)/w,(v-y)/h]),to.slice(1)];
-    return {area,points:reverse?points.reverse():points};
+    if(reverse)points.reverse();
+    // The opening walk uses hand-drawn bends, but its endpoints are the
+    // normal street nodes. Recover their IDs for ward and entrance cues.
+    const node=([u,v])=>g.nodes.findIndex(([id,a,b],i)=>id===area&&g.variants[i]==='normal'&&
+      Math.abs(u-a)<1e-6&&Math.abs(v-b)<1e-6);
+    return {area,points,startNode:node(points[0]),endNode:node(points.at(-1))};
   });
 }
 

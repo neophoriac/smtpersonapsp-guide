@@ -61,7 +61,7 @@ function openFusion(page){
   }).finally(()=>page.removeAttribute('aria-busy'));
 }
 const events={signal:lifetime.signal};
-let conversations,directions,exploration,atlas;
+let conversations,directions,exploration,atlas,puzzles;
 let openStores,characters;
 // #casinos/ref and #casino-key/ref open a Judgment 1999 page at a section or a
 // Code Breaker machine, from a map pin or the Casino Games checklist.
@@ -107,6 +107,7 @@ function initializeMap(modules){
     state.maps.set(id,{sidebar,camera:initialCamera(panel)});
   }
   atlas=modules.atlas;
+  puzzles=modules.puzzles;
 }
 
 // The map and the Guide take turns, as in the Kenzan guide. The Atlas project
@@ -130,7 +131,8 @@ function routeEdited(){
 }
 let mapLifetime,mapController;
 const adapters=resumeWorld=>Object.fromEntries([...state.maps.keys()].map(id=>[id,{
-  ...progress.current.adapter(id),travelRoutes:directions.adapter(id,id===resumeWorld),areaShading:exploration.adapter(id)
+  ...progress.current.adapter(id),travelRoutes:directions.adapter(id,id===resumeWorld),areaShading:exploration.adapter(id),
+  placeOverlay:puzzles.puzzleOverlay
 }]));
 
 function mountMap(incoming=location.hash,resumeWorld) {

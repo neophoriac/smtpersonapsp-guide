@@ -1,0 +1,68 @@
+/* A projected piece of the floor. Keep all map gestures and hit tests native. */
+#map-view .puzzle-board {
+  position:absolute;left:0;top:0;z-index:2;pointer-events:none;
+  width:700px;height:700px;max-width:none;transform-origin:0 0;
+}
+.puzzle-board .slab {fill:#393548;fill-opacity:.72;stroke:#bbb3d1;stroke-width:1.75;stroke-opacity:.62}
+.puzzle-board.ice .slab {fill:#122e49;fill-opacity:.52;stroke:#b4edff}
+.puzzle-board.stone [data-cell="12"] .slab,.puzzle-board.ice [data-cell="22"] .slab {fill-opacity:1}
+.puzzle-board .seal {stroke:#fff1ce;stroke-width:3.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.puzzle-board.ice .seal {stroke-width:5;stroke:#ffebfc}
+.puzzle-board .light {opacity:0;transition:opacity 130ms ease-out}
+.puzzle-board .lit .light {opacity:1}
+.puzzle-board.ice .lit .light {opacity:.92}
+.puzzle-board .sprite {filter:drop-shadow(0 1.5px 1.2px #100a22b3)}
+
+#map-view #atlas-selection .puzzle-controls {
+  grid-area:puzzle;color:var(--atlas-glass-ink);font:1rem/1.25 var(--body-font);
+  padding-block:14px;border-bottom:1px solid var(--hairline);margin-bottom:14px;
+}
+#map-view #atlas-selection[data-directions] .puzzle-controls {border:0;margin:0;padding:16px 0 0}
+#map-view #atlas-selection .puzzle-readout,#map-view #atlas-selection .puzzle-readout strong {
+  display:flex;align-items:center;gap:6px;
+}
+#map-view #atlas-selection .puzzle-readout {justify-content:space-between;margin-bottom:10px;font-variant-numeric:tabular-nums}
+#map-view #atlas-selection .puzzle-readout strong {font-weight:650}
+#map-view #atlas-selection .puzzle-readout>span {font-size:.9rem;color:var(--atlas-glass-muted)}
+.puzzle-strides {display:flex;gap:4px;margin-left:4px}
+.puzzle-strides i {box-sizing:border-box;width:8px;height:8px;border:1.5px solid var(--atlas-accent);border-radius:50%}
+.puzzle-strides .crossed {background:var(--atlas-accent)}
+#map-view #atlas-selection .puzzle-buttons {display:grid;grid-template-columns:44px 44px auto 44px;gap:8px}
+#map-view #atlas-selection .puzzle-buttons button {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  min-height:44px;min-width:0;padding:0;border:0;border-radius:24px;
+  background:var(--atlas-glass-field);box-shadow:var(--atlas-glass-raised);
+  color:inherit;font:inherit;font-weight:650;cursor:pointer;
+}
+#map-view #atlas-selection .puzzle-buttons button:disabled {opacity:.44;cursor:default}
+#map-view #atlas-selection .puzzle-buttons .puzzle-toggle {
+  background:var(--atlas-accent,var(--plum));color:var(--atlas-on-accent,#271936);
+}
+#map-view #atlas-selection .puzzle-buttons button:focus-visible {outline:2px solid currentColor;outline-offset:3px}
+@media (hover:hover) {
+  #map-view #atlas-selection .puzzle-buttons button:enabled:hover {filter:brightness(1.13)}
+}
+@media(max-width:48rem){
+  /* The expanded reader covers the illustration. Removing its box suspends
+     playback through the same observer as panning off the map. */
+  #map-view .atlas-shell:has(#atlas-selection[data-sheet-state=expanded]) .puzzle-board,
+  #map-view #atlas-selection[data-sheet-state=expanded] .puzzle-controls {display:none}
+  #map-view #atlas-selection:has(.puzzle-controls) .atlas-selection-header {
+    display:flex;align-items:center;flex-wrap:nowrap;gap:6px;padding-block:2px 8px;
+  }
+  #map-view #atlas-selection:has(.puzzle-controls) .atlas-selection-identity {order:0;flex:1}
+  #map-view #atlas-selection:has(.puzzle-controls) #atlas-selection-name {font-size:1.13rem;line-height:1.2}
+  #map-view #atlas-selection[data-sheet-state=peek]:has(.puzzle-controls) :is(#atlas-selection-collectible,.from-label) {display:none}
+  #map-view #atlas-selection:has(.puzzle-controls) #atlas-selection-body {padding-top:10px}
+  #map-view #atlas-selection .puzzle-controls {padding-top:0}
+  #map-view #atlas-selection[data-directions] .puzzle-controls {padding-top:12px}
+}
+@media(max-height:650px) and (max-width:48rem){
+  #map-view #atlas-selection[data-sheet-state=peek]:has(.puzzle-controls) :is(#atlas-selection-meta,.step-context) {display:none}
+  #map-view #atlas-selection:has(.puzzle-controls) #atlas-selection-name {font-size:1rem}
+  #map-view #atlas-selection[data-sheet-state=peek]:has(.puzzle-controls) #atlas-step-text {font-size:.92rem}
+  #map-view #atlas-selection:has(.puzzle-controls) .puzzle-controls {padding-top:4px}
+}
+@media(prefers-reduced-motion:reduce){
+  .puzzle-board .light {transition:none}
+}

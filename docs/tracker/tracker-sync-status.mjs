@@ -1,5 +1,13 @@
 import {direct,isDropboxWatch} from '../saves/cloud/cloud-source.mjs';
 
+// Touch browsers can expose the entry API even when the file manager can't
+// drag a directory into a tab. This controls hints only, never actual drops.
+export const folderPointer=globalThis.matchMedia?.('(any-pointer: fine)');
+export function suggestFolderDrop(){
+  const item=globalThis.DataTransferItem?.prototype;
+  return !!(folderPointer?.matches&&(item?.webkitGetAsEntry||item?.getAsEntry));
+}
+
 // Mapped drives share the Folder controls. A dropped folder and a browser
 // login may lose their reader on reload while the last snapshot survives.
 export const method=name=>name==='mapped'?'local':name;
@@ -14,7 +22,7 @@ export function watchMethod(watch){
 const problems={
   cors:'Unreachable',server:'Unreachable',mapped:'Drive offline',retry:'Sync failed',
   auth:'Access denied',denied:'Access denied',signin:'Sign in',expired:'Sign in',
-  noConnection:'Drop again',folder:'Wrong folder',unavailable:'Can’t read folder',
+  folder:'Wrong folder',unavailable:'Can’t read folder',
   config:'Check setup',settings:'Check settings',missing:'No saves',stale:'Retrying',
   format:'Invalid save',invalid:'Invalid save',crypto:'Can’t decrypt',fileIssue:'Read failed',
   insecure:'HTTPS needed',upgrade:'Restart guide',limit:'Too many links',
@@ -22,6 +30,7 @@ const problems={
   popupTimeout:'Timed out'
 };
 export function issueLabel(code,system=false){
+  if(code==='noConnection')return suggestFolderDrop()?'Drop again':'No folder';
   if(code==='empty')return system?'No system save':'No slot';
   return problems[code]||'Sync failed';
 }

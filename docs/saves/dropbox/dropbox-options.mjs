@@ -66,16 +66,16 @@ export function bindDropboxOptions(page,signal,{redraw,reset,message}){
     appKey.value=setup?.appKey||'';
     path.value=setup?.path??'';
     remember.checked=retry?.remember??!!saved;
-    registered.checked=!!retry?.quick;
+    registered.checked=retry?.registered??!!retry?.quick;
     quick.checked=supported&&!!setup?.quick;
-    manual.checked=!!setup&&!quick.checked;
+    manual.checked=retry?.manual??(!!setup&&!quick.checked);
     copy.textContent='Copy URL';
     appKey.addEventListener('input',()=>{
       registered.checked=manual.checked=quick.checked=false;
       if(stage!=='key')show('key');
     });
     path.addEventListener('input',()=>{if(stage!=='folder')show('folder');});
-    show(setup?'method':'key');
+    show(retry?.stage||(setup?'method':'key'));
   }
   // Only a completed method selection may start OAuth, even when Enter
   // submits the form while the corresponding button is hidden.
@@ -171,6 +171,8 @@ export function bindDropboxOptions(page,signal,{redraw,reset,message}){
       one('[data-field=appKey]')?.value===saved.appKey&&one('[data-field=path]')?.value===saved.path;
   }
   return {edit,step,draw,save,advance,canReconnect,hide:()=>{stage=null;options.hidden=true;submit.hidden=false;},
+    draft:()=>({stage,quick:quick.checked,manual:manual.checked,registered:registered.checked,remember:remember.checked}),
+    hasSettings:()=>!!saved,
     quick:()=>stage==='method'&&quick.checked,
     remember:()=>!options.hidden&&remember.checked};
 }

@@ -35,7 +35,7 @@ export function setupBoard(page,data,signal,onMode,onProgress){
   board.before(live);
   const header=node('div',null,'tracker-heading');
   page.querySelector('h1').before(header);
-  header.append(page.querySelector('h1'),page.querySelector('.source-profile'));
+  header.append(page.querySelector('h1'),page.querySelector('.profile-actions'));
   let {selected,both}=preferences();
   const modes=page.querySelectorAll('[data-route-mode]');
   for(const button of modes)button.addEventListener('click',()=>{

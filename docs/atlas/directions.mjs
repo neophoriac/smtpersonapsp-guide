@@ -21,12 +21,25 @@ function routeChoice(main,walk){
 function createPlan(world,signal){
   const listeners=new Set();
   const plan={from:'',to:'',via:[],phase:'',main:{routes:[]},shortest:false,world,
+    get startName(){
+      const place=this.places?.get(this.from);
+      // When the previous walk took the stairs, the pin names the way back.
+      // Only call it a landing if this walk starts by leaving it on foot.
+      if(this.actions&&place?.type.startsWith('stairs-')&&this.result.legs[0]?.points.length>1){
+        if(this.from==='d07-01-stairs-26-4')return 'Upper landing';
+        const floor=place.label.match(/\b(?:Maze \d+|\d+F|B\d+)\b/)?.[0];
+        if(floor)return floor+' landing';
+      }
+      return place?.name;
+    },
     get result(){return this.shortest?this.main.alternative:this.main;},
     get other(){return this.shortest?this.main:this.main.alternative;}
   };
   plan.adapter={
     highContrast:true,
     get destinationHighlight(){
+      // The puzzle player stands on the approach square at the end of the line.
+      if(plan.places?.get(plan.to)?.type==='puzzles')return;
       const last=plan.result.legs?.at(-1);
       return {color:'#ffe3a5',raised:!!last&&!!plan.graph.variants[last.endNode]};
     },
@@ -59,9 +72,13 @@ function createPlan(world,signal){
   const publish=command=>{for(const fn of listeners)fn(command);};
   function itinerary(){
     if(!plan.result.routes.length)return;
-    const name=plan.places.get(plan.to).name;
+    const destination=plan.places.get(plan.to).name;
+    // Both endpoints of a town outing are the same. Name it for the two
+    // places visited, using the storefront instead of the individual counter.
+    const outing=plan.result.street&&plan.from===plan.to&&plan.via.length===2;
+    const name=outing?plan.via.map(id=>plan.places.get(plan.graph.interiors[id]||id).name).join(' and '):destination;
     return {name,usePlacePins:true,pins:stepPins,pinLabels:{ring:'#8a5cdb',rim:'#c6a3ff'},
-      steps:directionSteps(plan.graph,plan.result,name,plan.actions)};
+      steps:directionSteps(plan.graph,plan.result,destination,plan.actions)};
   }
   plan.full=()=>[...plan.result.legs,...(plan.other?.legs||[])]
     .flatMap(({area,points})=>points.map(([x,y])=>({area,x,y})));
@@ -155,8 +172,8 @@ function panel(shell,plan,onEdit){
     const complete=from&&to;
     for(const input of inputs){
       const p=places?.get(plan[input.dataset.end]);
-      input.value=p?.name||'';
-      input.dataset.tip=p?p.name+' · '+p.label:'';
+      input.value=(input.dataset.end==='from'?plan.startName:p?.name)||'';
+      input.dataset.tip=p?input.value+' · '+p.label:'';
       input.disabled=!places;
     }
     show.hidden=!result.routes.length;

@@ -22,8 +22,23 @@ function figure(rows){
   return Array.from(paths,([fill,d])=>`<path fill="${fill}" d="${d}"/>`).join('');
 }
 
+// Keep the torso and accessories from the direction marker. At mid-stride
+// lift one foot for a front/back view or spread the legs in profile.
+function pose(rows,profile=false){
+  const stand=figure(rows);
+  const stride=foot=>figure(rows.map((row,y)=>{
+    if(y<28)return row;
+    if(profile){
+      const gap=y>=30?2:1;
+      return row.slice(gap,12)+'.'.repeat(2*gap)+row.slice(12,-gap);
+    }
+    const lifted=rows[y+1]||'.'.repeat(24);
+    return foot?row.slice(0,12)+lifted.slice(12):lifted.slice(0,12)+row.slice(12);
+  }));
+  return [stand,stride(0),stride(1)];
+}
 const poses={
-  north:figure([
+  north:pose([
     '.......###..............',
     '.....###nn######........',
     '....#nnbn#nnbbbn##......',
@@ -57,7 +72,7 @@ const poses={
     '.......#nnn##nnn#.......',
     '.......####..####.......'
   ]),
-  east:figure([
+  east:pose([
     '...........###..........',
     '.......####nn####.......',
     '.....##nbbbnnnnbn##.....',
@@ -90,8 +105,8 @@ const poses={
     '.......#ggv#ggv#........',
     '.......#nbb##nbi##......',
     '.......###########......'
-  ]),
-  south:figure([
+  ],true),
+  south:pose([
     '.............###........',
     '........######n####.....',
     '......##nbbbnn#nnb##....',
@@ -125,7 +140,7 @@ const poses={
     '......#ibn#..#ibn#......',
     '......#####..#####......'
   ]),
-  west:figure([
+  west:pose([
     '..........###...........',
     '.......####nn####.......',
     '.....##nbnnnnbbbn##.....',
@@ -158,8 +173,12 @@ const poses={
     '........#vgg#vgg#.......',
     '......##ibn##bbn#.......',
     '......###########.......'
-  ])
+  ],true)
 };
+
+export function playerFigure(facing,foot=0){
+  return poses[facing][foot];
+}
 
 const angle={north:0,east:90,south:180,west:270};
 
@@ -170,7 +189,7 @@ export function playerIcon(facing,heading){
   const tip=facing==='east'||facing==='west'?-14:-18;
   const stem=heading==='east'||heading==='west'?-13:-17.3;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="56" height="56" viewBox="-28 -28 56 56">
-    <g shape-rendering="crispEdges">${poses[facing]}</g>
+    <g shape-rendering="crispEdges">${playerFigure(facing)}</g>
     <g stroke="#1b1031" stroke-linejoin="round" stroke-width="1.8">
       <path transform="rotate(${angle[facing]}) translate(${offset} ${tip})" d="M-8 0L0 -9L8 0Z" fill="#ffcf5f"/>
       <path transform="rotate(${angle[heading]}) translate(${-offset} 0)" d="M-3 ${stem}V-20H-7.5L0-27L7.5-20H3V${stem}Z" fill="#68ffdc"/>

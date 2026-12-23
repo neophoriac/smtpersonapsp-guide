@@ -4,6 +4,7 @@ import {setupBoard} from './tracker-board.mjs';
 import {trackerView} from './tracker-lists.mjs';
 import {bossAt} from './checklists/boss-state.mjs';
 import {bindSources,drawSources,drawSyncTimes} from './tracker-sources.mjs';
+import {folderPointer} from './tracker-sync-status.mjs';
 import {setupOptional} from './checklists/optional.mjs';
 import {storyChoices} from './story-choices.mjs';
 import {node,link,mapLink} from './tracker-dom.mjs';
@@ -176,8 +177,7 @@ function drawStory(page,guide,state){
   page.querySelector('[data-track-route]').textContent=chosen?w[chosen.route]:w.objective;
   for(const links of guide.querySelectorAll('.story-links')){
     links.hidden=!chosen;
-    links.replaceChildren();
-    if(chosen)links.append(link(w.chapter,chosen.page),link(w.map,'map='+chosen.map+'&area='+chosen.area));
+    if(chosen)links.querySelector('[data-story-chapter]').href='#'+chosen.page;
   }
   const help=state.live?w.panelFollow:manual!==null&&save?w.panelPaused:!chosen&&!save?w.noSaveHint:w.panelHelp;
   for(const el of guide.querySelectorAll('[data-story-help]'))el.textContent=help;
@@ -313,7 +313,7 @@ export function setupTracker(guide,signal,currentPin,onProgress){
       drawReview?.(view);
     }
     if(!page){previous=state;return;}
-    const selectFocus=guide.querySelector(':is([data-save-action],[data-system-action]):focus');
+    const selectFocus=guide.querySelector(':is([data-save-action],[data-system-action],.save-view):focus');
     drawSources(guide,page,state,view.scope);
     connections?.draw(state);
     select.value=state.chosen?.id||'';
@@ -331,12 +331,24 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     }
     if(projected)board.draw(view);
     if(restoreFocus)restoreFocus();
-    if(selectFocus?.hidden)selectFocus.closest('section,#story-panel,.save-connect')?.querySelector('button:not([hidden]),select')?.focus({preventScroll:true});
+    if(selectFocus?.closest('[hidden]')){
+      const panel=selectFocus.closest('#story-panel');
+      const settings=selectFocus.closest('.save-manager');
+      let target;
+      if(panel)target=panel.querySelector('.save-view:not([hidden])')||select;
+      else if(settings){
+        const actions=selectFocus.closest('.save-actions');
+        const resume=actions?.querySelector(':is([data-save-action=reconnect],[data-system-action=reconnect],[data-save-action=sync],[data-system-action=sync]):not([hidden])');
+        target=resume&&!resume.closest('[hidden]')?resume:settings.querySelector('[data-close-manager]');
+      }else target=selectFocus.closest('section,.save-connect')?.querySelector('button:not([hidden]),select');
+      target?.focus({preventScroll:!settings});
+    }
     previous=state;
   }
   if(page){
     buildChoices(page,select);
     connections=bindSources(guide,page,session,signal);
+    folderPointer?.addEventListener('change',()=>draw(session.snapshot()),{signal});
     showStory=panelEvents(guide.querySelector('[data-story-control]'),guide.querySelector('.story-chip'),guide.querySelector('#story-panel'),select,signal);
     guide.addEventListener('click',event=>{
       const button=event.target.closest('button');

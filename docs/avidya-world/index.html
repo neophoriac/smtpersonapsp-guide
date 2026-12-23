@@ -17,6 +17,7 @@
 <link rel="stylesheet" data-sheet="map" data-href="atlas/map-view.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/direction-card.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/pin-cards.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/puzzle.css">
 <link rel="stylesheet" data-sheet="map" data-href="atlas/conversations.css">
 <link rel="stylesheet" data-sheet="reader" href="search/search.css">
 <link rel="stylesheet" data-sheet="catalog" data-href="reference/stores.css">
@@ -69,13 +70,24 @@
     </button>
     <div id="story-panel" role="region" aria-labelledby="story-label" hidden>
       <label id="story-label" for="story-objective">Story checkpoint</label>
-      <select id="story-objective"></select>
+      <div class="story-picker"><select id="story-objective"></select><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
       <div data-questions hidden></div>
       <p data-story-help></p>
-      <div class="story-links"></div>
+      <div class="story-links" hidden>
+    <a data-story-chapter><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></svg>Open guide chapter</a>
+    <a href="#tracker/list-rewards"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h18v4H3zM5 12v9h14v-9M12 8v13M12 8C12 3 6 1 6 5c0 3 3 3 6 3s6 0 6-3c0-4-6-2-6 3z"/></svg>Story rewards</a>
+  </div>
       <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
-      <div class="save-actions"><button type="button" class="save-btn" data-save-action="import">Open save file</button><button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button></div>
+      <div class="story-source" hidden>
+        <strong data-story-method></strong>
+        <span hidden>Last read <time></time></span>
+      </div>
       <p class="save-status" role="status"></p>
+      <div class="save-actions" data-story-sync role="group" aria-label="Auto-sync" hidden>
+        <button type="button" class="save-btn" data-save-action="sync"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Refresh</button>
+        <button type="button" class="save-btn" data-save-action="reconnect"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 5v5h-5M4 19v-5h5M4.6 9a8 8 0 0 1 14.1-1.6L20 10M4 14l1.3 2.6A8 8 0 0 0 19.4 15"/></svg>Reconnect</button>
+        <button type="button" class="save-btn" data-save-action="stop"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.25 12a9.25 9.25 0 1 1-18.5 0 9.25 9.25 0 0 1 18.5 0ZM9.5 9.5h5v5h-5z"/></svg>Stop following</button>
+      </div>
       <a class="save-view" href="#tracker">Open save tracker<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
     </div>
   </div>  <form class="guide-search" role="search" data-guide-search data-guide-search-source="search/guide-search-data.js" aria-label="Guide search">
@@ -106,14 +118,14 @@
       <li>In the east area’s <a href="#map=other&amp;area=d17-04">1F</a>, there’s an <a href="#map=other&amp;pin=d17-04-room-1049-5-11">Agastya Tree</a> near the west edge. Take the <a href="#map=other&amp;pin=d17-04-stairs-12-40">southwest stairs</a> up to 2F.</li>
     </ol>
     <h2>2F, east to west</h2>
-    <p class="walk-trip"><a class="walk-route" href="#map=other&amp;from=d17-04-stairs-12-40&amp;to=d17-01-stairs-2-2&amp;via=d17-05-room-1050-15-35&amp;via=d17-05-passage-0-38&amp;via=d17-03-passage-0-38" aria-label="Show route from Stairs to 2F to Stairs to 1F on the map" data-tip="Show route from Stairs to 2F to Stairs to 1F on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Show route</a></p>
+    <p class="walk-trip"><a class="walk-route" href="#map=other&amp;from=d17-05-stairs-10-40&amp;to=d17-01-stairs-2-2&amp;via=d17-05-room-1050-15-35&amp;via=d17-05-passage-0-38&amp;via=d17-03-passage-0-38" aria-label="Show route from 2F landing to Stairs to 1F on the map" data-tip="Show route from 2F landing to Stairs to 1F on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Show route</a></p>
     <ol>
       <li>On the east area’s <a href="#map=other&amp;area=d17-05">2F</a>, an <a href="#map=other&amp;pin=d17-05-room-1050-15-35">Agastya Tree</a> stands near the stairs. Head west to the <a href="#map=other&amp;pin=d17-05-passage-0-38">west passage</a>.</li>
       <li>Cross the middle area’s <a href="#map=other&amp;area=d17-03">2F</a> to its <a href="#map=other&amp;pin=d17-03-passage-0-38">west passage</a>.</li>
       <li>On the west area’s <a href="#map=other&amp;area=d17-01">2F</a>, take the <a href="#map=other&amp;pin=d17-01-stairs-2-2">northwest stairs</a> down.</li>
     </ol>
     <h2>The northern section</h2>
-    <p>The stairs bring you to a northern section of the west area’s 1F, cut off from where you started. Walking through it, you pass <a href="#map=other&amp;pin=d17-00-room-1089-9-9">Trish’s Spring</a>, an <a href="#map=other&amp;pin=d17-00-room-1048-9-5">Agastya Tree</a>, a <a href="#map=other&amp;pin=d17-00-passage-19-5">shop</a> and a <a href="#map=other&amp;pin=d17-00-room-1122-23-5">Velvet Room</a>,<span class="walk-bind"><a class="walk-route" href="#map=other&amp;from=d17-01-stairs-2-2&amp;to=d17-00-room-1122-23-5&amp;via=d17-00-room-1089-9-9&amp;via=d17-00-room-1048-9-5&amp;via=d17-00-passage-19-5" aria-label="Show route from Stairs to 1F to Velvet Room on the map" data-tip="Show route from Stairs to 1F to Velvet Room on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg></a></span> in that order. Use them before you go north.</p>
+    <p>The stairs bring you to a northern section of the west area’s 1F, cut off from where you started. Walking through it, you pass <a href="#map=other&amp;pin=d17-00-room-1089-9-9">Trish’s Spring</a>, an <a href="#map=other&amp;pin=d17-00-room-1048-9-5">Agastya Tree</a>, a <a href="#map=other&amp;pin=d17-00-passage-19-5">shop</a> and a <a href="#map=other&amp;pin=d17-00-room-1122-23-5">Velvet Room</a>,<span class="walk-bind"><a class="walk-route" href="#map=other&amp;from=d17-00-stairs-2-4&amp;to=d17-00-room-1122-23-5&amp;via=d17-00-room-1089-9-9&amp;via=d17-00-room-1048-9-5&amp;via=d17-00-passage-19-5" aria-label="Show route from 1F landing to Velvet Room on the map" data-tip="Show route from 1F landing to Velvet Room on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg></a></span> in that order. Use them before you go north.</p>
     <p class="walk-trip"><a class="walk-route" href="#map=other&amp;from=d17-00-room-1122-23-5&amp;to=d23-00-passage-22-22&amp;via=d17-00-passage-20-0&amp;via=d23-01-stairs-42-42" aria-label="Show route from Velvet Room to Passage on the map" data-tip="Show route from Velvet Room to Passage on the map"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Show route</a></p>
     <ol>
       <li>Take the <a href="#map=other&amp;pin=d17-00-passage-20-0">passage</a> north.</li>

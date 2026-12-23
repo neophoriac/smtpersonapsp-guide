@@ -1,9 +1,4 @@
-/* Keep the stop letter distinct from the map icon and the route itself. */
 #map-view .atlas-travel-label {font-family:var(--body-font);color:var(--ink)}
-#map-view .atlas-travel-letter {
-  background:#f5efb5;color:#241339;
-  box-shadow:inset 0 0 0 2.5px #e9db5b,0 0 0 .75px #291640,var(--atlas-glass-raised-drop);
-}
 
 /* Only live directions add these controls to the shared selection card. */
 #map-view #atlas-selection:not([data-directions]) :is(.from-label,.phone-full,.route-options,.itinerary,.step-context,.step-hint,.route-foot,.dir-stop-list,.directions){display:none}
@@ -83,15 +78,16 @@
 #atlas-selection[data-directions] .stop.past + .stop::before {background:var(--lavender)}
 #atlas-selection[data-directions] .letter {
   display:grid;place-items:center;width:34px;height:34px;border-radius:50%;
-  font-size:1rem;font-weight:700;background:var(--atlas-glass-field);box-shadow:var(--atlas-glass-raised);
+  font-size:1rem;font-weight:700;
+  color:var(--pin-ink);background:var(--pin-fill);box-shadow:inset 0 0 0 1.5px var(--pin-stroke),var(--atlas-glass-raised-drop);
 }
 
 #atlas-selection[data-directions] .stop[aria-current] .stop-title {color:var(--primary)}
-#atlas-selection[data-directions] .letter,#atlas-selection[data-directions] .pin-key {
-  color:var(--pin-ink);background:var(--pin-fill);box-shadow:inset 0 0 0 1.5px var(--pin-stroke),var(--atlas-glass-raised-drop);
-}
-#atlas-selection[data-directions] [aria-current=step] .letter,#atlas-selection[data-directions] .pin-key {
-  background:var(--current-fill);color:var(--current-ink);box-shadow:inset 0 0 0 2px var(--current-stroke),var(--atlas-glass-raised-drop);
+/* The current stop has the same badge on the map and in the card. */
+#map-view .atlas-travel-letter,
+#atlas-selection[data-directions] [aria-current=step] .letter,
+#atlas-selection[data-directions] .pin-key {
+  background:#e9db5b;color:#241339;box-shadow:none;
 }
 #atlas-selection[data-directions] .pin-key {
   display:inline-grid;place-items:center;min-width:1.7em;height:1.7em;margin-right:7px;line-height:1;border-radius:50%;font-weight:700;font-size:.95em;
@@ -151,7 +147,7 @@
   #atlas-selection[data-directions] #atlas-selection-body {
     display:grid;align-content:start;align-items:center;
     grid-template-columns:44px minmax(0,1fr) 44px;column-gap:10px;
-    grid-template-areas:"options options options" "prev instruction next" "stops stops stops"
+    grid-template-areas:"options options options" "prev instruction next" "puzzle puzzle puzzle" "stops stops stops"
       "editor editor editor" "actions actions actions" "list list list";
     padding-block:12px calc(84px + env(safe-area-inset-bottom));
   }

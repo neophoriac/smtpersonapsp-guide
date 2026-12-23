@@ -1,41 +1,68 @@
-.save-connect {
-  display:grid; grid-template-columns:minmax(13.5rem,24%) minmax(0,1fr);
+.save-connect,.manual-import {
+  --sync-pad:1.25rem;
+  display:grid; grid-template-columns:clamp(12.5rem,20%,16.25rem) minmax(0,1fr);
   margin-bottom:1rem; font-size:1rem;
 }
 .source-rail {
-  display:flex; flex-direction:column; min-width:0; padding:1.25rem;
+  display:flex; flex-direction:column; min-width:0; padding:var(--sync-pad) 1rem;
   border-right:1px solid var(--hairline);
 }
-#guide .source-rail h2 { font:400 1.25rem/1.3 var(--display-font); margin:0 0 .75rem; border:0; padding:0; }
-.connection-choices { display:grid; gap:.3rem; }
+#guide .source-rail h2,#guide .manual-import h2 { font:400 1.25rem/1.3 var(--display-font); margin:0; border:0; padding:0; }
+#guide .source-rail h2 { margin-bottom:.75rem; }
+.connection-choices { display:grid; gap:.375rem; grid-auto-rows:1fr; }
 .sync-times {
-  margin-top:auto; padding-top:1rem; color:var(--soft); line-height:1.45;
-  font-size:.91rem; font-variant-numeric:tabular-nums;
+  display:flex; align-items:center; flex-wrap:wrap; gap:.25rem 1.25rem;
+  color:var(--soft); line-height:1.45; font-size:.94rem; font-variant-numeric:tabular-nums;
 }
-.sync-times [data-last-sync] { font-weight:700; color:var(--ink); margin-left:.2rem; }
+.sync-times time { font-weight:700; color:var(--ink); margin-left:.2rem; }
+/* Use one height for ordinary setup forms across all three methods. */
 .source-workspace {
   container:source / inline-size; display:flex; flex-direction:column;
-  min-width:0; padding:0 1.25rem .75rem;
+  min-width:0; padding:var(--sync-pad);
+  min-block-size:max(var(--base-space),var(--drive-min,0px),var(--server-min,0px),var(--account-min,0px));
 }
 #source-controls {
-  flex:1; display:grid; grid-template-columns:minmax(0,1fr); align-content:center;
-  gap:.65rem; min-height:14.7rem; padding:1rem 0;
+  display:flex; flex-direction:column; flex:1 0 auto; gap:.75rem;
 }
-.connection-actions,.connection-active,.source-alternatives {
-  display:flex; align-items:center; flex-wrap:wrap; gap:.55rem .85rem;
+.connection-actions,.connection-active,.folder-options,.cloud-changes,.connection-details {
+  display:flex; align-items:center; flex-wrap:wrap; gap:.5rem 1rem;
 }
-.sync-choice,.source-alternatives .save-actions > span {
+.connection-active,.connection-details { justify-content:space-between; }
+.connection-details:has(>.sync-times[hidden]) > .cloud-changes { margin-left:auto; }
+.folder-options:not(:has(>button:not([hidden]))),
+.connection-details:not(:has(.sync-times:not([hidden]),.folder-options:not([hidden]) button:not([hidden]),.cloud-changes:not([hidden]))) { display:none; }
+#guide .cloud-changes .save-btn,#guide [data-enter-drive] {
+  gap:.5rem; border:0; padding-inline:0; background:none;
+}
+#guide .cloud-changes .save-btn:hover,#guide [data-enter-drive]:hover {
+  text-decoration:underline; text-underline-offset:.2em;
+}
+.sync-pair { display:flex; gap:.5rem; flex-wrap:wrap; align-items:stretch; max-width:100%; }
+#guide .sync-pair .save-btn {
+  flex:none; gap:.5rem; white-space:nowrap; overflow-wrap:normal;
+  padding:.5rem 1rem; min-height:max(44px,2.75rem); border:0;
+}
+#guide .sync-pair :is([data-cloud-disconnect],[data-folder-stop]),#guide :is([data-confirm-disconnect],[data-confirm-clear]) {
+  color:var(--danger); background:rgb(255 72 72 / 14%); border-color:transparent;
+}
+#guide .sync-pair :is([data-cloud-disconnect],[data-folder-stop]):hover,#guide :is([data-confirm-disconnect],[data-confirm-clear]):hover {
+  background:rgb(255 72 72 / 22%);
+}
+.sync-choice,.manual-import .save-actions > span {
   display:flex; align-items:center; min-width:0; border-radius:8px;
 }
 .sync-choice { color:var(--soft); }
 .sync-choice:has([aria-pressed=true]) { color:var(--plum); background:var(--selected); }
-.sync-choice [data-connection],.sync-info,.sync-help button {
+@media (forced-colors:active) {
+  .sync-choice [aria-pressed=true] { text-decoration:underline; text-underline-offset:.2em; }
+}
+.sync-choice [data-connection],.sync-info,.sync-help button,[data-close-manager] {
   appearance:none; border:0; background:none; color:inherit; cursor:pointer;
   font:inherit; font-weight:700; min-height:44px; border-radius:8px;
 }
 .sync-choice [data-connection] {
   display:flex; align-items:center; gap:.75rem; text-align:left; flex:1;
-  padding:.4rem .1rem .4rem .625rem; min-height:52px; min-width:0;
+  padding:.25rem .125rem .25rem .625rem; min-height:52px; min-width:0;
 }
 .sync-choice small {
   display:flex; align-items:center; gap:.375rem; font-weight:400;
@@ -45,29 +72,31 @@
   content:""; flex:none; width:.5rem; height:.5rem; background:var(--plum); border-radius:50%;
 }
 .sync-choice small:not([data-issue]) svg { display:none; }
+.sync-choice small[data-live]::before { background:var(--collected); }
 .sync-choice small[data-issue] { color:var(--danger); font-weight:700; }
 .sync-choice small span { min-width:0; }
 .sync-choice [data-connection]>span { min-width:0; }
-[data-import-status] { flex-basis:100%; font-size:.94rem; color:var(--soft); }
-.sync-info,.sync-help button { display:grid; place-items:center; padding:0; width:40px; flex:none; }
-.sync-info:hover,.sync-help button:hover,.sync-choice [data-connection]:hover {
+[data-drop-notice] { font-size:.94rem; color:var(--soft); }
+[data-drop-notice] { margin-block-start:.75rem; }
+.sync-info,.sync-help button,[data-close-manager] { display:grid; place-items:center; padding:0; width:44px; flex:none; }
+.sync-info:hover,.sync-help button:hover,.sync-choice [data-connection]:hover,[data-close-manager]:hover {
   color:var(--ink); background:var(--over);
 }
-.sync-choice button:focus-visible { outline-offset:-3px; }
-.source-alternatives .sync-info { color:var(--plum); }
-.sync-help {
+.sync-choice button:focus-visible { outline:2px dashed var(--ink); outline-offset:-5px; }
+.manual-import .sync-info,[data-close-manager] { color:var(--plum); }
+.sync-help,.save-manager {
   width:min(35rem,calc(100vw - 2rem)); max-width:none; max-height:calc(100dvh - 2rem);
   margin:auto; padding:0 clamp(1rem,4vw,1.6rem) 1.3rem; border:0; border-radius:15px;
   font:1rem/1.55 var(--body-font); color:var(--ink); background:var(--nav);
   overflow-wrap:anywhere; overscroll-behavior:contain; box-shadow:0 12px 42px var(--overlay-shadow);
 }
-.sync-help::backdrop { background:rgb(13 10 26 / .63); }
-.sync-help header {
+.sync-help::backdrop,.save-manager::backdrop { background:rgb(13 10 26 / .63); }
+.sync-help header,.save-manager header {
   display:flex; align-items:center; justify-content:space-between; gap:.75rem;
   position:sticky; top:0; background:var(--nav); padding:.85rem 0 .6rem;
   border-bottom:1px solid var(--hairline);
 }
-#guide .sync-help h2 { font:400 1.6rem/1.2 var(--display-font); margin:0; padding:0; border:0; }
+#guide .sync-help h2,#guide .save-manager h2 { font:400 1.6rem/1.2 var(--display-font); margin:0; padding:0; border:0; }
 .sync-help header button { width:44px; }
 #guide .sync-help [data-folder-example] {
   display:block; width:fit-content; max-width:100%; margin-top:.4rem;
@@ -97,11 +126,17 @@
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:end;
   gap:.65rem 1rem; margin-bottom:.8rem;
 }
-.connection-fields[data-provider=webdav] { grid-template-columns:2fr 1fr 1fr; }
+.connection-fields[data-provider=webdav] { grid-template-columns:minmax(0,1.5fr) repeat(2,minmax(0,1fr)); }
 .connection-fields[data-provider=folder],.connection-fields[data-provider=dropbox]:has(label[hidden]) { grid-template-columns:minmax(0,35rem); }
 .connection-fields label { display:grid; gap:.3rem; min-width:0; font-size:1rem; }
+.dropbox-key { min-width:0; display:flex; flex-wrap:wrap; gap:.5rem .75rem; align-items:center; justify-content:space-between; }
+#guide [data-app-help] {
+  border:0; background:none; padding:0; min-height:44px; margin-block:-.5rem -.25rem;
+  color:var(--plum); font:inherit; font-size:.94rem; font-weight:700; cursor:pointer;
+}
+#guide [data-app-help]:hover { text-decoration:underline; text-underline-offset:.2em; }
 .connection-fields input {
-  font:inherit; min-width:0; width:100%; min-height:46px; padding:.5rem .7rem;
+  font:inherit; min-width:0; width:100%; min-height:44px; padding:.5rem .7rem;
   background:var(--field); color:var(--ink); border:1px solid var(--edge); border-radius:9px;
 }
 .connection-fields input::placeholder { color:var(--soft); opacity:1; }
@@ -122,9 +157,14 @@
 .saved-connection {
   flex-wrap:wrap; width:100%; color:var(--soft); border-top:1px solid var(--hairline);
 }
-.saved-connection span:first-child { margin-right:auto; padding-block:.3rem; }
+.saved-connection>span:first-child { margin-right:auto; padding-block:.375rem; }
 .saved-connection .connection-check { margin:0; color:var(--ink); }
-#dropbox-auto-hint { flex-basis:100%; padding-bottom:.55rem; }
+.reconnect-option { flex:1 1 19rem; min-width:0; }
+.reconnect-option:has(label[hidden]) { display:none; }
+#dropbox-auto-hint { display:block; padding-left:1.85rem; max-width:60ch; font-size:.94rem; }
+.dropbox-saved:has(.reconnect-option label:not([hidden]))>[data-dropbox-status] {
+  position:absolute; width:1px; height:1px; padding:0; overflow:hidden; clip-path:inset(50%);
+}
 #guide .saved-connection .save-btn {
   min-height:44px; margin:0; padding:.35rem 0; font-size:inherit;
   background:none; color:var(--plum); border:none;
@@ -135,52 +175,111 @@
 .connection-actions output { flex:1 1 17rem; color:var(--soft); font-size:.96rem; line-height:1.45; }
 #guide [data-cloud-submit] { background:var(--plum); color:var(--field); border:none; }
 #guide [data-cloud-submit]:hover { background:var(--ink); }
-.connection-summary { flex:1 1 11rem; }
+.connection-summary { flex:1 1 12rem; min-width:0; }
+.connection-summary strong { font-size:1.125rem; }
 .connection-summary strong,.connection-summary small { display:block; }
 .connection-summary small { margin-top:.2rem; color:var(--soft); font-size:.94rem; }
 .connection-active .connection-actions { gap:.5rem; }
-#guide :is([data-cloud-disconnect],[data-confirm-disconnect]) { background:none; color:var(--danger); border:none; }
-#guide :is([data-cloud-disconnect],[data-confirm-disconnect]):hover { background:var(--field); }
 
-.sync-primary {
-  display:grid; justify-items:center; gap:.7rem; min-width:0; text-align:center;
-}
+.sync-primary { display:flex; flex-wrap:wrap; align-items:center; gap:.75rem 1rem; min-width:0; }
 .sync-primary:not(:has(> :not([hidden]))) { display:none; }
 .sync-primary:has(.folder-drop:not([hidden])) {
-  padding:1rem; border:1px dashed var(--plum); border-radius:10px; background:var(--field);
+  flex:1 0 auto; padding:1rem; border:1px dashed var(--edge); border-radius:10px; background:var(--field);
 }
-.sync-primary:has(.folder-drop[data-following=true]) { border-style:solid; border-color:var(--hairline); }
+.sync-primary:has(.folder-drop[data-following=true]) { flex:none; border-color:transparent; padding:0; background:none; }
+.source-workspace[data-mapped-drive] .sync-primary:has([data-following=false]) {
+  padding:.625rem .75rem;
+}
+.source-workspace[data-mapped-drive] [data-following=false] strong { display:none; }
+.source-workspace[data-mapped-drive] [data-following=false] svg { width:20px; height:20px; }
 .receiving .sync-primary:has(.folder-drop:not([hidden])) { background:var(--selected); }
-[data-sync-tip],.folder-drop { max-width:50ch; font-size:.95rem; line-height:1.4; color:var(--soft); }
-.folder-drop svg { display:block; margin:0 auto .55rem; color:var(--plum); }
+[data-sync-tip],.folder-drop { font-size:.95rem; line-height:1.4; color:var(--soft); }
+[data-sync-tip] strong { display:flex; align-items:center; gap:.625rem; color:var(--ink); font-size:1.125rem; }
+[data-sync-tip] svg { flex:none; color:var(--plum); }
+[data-sync-tip] code { display:block; margin-top:.75rem; color:var(--plum); font-size:.95rem; }
+#guide [data-sync-tip] p { margin:.75rem 0 0; font:inherit; }
+[data-sync-tip] b { color:var(--ink); }
+.folder-drop { flex:1 1 18rem; display:flex; align-items:center; gap:1rem; min-width:0; }
+.folder-drop div { max-width:68ch; }
+.folder-drop svg { flex:none; color:var(--plum); }
 .folder-drop strong { display:block; color:var(--ink); font-size:1.125rem; margin-bottom:.2rem; }
-#guide .sync-primary [data-folder-connect] {
-  gap:.55rem; padding:.75rem 1rem; min-height:48px;
-  background:var(--plum); color:var(--field); border:none;
+#guide .folder-options [data-folder-connect] {
+  gap:.5rem; padding:.5rem 1rem; background:var(--tint); color:var(--plum); border:none;
 }
-#guide .sync-primary [data-folder-connect]:hover { background:var(--ink); }
-.source-alternatives { gap:0 .8rem; padding-top:.55rem; border-top:1px solid var(--hairline); }
-#guide .source-alternatives > .save-actions { gap:0 .75rem; margin:0; }
-#guide .source-alternatives > .save-actions .save-btn {
-  gap:.5rem; font-size:.96rem; border:none; padding:.4rem 0; color:var(--plum); background:transparent;
+#guide .folder-options [data-folder-connect]:hover { background:var(--selected); }
+.manual-import { padding-block:.75rem 1rem; }
+#guide .manual-import h2 { padding:.5rem 1rem 0; }
+.manual-import > div { min-width:0; padding-inline:var(--sync-pad); }
+#guide .manual-import .save-actions { gap:.25rem 1.25rem; margin:0; }
+#guide .manual-import .save-btn {
+  gap:.5rem; border:none; padding:.5rem .875rem; color:var(--plum); background:var(--tint);
 }
-#guide .source-alternatives > .save-actions .save-btn:hover,
-#guide .file-options>summary:hover { text-decoration:underline; text-underline-offset:.2em; }
-#guide .file-options { margin:0 0 0 auto; min-width:0; }
-#guide .file-options[open] { flex-basis:100%; }
-#guide .file-options>summary {
-  display:flex; align-items:center; gap:.5rem; width:fit-content;
-  font-size:.96rem; padding:.55rem 0; list-style:none;
+#guide .manual-import .save-btn:hover { background:var(--selected); }
+#guide .manual-import p { font-size:.95rem; line-height:1.4; margin:.5rem 0 0; color:var(--soft); }
+#guide .manual-import [data-import-status] { color:var(--danger); }
+.save-connect button svg,.manual-import button svg,[data-manage-saves] svg { flex:none; }
+
+/* Manage the two saves independently of the selected sync method. */
+.save-manager {
+  width:min(45rem,calc(100vw - 2rem)); padding:0; line-height:1.45;
+  scroll-padding-block-start:5rem;
 }
-.file-options>summary::-webkit-details-marker { display:none; }
-.save-connect button svg,.file-options>summary svg { flex:none; }
+.save-manager header { z-index:1; padding:.875rem 1rem .875rem 1.5rem; }
+.manager-body { container:manage / inline-size; padding:0 1.5rem .75rem; }
+.source-settings:has(>div:not([hidden])) .save-empty { display:none; }
+.source-settings>div {
+  display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.75rem 1.25rem;
+  align-items:center; padding:1.125rem 0;
+}
+.source-settings>div:not([hidden])~div { border-top:1px solid var(--hairline); }
+.save-info { display:grid; gap:.25rem; min-width:0; }
+.save-info strong { font-size:1.125rem; }
+.save-info span { color:var(--soft); }
+.save-info [role=alert] { color:var(--danger); }
+.save-info span[data-live] { display:flex; align-items:center; gap:.5rem; color:var(--ink); }
+.save-info span[data-live]::before {
+  content:""; width:.5rem; height:.5rem; background:var(--collected); flex:none; border-radius:50%;
+}
+.save-clocks { display:flex; flex-wrap:wrap; gap:0 1rem; font-variant-numeric:tabular-nums; }
+.save-clocks:not(:has(>p:not([hidden]))) { display:none; }
+#guide .save-manager p { margin:0; color:var(--soft); font-size:1rem; line-height:1.45; }
+#guide .save-clocks p { font-size:.94rem; }
+#guide .manager-body .save-actions { justify-content:flex-end; max-width:17rem; margin:0; gap:.5rem; }
+#guide .source-settings .save-actions:not(:has(button:not([hidden]))) { display:none; }
+#guide .manager-body :is([data-save-action=follow],[data-system-action=follow]) {
+  color:var(--plum); background:var(--tint); border-color:transparent;
+}
+#guide .manager-body :is([data-save-action=follow],[data-system-action=follow]):hover { background:var(--selected); }
+.manager-body .save-empty { padding-block:1.25rem; }
+#guide .manager-body > details { margin:0; border-top:1px solid var(--hairline); }
+.reset-actions { display:flex; flex-wrap:wrap; gap:0 1.5rem; }
+#guide .reset-actions p { width:100%; padding-block:.5rem .75rem; }
+#guide .reset-actions .save-btn { justify-content:start; text-underline-offset:.2rem; padding-inline:0; }
+#clear-numbered { padding:.5rem 0; }
+#guide #clear-impact { margin:.5rem 0 .75rem; }
+#guide #clear-numbered .save-actions { justify-content:flex-start; max-width:none; }
+.save-help>div { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem 1.5rem; padding:.5rem 0 1rem; }
+#guide .save-help h3 { margin:0; font:700 1.05rem/1.35 var(--body-font); }
+#guide .save-help p { margin:.375rem 0 0; }
+.save-help b { color:var(--ink); }
+@media (width < 37rem) {
+  .save-manager header { padding:.625rem .75rem .625rem 1rem; }
+  .manager-body { padding-inline:1rem; }
+}
+@container manage (width < 36rem) {
+  .source-settings>div,.save-help>div { grid-template-columns:minmax(0,1fr); }
+  #guide .manager-body .save-actions { justify-content:start; max-width:none; gap:.25rem .5rem; }
+  #guide .manager-body .save-actions .save-btn { padding-inline:.625rem; }
+  .reset-actions { flex-direction:column; align-items:start; }
+  #guide .save-clocks p { font-size:.92rem; }
+}
 
 @container tracker (width < 50rem) {
-  .save-connect { grid-template-columns:11.75rem minmax(0,1fr); }
-  .source-rail,.source-workspace { padding-inline:.875rem; }
+  .save-connect,.manual-import { --sync-pad:1rem; grid-template-columns:11.75rem minmax(0,1fr); }
+  .source-rail,.source-workspace,.manual-import > div { padding-inline:.875rem; }
   .sync-choice [data-connection] { gap:.5rem; padding-left:.35rem; }
 }
-@container tracker (41rem <= width < 58rem) {
+@container tracker (width >= 41rem) {
   /* Let the alert use the space beneath the method icon, too. */
   .sync-choice [data-connection]:has([data-issue]) {
     display:grid; grid-template-columns:auto minmax(0,1fr); row-gap:0;
@@ -189,40 +288,110 @@
   .sync-choice small[data-issue] { grid-column:1/-1; }
 }
 @container tracker (width < 41rem) {
-  .save-connect { display:block; }
+  .save-connect,.manual-import { display:block; --sync-pad:.875rem; }
+  #guide .manual-import h2 { padding:.25rem var(--sync-pad) .75rem; }
   .source-rail { padding:1rem .875rem 0; border:0; }
   .connection-choices { grid-template-columns:repeat(3,minmax(0,1fr)); gap:.25rem; }
-  .sync-times { display:flex; flex-wrap:wrap; gap:.1rem .75rem; font-size:.875rem; }
+  .sync-times { gap:.25rem .75rem; font-size:.9rem; }
   .sync-choice [data-connection] { justify-content:center; text-align:center; font-size:.94rem; padding:.3rem 0 .3rem .25rem; }
   .sync-choice [data-connection]>svg { display:none; }
   .sync-choice small { justify-content:center; gap:.2rem; font-size:.8rem; }
   .sync-choice small svg { width:.85rem; }
-  .sync-choice .sync-info { width:34px; }
-  #source-controls { min-height:0; }
+  .sync-choice .sync-info { width:40px; }
+}
+@container tracker (width < 31rem) {
+  #guide .manual-import .save-actions { display:grid; grid-template-columns:minmax(0,1fr); gap:.5rem; }
+  #guide .manual-import .save-btn { flex:1; justify-content:start; }
 }
 @container tracker (width < 28rem) {
   .sync-choice { flex-direction:column; }
-  .sync-choice [data-connection],.sync-choice .sync-info { width:100%; padding:0; min-height:38px; }
+  .sync-choice [data-connection],.sync-choice .sync-info { width:100%; padding:0; min-height:44px; }
   .sync-choice [data-connection] { padding-block:.25rem; }
 }
 @container tracker (width < 21rem) {
   .sync-choice small[data-issue] { flex-direction:column; gap:.1rem; }
 }
+/* Use the tallest applicable setup, independent of the selected tab.
+   The rail moves above the form below 41rem, giving the fields more room. */
+.source-workspace {
+  --base-space:16.5rem; --account-space:24rem; --server-space:18rem; --drive-space:20rem;
+}
+@container tracker (width < 62rem) {
+  .source-workspace { --base-space:19rem; --drive-space:22.5rem; }
+}
+@container tracker (width < 58rem) {
+  .source-workspace { --base-space:23rem; --account-space:27.5rem; --server-space:24rem; --drive-space:24rem; }
+}
+@container tracker (41rem <= width < 48rem) {
+  .source-workspace { --base-space:24.5rem; --account-space:35rem; --server-space:30rem; --drive-space:29.5rem; }
+}
+.source-workspace[data-mapped-drive] { --drive-min:var(--drive-space); }
+.source-workspace[data-server-setup] { --server-min:var(--server-space); }
+.source-workspace[data-saved-setup] { --account-min:var(--account-space); }
 @container source (width < 43rem) {
   .connection-fields[data-provider=webdav] { grid-template-columns:repeat(2,minmax(0,1fr)); }
   .connection-fields[data-provider=webdav] label:first-child { grid-column:1/-1; }
-  #guide .file-options { margin:0; }
-  .connection-summary { flex-basis:100%; }
+  .sync-times { flex-basis:100%; }
+  .connection-details { row-gap:.25rem; }
 }
 @container source (width < 34rem) {
-  .connection-fields,.connection-fields[data-provider=webdav] { grid-template-columns:minmax(0,1fr); }
+  .connection-fields:not([data-provider=webdav]) { grid-template-columns:minmax(0,1fr); }
   .connection-actions output,.connection-active .connection-actions { flex-basis:100%; }
   #guide .connection-actions button { flex:auto; }
-  #guide .sync-primary .save-btn { width:100%; padding-inline:.5rem; }
-  .sync-primary:has(.folder-drop:not([hidden])) { padding-inline:.65rem; }
-  .folder-drop { font-size:.9rem; }
-  #guide .source-alternatives > .save-actions { display:grid; width:100%; gap:0; }
-  #guide .source-alternatives > .save-actions .save-btn { flex:1; justify-content:start; }
-  .source-alternatives > .save-actions > span+span { border-top:1px solid var(--hairline); border-radius:0; }
-  .source-alternatives .sync-info { width:44px; }
+  .sync-pair,.folder-options { width:100%; }
+  #guide .sync-pair .save-btn { flex:1 0 max-content; padding-inline:.625rem; }
+  #guide .folder-options .save-btn { flex:1 0 auto; max-width:100%; padding-inline:.5rem; }
+  .sync-primary:has(.folder-drop:not([hidden],[data-following=true])) { padding-inline:.625rem; }
+  .folder-drop { font-size:.94rem; gap:.75rem; }
+  .folder-drop svg { width:24px; }
+  .connection-details .cloud-changes { gap:.25rem 1rem; }
+}
+@container source (width < 20rem) {
+  .folder-drop svg,.cloud-changes svg { display:none; }
+  .cloud-changes { width:100%; }
+  .connection-actions output { flex-basis:100%; }
+}
+@container source (width < 17.5rem) {
+  .sync-pair svg { display:none; }
+  #dropbox-auto-hint { padding-left:0; }
+}
+/* Keep the same reading area on phones as the method changes. Longer
+   forms scroll here. The shared controls expand in the page below. */
+@container tracker (width < 41rem) {
+  .source-workspace {
+    min-block-size:0; block-size:19.5rem;
+    overflow-y:auto; scroll-padding-block:.75rem;
+    padding-block:.75rem;
+    /* A local cover hides the bottom shadow at the end of the form. */
+    background:
+      linear-gradient(to top,var(--nav) 50%,transparent) bottom / 100% 2rem no-repeat local,
+      linear-gradient(to top,var(--overlay-shadow),transparent) bottom / 100% .75rem no-repeat scroll;
+  }
+  .source-workspace > * { flex:none; }
+  #source-controls { justify-content:center; }
+  .connection-fields[data-provider=dropbox]:has(label[hidden]) { margin-block:.5rem 1.25rem; }
+  .connection-fields[data-provider=dropbox]:has(label[hidden]) ~ .connection-actions { row-gap:1rem; }
+  .connection-fields[data-provider=webdav] {
+    grid-template-columns:repeat(2,minmax(0,1fr)); gap:.5rem .75rem; margin-bottom:.25rem;
+  }
+  .connection-fields[data-provider=webdav] label { gap:.25rem; line-height:1.25; }
+  .connection-fields[data-provider=webdav] ~ .connection-check { margin:0 0 .25rem; }
+  .connection-actions { row-gap:.25rem; }
+  .connection-actions output { line-height:1.35; }
+  .connection-actions output .setup-detail { display:none; }
+  .dropbox-method .connection-check { margin-inline-end:.5rem; }
+  .dropbox-method .connection-check:last-child { margin-inline-end:0; }
+  /* The selected tab already identifies the live cloud provider. Preserve
+     the summary for problems and drives, which also show the drive letter. */
+  .connection-summary[data-live] strong { display:none; }
+  .connection-summary small { margin:0; }
+  .folder-drop[data-following=true] svg { display:none; }
+  .folder-drop[data-following=true] strong { font-size:.96rem; margin:0; }
+  #source-controls:has(.connection-active:not([hidden]),[data-folder-actions]:not([hidden])) { gap:.375rem; }
+  .sync-primary:has([data-folder-actions]:not([hidden])),.connection-active { row-gap:.375rem; }
+  .sync-times { row-gap:0; line-height:1.35; }
+  .connection-details { row-gap:0; }
+}
+@container tracker (28rem <= width < 41rem) {
+  .source-workspace { block-size:18.25rem; }
 }

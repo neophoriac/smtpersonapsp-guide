@@ -4,7 +4,7 @@ const groups=[
   ['reader','guide-shell'],
   ['map','atlas'],
   ['','guide'],
-  ['map','map-view direction-card pin-cards conversations'],
+  ['map','map-view direction-card pin-cards puzzle conversations'],
   ['reader','search'],
   ['catalog','stores inventory skills statuses casinos characters demons fusion-marks'],
   ['fusion','fusion/fusion'],

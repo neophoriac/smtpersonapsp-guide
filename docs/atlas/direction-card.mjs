@@ -19,11 +19,9 @@ function label(button,text){
 
 export function directionCard(shell,plan,routeChoice,editor,choose){
   const card=shell.querySelector('#atlas-selection');
-  for(const [role,palette] of [['pin',stepPins.other],['current',stepPins.current]]){
-    card.style.setProperty('--'+role+'-fill',palette.fill);
-    card.style.setProperty('--'+role+'-stroke',palette.stroke);
-    card.style.setProperty('--'+role+'-ink',palette.text);
-  }
+  card.style.setProperty('--pin-fill',stepPins.other.fill);
+  card.style.setProperty('--pin-stroke',stepPins.other.stroke);
+  card.style.setProperty('--pin-ink',stepPins.other.text);
   const get=selector=>card.querySelector(selector);
   const current=get('.atlas-current-step'),nav=get('.atlas-step-controls');
   const handle=get('[data-atlas-sheet-handle]');
@@ -130,7 +128,7 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
   }
   function render(index){
     const steps=plan.instructions.steps,step=steps[index];
-    const origin='From '+plan.places.get(plan.from).name+' · '+
+    const origin=(plan.from===plan.to?'Round trip from ':'From ')+plan.startName+' · '+
       (plan.result.legs.length===1?step.floor:steps.length+' stops');
     intro.textContent=origin;
     const option=routeChoice(plan.main,plan.result);
