@@ -397,6 +397,7 @@ a { color:var(--plum); text-underline-offset:.18em; }
   vertical-align:middle; border-radius:.375rem; text-decoration:none;
 }
 #guide .walk-route svg { flex:none; width:1.125rem; height:1.125rem; }
+#guide .walk-trip:has(.walk-route + .walk-route) { display:flex; flex-wrap:wrap; column-gap:1.5rem; }
 #guide .walk-trip .walk-route {
   inline-size:auto; block-size:auto; min-block-size:2.75rem;
   margin:0; gap:.45rem; font-weight:600;
