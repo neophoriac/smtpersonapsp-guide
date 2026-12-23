@@ -60,7 +60,7 @@ function createPanel(shell,standalone,setEnabled,refocus){
       choose();
     }
   }
-  shell.querySelector('.directions').after(box);
+  shell.querySelector('.dir-launch').after(box);
   return {choose,update};
 }
 

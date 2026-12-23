@@ -1,5 +1,6 @@
 // The calculator owns the selected item. This control only owns the open menu,
 // query and highlighted row. Navigation previews a row until Enter or click.
+import {createWindowedList} from './virtual-list.js';
 import {skillKey} from '../compendium/skill-links.mjs';
 
 export function createItemPicker(button,onChoose,signal){
@@ -7,8 +8,8 @@ export function createItemPicker(button,onChoose,signal){
   dialog.className='items-menu';
   dialog.id='item-picker';
   dialog.setAttribute('aria-label','Fusion item');
-  dialog.innerHTML='<div class="item-search"><input type="text" role="combobox" aria-label="Find an item" placeholder="Find an item or skill" aria-controls="item-options" aria-autocomplete="list" aria-expanded="true" autocomplete="off" spellcheck="false"><button type="button" aria-label="Close item picker">×</button></div>'+
-    '<div id="item-options" role="listbox" aria-label="Fusion items"></div><p role="status" hidden>No matching items</p>';
+  dialog.innerHTML='<div class="item-search"><input type="text" name="fusion-item" role="combobox" aria-label="Find an item" placeholder="Item or skill, e.g. Agi…" aria-controls="item-options" aria-autocomplete="list" aria-expanded="true" autocomplete="off" spellcheck="false"><button type="button" aria-label="Close item picker">×</button></div>'+
+    '<div id="item-options" role="listbox" aria-label="Fusion items"><ul role="presentation"></ul></div><p role="status" hidden>No matching items</p>';
   document.body.append(dialog);
   const input=dialog.querySelector('input'),options=dialog.querySelector('[role=listbox]');
   // Listbox options cannot contain other interactive elements. Keep a single
@@ -49,68 +50,95 @@ export function createItemPicker(button,onChoose,signal){
     dialog.style.top=up?'auto':(mobile?y+12:b.bottom+6)+'px';
     dialog.style.bottom=up?(innerHeight-b.top+6)+'px':'auto';
   }
+  const list=options.querySelector('ul');
+  function option(o,index){
+    const row=document.createElement('div');
+    row.id='item-option-'+o.id;
+    row.dataset.id=o.id;
+    if(o.skill)row.dataset.skillTip=skillKey(o.skill);
+    row.setAttribute('role','option');
+    row.setAttribute('aria-selected',String(selected===o.id));
+    row.setAttribute('aria-posinset',index+1);
+    row.setAttribute('aria-setsize',rows.length);
+    row.setAttribute('aria-label',(o.title?o.title+', ':'')+text(o));
+    const name=document.createElement('span');
+    name.textContent=o.label;
+    row.append(name);
+    if(o.count){
+      const qty=document.createElement('span');
+      qty.textContent='× '+o.count;qty.className='qty';row.append(qty);
+    }
+    row.classList.toggle('focused',index===highlight);
+    return row;
+  }
+  function renderRow(o,index){
+    const group=document.createElement('li');
+    group.setAttribute('role','presentation');
+    group.className=o.bag?'item-group in-bag':'item-group';
+    if(o.heading){
+      const heading=document.createElement('div');
+      heading.className='item-heading';heading.textContent=o.title;
+      heading.setAttribute('aria-hidden','true');
+      group.append(heading);
+    }
+    group.append(option(o,index));
+    return group;
+  }
+  const windowed=createWindowedList({list,scroller:options,signal,estimateHeight:()=>44,renderRow});
+  // Wheel scrolling can unmount the keyboard cursor. Keep one accessible
+  // option beside the window until the real row returns.
+  let offscreen;
+  function syncActive(){
+    offscreen?.remove();
+    offscreen=null;
+    const o=rows[highlight];
+    if(!o){input.removeAttribute('aria-activedescendant');return;}
+    const id='item-option-'+o.id;
+    if(!list.querySelector('#'+id)){
+      offscreen=option(o,highlight);
+      offscreen.className='sr-only';
+      options.append(offscreen);
+    }
+    input.setAttribute('aria-activedescendant',id);
+  }
+  const observer=new MutationObserver(syncActive);
+  observer.observe(list,{childList:true});
+  signal.addEventListener('abort',()=>observer.disconnect(),{once:true});
   function move(i){
-    rows[highlight]?.classList.remove('focused');
+    list.querySelector('.focused')?.classList.remove('focused');
     highlight=Math.min(rows.length-1,Math.max(0,i));
-    const row=rows[highlight];
-    const skill=row?.dataset.skill;
+    const skill=rows[highlight]?.skill;
     reference.hidden=!skill;
     if(skill){
       reference.textContent='View skill · '+skill;
       reference.href='#skills/'+skillKey(skill);
     }
-    if(!row){input.removeAttribute('aria-activedescendant');return;}
-    input.setAttribute('aria-activedescendant',row.id);
-    row.classList.add('focused');
-    row.scrollIntoView({block:'nearest'});
+    if(highlight>=0){
+      const row=windowed.revealIndex(highlight).querySelector('[role=option]');
+      row.classList.add('focused');
+      row.scrollIntoView({block:'nearest'});
+    }
+    syncActive();
   }
   function filter(){
     const q=input.value.trim().toLowerCase().split(/\s+/);
-    const fragment=document.createDocumentFragment();
     rows=[];highlight=-1;
     for(const g of groups){
       const shown=g.entries.filter(o=>q.every(t=>(o.label+' '+g.title).toLowerCase().includes(t)));
-      if(!shown.length)continue;
-      const group=document.createElement('div');
-      group.className=g.bag?'item-group in-bag':'item-group';
-      if(g.title){
-        group.setAttribute('role','group');group.setAttribute('aria-label',g.title);
-        const heading=document.createElement('div');
-        heading.className='item-heading';heading.textContent=g.title;
-        group.append(heading);
-      }
-      for(const o of shown){
-        const row=document.createElement('div');
-        row.id='item-option-'+o.id;
-        row.dataset.id=o.id;
-        if(o.skill){
-          row.dataset.skill=o.skill;
-          row.dataset.skillTip=skillKey(o.skill);
-        }
-        row.setAttribute('role','option');
-        row.setAttribute('aria-selected',String(selected===o.id));
-        const name=document.createElement('span');name.textContent=o.label;
-        row.append(name);
-        if(o.count){
-          const qty=document.createElement('span');
-          qty.textContent='× '+o.count;qty.className='qty';row.append(qty);
-        }
-        rows.push(row);group.append(row);
-      }
-      fragment.append(group);
+      shown.forEach((o,i)=>rows.push({...o,title:g.title,bag:g.bag,heading:!i&&g.title}));
     }
-    options.replaceChildren(fragment);
+    windowed.setItems(rows,{resetScroll:true});
     dialog.querySelector('p').hidden=!!rows.length;
     if(dialog.open)revealSelection();
   }
   function revealSelection(){
     options.scrollTop=0;
-    move(input.value?0:rows.findIndex(r=>+r.dataset.id===selected));
+    move(input.value?0:rows.findIndex(r=>r.id===selected));
   }
   const close=()=>{if(dialog.open)dialog.close();button.setAttribute('aria-expanded','false');};
-  function choose(row){
-    if(!row)return;
-    close();onChoose(+row.dataset.id);button.focus({preventScroll:true});
+  function choose(id){
+    if(id===undefined)return;
+    close();onChoose(Number(id));button.focus({preventScroll:true});
   }
   function open(event){
     dialog.toggleAttribute('data-pointer',!!event?.detail);
@@ -133,11 +161,11 @@ export function createItemPicker(button,onChoose,signal){
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close();
   };
-  options.onclick=e=>choose(e.target.closest('[role=option]'));
+  options.onclick=e=>choose(e.target.closest('[role=option]')?.dataset.id);
   input.oninput=filter;
   input.onkeydown=e=>{
     if(e.isComposing)return;
-    if(e.key==='Enter'){e.preventDefault();choose(rows[highlight]);return;}
+    if(e.key==='Enter'){e.preventDefault();choose(rows[highlight]?.id);return;}
     const jump={ArrowDown:1,ArrowUp:-1,PageUp:-6,PageDown:6}[e.key];
     if(jump){e.preventDefault();move(highlight+jump);}
   };

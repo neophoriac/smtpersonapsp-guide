@@ -113,8 +113,8 @@ function drawFolder(page,state,both){
   connect.disabled=state.busy||state.system.busy;
   connect.querySelector('span').textContent=live.length?'Change sync folder':'Auto-sync save folder';
   target.hidden=!droppable();
-  tip.hidden=!target.hidden;
-  tip.textContent=connect.hidden?w.unsupported:both?w.pairHint:w.syncHint;
+  tip.hidden=!target.hidden&&picker();
+  tip.textContent=connect.hidden&&!target.hidden?'Folder sync needs a drag in this browser. Use Open save file or Open system save below for a one-time import.':connect.hidden?w.unsupported:both?w.pairHint:w.syncHint;
   if(!target.hidden){
     const label=page.querySelector('[data-drive-state]');
     const detail=page.querySelector('[data-drive-help]');
@@ -173,9 +173,12 @@ export function bindSources(guide,page,session,signal){
   const input=page.querySelector('#persona-save');
   const profile=page.querySelector('#persona-system');
   for(const el of [input,profile]){
-    el.addEventListener('change',()=>{
-      session.importFiles(el.files,el===profile?'system':'auto');
-      el.value='';
+    el.addEventListener('change',async()=>{
+      // Keep the file selected until WebKit finishes reading it. A newer
+      // selection must survive even if the previous import finishes late.
+      const files=el.files,first=files[0];
+      try{await session.importFiles(files,el===profile?'system':'auto');}
+      finally{if(el.files[0]===first)el.value='';}
     },{signal});
   }
   guide.addEventListener('click',event=>{

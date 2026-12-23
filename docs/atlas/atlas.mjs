@@ -2149,7 +2149,7 @@ function findLocationSelection(locations, { aliases, location: location2, area: 
   return location2 ? locations.get(location2) ?? locations.get(aliases?.[location2]) : area2 ? locations.get("area:" + area2) ?? locations.get("district:" + area2) : street ? locations.get("street:" + street) : void 0;
 }
 function selectionLinkTarget(selection, places) {
-  if (selection.userPin !== void 0) return void 0;
+  if (selection.userPin !== void 0 || selection.travel) return void 0;
   const quest = selection.questSelection;
   if (quest) return { quest: quest.quest.id, step: quest.step, interior: quest.interior };
   if (selection.route) return { route: selection.route.id, step: selection.linkedRouteStep, retry: selection.route.retry };
@@ -3185,8 +3185,8 @@ var SelectionPanelPresenter = class {
     nodes.panel.hidden = !route && !selection.place && !selection.cluster && !selection.location && !userPin;
     this.#surface.begin();
     if (this.#disposed) return false;
-    nodes.currentStep.hidden = !route;
-    nodes.stepControls.hidden = !route;
+    nodes.currentStep.hidden = !route || Boolean(selection.travel?.planning);
+    nodes.stepControls.hidden = nodes.currentStep.hidden;
     nodes.reference.hidden = nodes.panel.hidden;
     if (this.#share.button && this.#linkURL) {
       const link = selectionLinkTarget(selection, places), resolve = this.#linkURL, address = link && resolve(link);
@@ -3215,7 +3215,7 @@ var SelectionPanelPresenter = class {
     const locationTypeLabel = locationTypeLabels?.[locationType] ?? ({ street: "Street", district: "District", label: "Label" }[locationType] ?? "");
     nodes.meta.textContent = route ? [this.#typeName(route.type) ?? (selection.route && linkedRouteLabel), point && byArea.get(point.area)?.label, route.window && `First window ${route.window}`].filter(Boolean).join(" · ") : card ? card.subtitle : selection.place ? this.#content.placeInfo(selection.place) : selection.location ? [locationTypeLabel, byArea.get(selection.location.area)?.label].filter(Boolean).join(" · ") : userPin ? ["My pin", byArea.get(userPin.area)?.label].filter(Boolean).join(" · ") : "";
     nodes.meta.hidden = !nodes.meta.textContent;
-    if (route) {
+    if (route && !selection.travel) {
       atlasAppendFacts(nodes.facts, step);
       this.#content.appendRouteReference(this.#target(), route, step, point);
     } else if (selection.place) {
@@ -3249,7 +3249,7 @@ var SelectionPanelPresenter = class {
     } else if (selection.location?.type === "area") this.#content.appendArtwork(nodes.reference, selection.location);
     else if (selection.location) atlasAppendFacts(nodes.reference, selection.location);
     if (this.#disposed) return false;
-    nodes.showSteps.hidden = !route;
+    nodes.showSteps.hidden = !route || Boolean(selection.travel);
     nodes.showSteps.textContent = selection.route ? linkedRouteLabel + " steps" : "Quest steps";
     if (name && nodes.name.textContent !== name) nodes.name.textContent = name;
     if (this.#share.button) this.#share.button.setAttribute("aria-label", name ? `Copy link to ${name}` : "Copy link to selection");
@@ -3264,11 +3264,19 @@ var SelectionPanelPresenter = class {
       this.#surface.finish();
       return true;
     }
-    nodes.done.parentElement.hidden = !selection.route && !hasStory;
-    nodes.doneLabel.textContent = selection.route ? "Activity finished" : "Quest finished";
-    nodes.done.setAttribute("aria-label", `Mark ${name} finished`);
-    nodes.footer.hidden = !nodes.links.childNodes.length && nodes.done.parentElement.hidden;
-    nodes.done.checked = selection.route ? progress.hasRoute(route.id) : Boolean(filters.guideState?.completed.has(route.id));
+    if (selection.travel) nodes.footer.hidden = true;
+    else {
+      nodes.done.parentElement.hidden = !selection.route && !hasStory;
+      nodes.doneLabel.textContent = selection.route ? "Activity finished" : "Quest finished";
+      nodes.done.setAttribute("aria-label", `Mark ${name} finished`);
+      nodes.footer.hidden = !nodes.links.childNodes.length && nodes.done.parentElement.hidden;
+      nodes.done.checked = selection.route ? progress.hasRoute(route.id) : Boolean(filters.guideState?.completed.has(route.id));
+    }
+    if (selection.travel?.planning) {
+      nodes.stepProgress.textContent = nodes.stepText.textContent = "";
+      nodes.body.scrollTop = 0;
+      return true;
+    }
     nodes.stepProgress.textContent = `Step ${index + 1} of ${route.steps.length}${label ? ` · ${label}` : ""}`;
     nodes.stepText.textContent = step.text;
     nodes.previous.disabled = index === 0;
@@ -3670,6 +3678,7 @@ var SelectionStore = class {
   #questRecord;
   #questView;
   #route;
+  #travel;
   #place;
   #location;
   #entry;
@@ -3685,7 +3694,10 @@ var SelectionStore = class {
     return this.#questView;
   }
   get route() {
-    return this.#route;
+    return this.#travel ?? this.#route;
+  }
+  get travel() {
+    return this.#travel;
   }
   get place() {
     return this.#place;
@@ -3722,7 +3734,7 @@ var SelectionStore = class {
   selectQuest(value) {
     if (this.#disposed) return false;
     const { quest, point, step, interior } = value;
-    this.#route = this.#place = this.#location = this.#entry = this.#cluster = this.#userPin = void 0;
+    this.#travel = this.#route = this.#place = this.#location = this.#entry = this.#cluster = this.#userPin = void 0;
     this.#focusPlace = false;
     if (this.#spotlight !== quest) this.#spotlight = void 0;
     const record = { quest, point, step, interior };
@@ -3744,6 +3756,7 @@ var SelectionStore = class {
     return true;
   }
   #clearTargets() {
+    this.#travel = void 0;
     this.#questRecord = this.#questView = this.#route = this.#place = this.#location = this.#entry = this.#cluster = void 0;
     this.#userPin = void 0;
     this.#focusPlace = false;
@@ -3780,12 +3793,21 @@ var SelectionStore = class {
   selectPlace(value) {
     if (this.#disposed) return false;
     const { place, route, step, entry, focus, guided } = value;
+    this.#travel = void 0;
     this.#guided = guided;
     this.#place = place;
     this.#entry = entry;
     this.#focusPlace = focus;
     this.#route = route;
     this.#linkedStep = step;
+    return true;
+  }
+  // Live travel is a transient stepped selection with no linked place or
+  // completion identity. The caller performs the same reset as for a place.
+  selectTravel(route, index) {
+    if (this.#disposed || !(route?.planning && index === 0) && !route?.steps[index]) return false;
+    this.#travel = route;
+    this.#linkedStep = index;
     return true;
   }
   selectLocation(location2) {
@@ -5141,6 +5163,168 @@ function viewportToWorld(pose, point) {
   return { x: (point.x - pose.x) / pose.scale, y: (point.y - pose.y) / pose.scale };
 }
 
+// camera-fit.js
+function worldFitScale(world, viewport, width = world.width, height = world.height) {
+  const viewportWidth = viewport.width, viewportHeight = viewport.height;
+  const padding = viewportWidth < 600 ? 18 : 40;
+  return Math.max(1e-9, Math.min(
+    (viewportWidth - padding * 2) / width,
+    (viewportHeight - padding * 2) / height
+  ));
+}
+function unobstructedFrame(viewport, obstacles) {
+  const viewportWidth = viewport.width, viewportHeight = viewport.height;
+  const inset = 18;
+  const panels = obstacles.filter((panel) => panel.w && panel.h);
+  const edges = (size, start, extent) => [.../* @__PURE__ */ new Set([
+    inset,
+    size - inset,
+    ...panels.flatMap((panel) => [panel[start] - 12, panel[start] + panel[extent] + 12])
+  ])].filter((value) => value >= inset && value <= size - inset).sort((a, b) => a - b);
+  const xs = edges(viewportWidth, "x", "w");
+  const ys = edges(viewportHeight, "y", "h");
+  let best;
+  for (let l = 0; l < xs.length - 1; l++) for (let r = l + 1; r < xs.length; r++) {
+    for (let t = 0; t < ys.length - 1; t++) for (let b = t + 1; b < ys.length; b++) {
+      const frame = { x: xs[l], y: ys[t], w: xs[r] - xs[l], h: ys[b] - ys[t] };
+      if (frame.w < 40 || frame.h < 40 || panels.some((panel) => frame.x < panel.x + panel.w + 8 && frame.x + frame.w > panel.x - 8 && frame.y < panel.y + panel.h + 8 && frame.y + frame.h > panel.y - 8)) continue;
+      if (!best || frame.w * frame.h > best.w * best.h) best = frame;
+    }
+  }
+  return best ?? { x: inset, y: inset, w: Math.max(40, viewportWidth - 2 * inset), h: Math.max(40, viewportHeight - 2 * inset) };
+}
+function pointBoundsFit(points, frame, coarse) {
+  const xs = points.map(({ x }) => x);
+  const ys = points.map(({ y }) => y);
+  const left = Math.min(...xs), right = Math.max(...xs);
+  const top = Math.min(...ys), bottom = Math.max(...ys);
+  const verticalSpan = Math.max(70, bottom - top);
+  const inset = Math.min(coarse ? 36 : 28, frame.w / 6, frame.h / 6);
+  const scale = Math.min(
+    (frame.w - 2 * inset) / Math.max(70, right - left),
+    (frame.h - 2 * inset) / verticalSpan,
+    4
+  );
+  return {
+    centerX: (left + right) / 2,
+    centerY: (top + bottom) / 2,
+    scale,
+    targetX: frame.x + frame.w / 2,
+    targetY: frame.y + frame.h / 2
+  };
+}
+function routeStepZoomRatio(from, to, world) {
+  const distance = Math.hypot(to.x - from.x, to.y - from.y);
+  const fraction = Math.max(0, Math.min((distance - 40) / (0.35 * Math.hypot(world.width, world.height)), 1));
+  return 1 - 0.68 * fraction * (2 - fraction);
+}
+
+// travel-steps.js
+function validTravelFit(points, areas) {
+  return Array.isArray(points) && points.length > 0 && points.every((point) => point && areas.has(point.area) && Number.isFinite(point.x) && Number.isFinite(point.y));
+}
+function prepareTravelSteps(input, areas, places = []) {
+  if (!input || typeof input.name !== "string" || !input.name.trim() || !Array.isArray(input.steps) || !input.steps.length) return;
+  const locations = /* @__PURE__ */ Object.create(null);
+  const targets = input.usePlacePins ? /* @__PURE__ */ Object.create(null) : void 0;
+  const { pinLabels } = input;
+  if (pinLabels && (!targets || ![pinLabels.ring, pinLabels.rim].every((color2) => /^#[0-9a-f]{6}$/i.test(color2)))) return;
+  const byId = targets && new Map(places.map((place) => [place.id, place]));
+  for (const step of input.steps) {
+    if (!step || typeof step.text !== "string" || !step.text.trim() || !/^[A-Z]{1,3}$/.test(step.letter) || locations[step.letter] || !validTravelFit(step.fit, areas)) return;
+    locations[step.letter] = step.fit.at(-1);
+    if (targets) {
+      if (pinLabels && step.pinLabel != null && (typeof step.pinLabel !== "string" || !step.pinLabel.trim())) return;
+      const place = byId.get(step.placeId);
+      if (place && place.area === locations[step.letter].area) targets[step.letter] = place;
+      const cue = step.cue;
+      if (cue && (!validTravelFit([cue], areas) || cue.area !== locations[step.letter].area || !atlasPinIconUrl(cue.icon) || typeof cue.name !== "string" || !cue.name.trim())) return;
+    }
+  }
+  const { pins } = input;
+  if (pins && ![pins.current, pins.other].every((p) => p && [p.fill, p.text, p.stroke].every((color2) => /^#[0-9a-f]{6}$/i.test(color2)))) return;
+  return Object.freeze({
+    name: input.name,
+    steps: input.steps,
+    locations: Object.freeze(locations),
+    pins,
+    ...pinLabels && { pinLabels },
+    ...targets && { targets: Object.freeze(targets) }
+  });
+}
+function travelPlanner(name) {
+  if (typeof name !== "string" || !name.trim()) return;
+  return Object.freeze({ name, planning: true, steps: Object.freeze([]), locations: Object.freeze({}) });
+}
+function travelPlace(selection) {
+  const route = selection.travel;
+  return route?.targets?.[route.steps[selection.linkedRouteStep]?.letter];
+}
+function createTravelStepFit(worldPoint) {
+  let cached;
+  return (selection, frame, coarse) => {
+    const step = selection.travel?.steps[selection.linkedRouteStep];
+    if (!step) {
+      cached = void 0;
+      return;
+    }
+    const place = travelPlace(selection);
+    if (cached?.step !== step || cached.place !== place || cached.frame !== frame || cached.coarse !== coarse) {
+      const points = step.fit.map((point) => worldPoint(point));
+      if (place) points.push(worldPoint(place));
+      cached = { step, place, frame, coarse, fit: pointBoundsFit(points, frame, coarse) };
+    }
+    return cached.fit;
+  };
+}
+function travelCueOffset(cue, target, scale, labelled) {
+  const x = cue.x - target.x, y = cue.y - target.y, distance = Math.hypot(x, y);
+  const offset = distance ? Math.max(0, (labelled ? 62 : 48) - distance * scale) / distance : 0;
+  return { dx: x * offset, dy: y * offset };
+}
+function travelMarkers(route, index, worldPoint, scale) {
+  const step = route.steps[index], point = route.locations[step.letter];
+  const records = [], target = worldPoint(point);
+  const base = {
+    kind: "step",
+    layer: "steps",
+    selected: true,
+    travelStep: true,
+    text: "",
+    caption: false,
+    shape: "circle",
+    dx: 0,
+    dy: 0
+  };
+  if (!route.targets[step.letter]) {
+    records.push({
+      ...base,
+      id: "step:" + step.letter,
+      ...target,
+      name: step.text,
+      size: 15,
+      color: route.pins?.current.fill ?? "#ffffff",
+      pinStyle: { strokeColor: route.pins?.current.stroke ?? "#37195d", strokeWidth: 2 }
+    });
+  }
+  if (step.cue) {
+    const cue = worldPoint(step.cue);
+    const offset = travelCueOffset(cue, target, scale, route.pinLabels && route.targets[step.letter]);
+    records.push({
+      ...base,
+      id: "step:cue",
+      ...cue,
+      ...offset,
+      name: step.cue.name,
+      iconURL: step.cue.icon,
+      size: 68,
+      color: "#ffffff",
+      pinStyle: { fillOpacity: 0, strokeWidth: 0 }
+    });
+  }
+  return records;
+}
+
 // marker-groups.js
 function groupCoincidentMarkers(entries) {
   const areas = /* @__PURE__ */ Object.create(null), groups = [];
@@ -5418,7 +5602,7 @@ var SemanticMarkerModel = class {
         if (this.#disposed) return void 0;
         if (complete) continue;
       }
-      if (place === selection.place && selection.route && Object.values(selection.route.locations).some((point) => point.area === place.area && point.x === place.x && point.y === place.y)) continue;
+      if (place === selection.place && selection.route && !selection.travel && Object.values(selection.route.locations).some((point) => point.area === place.area && point.x === place.x && point.y === place.y)) continue;
       if (!this.#visible(layers, place.type) && selection.place !== place) continue;
       if (place.routes && selection.place !== place && !(place.overviewOnly ? (browseMode || !filter.type || filter.type === settings.linkedRouteType) && !filter.chapter && !filter.firstWindow && !filter.guideState?.objective && !(browseMode ? filter.mapGuideState : filter.guideState)?.missableOnly : filter.matchingRoutes.some((entry) => entry.place === place))) continue;
       const collected = placeProgress?.has(place.id);
@@ -5481,27 +5665,29 @@ var SemanticMarkerModel = class {
     this.#placeHistory = [current, built, ...older].slice(0, placeHistoryLimit);
     return true;
   }
+  #placeRecord(place, index) {
+    const { byArea, placeTypes, layerIcons } = this.#data;
+    const tile = byArea.get(place.area);
+    return {
+      id: "place:" + index,
+      kind: "place",
+      ...this.worldPoint(place),
+      layer: place.type,
+      name: place.name,
+      caption: place.caption ?? place.name,
+      text: place.symbol ?? placeTypes[place.type]?.symbol ?? "•",
+      shape: place.shape ?? "square",
+      size: place.size ?? "medium",
+      color: place.color ?? placeTypes[place.type]?.color ?? "#5b4932",
+      ...place.pinStyle && { pinStyle: place.pinStyle },
+      textColor: place.textColor ?? "#fff6e7",
+      iconURL: atlasPinIconUrl(place.icon ?? placeTypes[place.type]?.icon ?? layerIcons[place.type]),
+      minScale: this.canOffsetPin(place) ? 0 : (placeTypes[place.type]?.minExtent ?? 185) / Math.max(tile.w, tile.h)
+    };
+  }
   #buildPlaces({ candidates, membership, selectedPlace, isolated, scale }) {
-    const { byArea, placeTypes, layerIcons, placeProgress } = this.#data;
-    const records = candidates.map(({ index, place }) => {
-      const tile = byArea.get(place.area);
-      return {
-        id: "place:" + index,
-        kind: "place",
-        ...this.worldPoint(place),
-        layer: place.type,
-        name: place.name,
-        caption: place.caption ?? place.name,
-        text: place.symbol ?? placeTypes[place.type]?.symbol ?? "•",
-        shape: place.shape ?? "square",
-        size: place.size ?? "medium",
-        color: place.color ?? placeTypes[place.type]?.color ?? "#5b4932",
-        ...place.pinStyle && { pinStyle: place.pinStyle },
-        textColor: place.textColor ?? "#fff6e7",
-        iconURL: atlasPinIconUrl(place.icon ?? placeTypes[place.type]?.icon ?? layerIcons[place.type]),
-        minScale: this.canOffsetPin(place) ? 0 : (placeTypes[place.type]?.minExtent ?? 185) / Math.max(tile.w, tile.h)
-      };
-    });
+    const { placeProgress } = this.#data;
+    const records = candidates.map(({ index, place }) => this.#placeRecord(place, index));
     if (this.#disposed) return void 0;
     const eligibility = { min: 0, max: Infinity };
     const entries = records.map((record, index) => {
@@ -5648,7 +5834,25 @@ var SemanticMarkerModel = class {
         questRecord({ area: this.#expanded.area, entries: [entry] }, { x: center.x + offsets[index].x - anchor.x, y: center.y + offsets[index].y - anchor.y });
       });
     }
-    if (route) {
+    if (selection.travel?.targets) {
+      const index = selection.linkedRouteStep, { letter } = route.steps[index];
+      const target = route.targets[letter];
+      if (route.pinLabels && target) {
+        records.push({
+          ...this.#placeRecord(target, this.placeIndex(target)),
+          shape: "circle",
+          size: 28,
+          caption: false,
+          minScale: 0,
+          focusRing: route.pinLabels,
+          pinStyle: { ...target.pinStyle, strokeWidth: 0 }
+        });
+      }
+      for (const record of travelMarkers(route, index, (point) => this.worldPoint(point), pose.scale)) {
+        records.push(record);
+        actions2.set(record.id, { kind: "step", route, point: route.locations[letter], letter, index });
+      }
+    } else if (route) {
       const current = selection.questSelection?.step ?? selection.linkedRouteStep, occupied = [], gap = coarse ? 40 : 32;
       for (const [letter, point] of Object.entries(route.locations)) {
         const anchor = this.#screenPoint(point, pose), halfWidth = letter === "board" ? 26 : gap / 2;
@@ -5659,6 +5863,7 @@ var SemanticMarkerModel = class {
         const index = active ? current : route.steps.findIndex((step) => step.letter === letter);
         if (index < 0) continue;
         const id = "step:" + letter;
+        const colors = selection.travel?.pins?.[active ? "current" : "other"];
         records.push({
           id,
           kind: "step",
@@ -5671,10 +5876,11 @@ var SemanticMarkerModel = class {
           layer: "steps",
           shape: "circle",
           size: coarse ? 32 : 28.8,
-          color: active ? "#ffe3a5" : "#8c352c",
-          textColor: active ? "#3b2517" : "#fff",
+          color: colors?.fill ?? (active ? "#ffe3a5" : "#8c352c"),
+          textColor: colors?.text ?? (active ? "#3b2517" : "#fff"),
           selected: active,
-          iconURL: settings.keepStepLetters ? void 0 : atlasPinIconUrl(point.icon ?? layerIcons.steps)
+          ...colors && { travelStep: true, pinStyle: { fillColor: colors.fill, strokeColor: colors.stroke, strokeWidth: active ? 2.5 : 1.5 } },
+          iconURL: selection.travel || settings.keepStepLetters ? void 0 : atlasPinIconUrl(point.icon ?? layerIcons.steps)
         });
         actions2.set(id, { kind: "step", route, point, letter, index });
       }
@@ -5835,62 +6041,6 @@ function createArtworkNavigation({ tiles, places }) {
   });
 }
 
-// camera-fit.js
-function worldFitScale(world, viewport, width = world.width, height = world.height) {
-  const viewportWidth = viewport.width, viewportHeight = viewport.height;
-  const padding = viewportWidth < 600 ? 18 : 40;
-  return Math.max(1e-9, Math.min(
-    (viewportWidth - padding * 2) / width,
-    (viewportHeight - padding * 2) / height
-  ));
-}
-function unobstructedFrame(viewport, obstacles) {
-  const viewportWidth = viewport.width, viewportHeight = viewport.height;
-  const inset = 18;
-  const panels = obstacles.filter((panel) => panel.w && panel.h);
-  const edges = (size, start, extent) => [.../* @__PURE__ */ new Set([
-    inset,
-    size - inset,
-    ...panels.flatMap((panel) => [panel[start] - 12, panel[start] + panel[extent] + 12])
-  ])].filter((value) => value >= inset && value <= size - inset).sort((a, b) => a - b);
-  const xs = edges(viewportWidth, "x", "w");
-  const ys = edges(viewportHeight, "y", "h");
-  let best;
-  for (let l = 0; l < xs.length - 1; l++) for (let r = l + 1; r < xs.length; r++) {
-    for (let t = 0; t < ys.length - 1; t++) for (let b = t + 1; b < ys.length; b++) {
-      const frame = { x: xs[l], y: ys[t], w: xs[r] - xs[l], h: ys[b] - ys[t] };
-      if (frame.w < 40 || frame.h < 40 || panels.some((panel) => frame.x < panel.x + panel.w + 8 && frame.x + frame.w > panel.x - 8 && frame.y < panel.y + panel.h + 8 && frame.y + frame.h > panel.y - 8)) continue;
-      if (!best || frame.w * frame.h > best.w * best.h) best = frame;
-    }
-  }
-  return best ?? { x: inset, y: inset, w: Math.max(40, viewportWidth - 2 * inset), h: Math.max(40, viewportHeight - 2 * inset) };
-}
-function pointBoundsFit(points, frame, coarse) {
-  const xs = points.map(({ x }) => x);
-  const ys = points.map(({ y }) => y);
-  const left = Math.min(...xs), right = Math.max(...xs);
-  const top = Math.min(...ys), bottom = Math.max(...ys);
-  const verticalSpan = Math.max(70, bottom - top);
-  const inset = Math.min(coarse ? 36 : 28, frame.w / 6, frame.h / 6);
-  const scale = Math.min(
-    (frame.w - 2 * inset) / Math.max(70, right - left),
-    (frame.h - 2 * inset) / verticalSpan,
-    4
-  );
-  return {
-    centerX: (left + right) / 2,
-    centerY: (top + bottom) / 2,
-    scale,
-    targetX: frame.x + frame.w / 2,
-    targetY: frame.y + frame.h / 2
-  };
-}
-function routeStepZoomRatio(from, to, world) {
-  const distance = Math.hypot(to.x - from.x, to.y - from.y);
-  const fraction = Math.max(0, Math.min((distance - 40) / (0.35 * Math.hypot(world.width, world.height)), 1));
-  return 1 - 0.68 * fraction * (2 - fraction);
-}
-
 // route-reveal.js
 function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, invalidate }) {
   let pending, timer, fade;
@@ -5932,6 +6082,129 @@ function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, inv
       }, 1e3);
     }
   };
+}
+
+// travel-label-layout.js
+function labelPointer(x, y, pin, width, radius) {
+  const centerX = Math.min(width - radius, Math.max(radius, pin.x - x));
+  const dx = pin.x - x - centerX, dy = pin.y - y - radius;
+  const distance = Math.hypot(dx, dy), inset = radius - 3;
+  return {
+    x: centerX + dx * inset / distance,
+    y: radius + dy * inset / distance,
+    angle: Math.atan2(dy, dx),
+    length: distance - inset - 21
+  };
+}
+function travelLabelLayout(frame, pin, size, end, cue, approach) {
+  const { w, h } = size, r = h / 2;
+  const right = frame.x + frame.w, bottom = frame.y + frame.h;
+  if (pin.x < frame.x || pin.x > right || pin.y < frame.y || pin.y > bottom || w > frame.w || h > frame.h) return;
+  const left = pin.x - w - 13, middle = pin.x - w / 2, next = pin.x + 13;
+  const side = pin.x > frame.x + frame.w / 2 ? [left, next] : [next, left];
+  const columns = cue ? [...side, middle] : [middle, ...side];
+  const onPath = Math.hypot(pin.x - end.x, pin.y - end.y) < 19;
+  const below = cue ? cue.y <= pin.y : onPath && approach && approach.y < end.y - 1;
+  const cueRadius = 34;
+  const gap = cue && Math.abs(cue.y - pin.y) < 1 ? cueRadius + 1 : 32;
+  let best, penalty = Infinity;
+  for (const sign of below ? [1, -1] : [-1, 1]) {
+    const y = Math.max(frame.y, Math.min(Math.round(pin.y + sign * (r + gap) - r), bottom - h));
+    for (const column of columns) {
+      const x = Math.max(frame.x, Math.min(Math.round(column), right - w));
+      const distance = (point) => Math.hypot(Math.max(x + r - point.x, point.x - x - w + r, 0), y + r - point.y);
+      if (distance(pin) < r + 21 + 8 || cue && distance(cue) < r + cueRadius) continue;
+      const score = Math.max(0, r + 12 - distance(end));
+      if (score >= penalty) continue;
+      best = { x, y, pointer: labelPointer(x, y, pin, w, r) };
+      if (!score) return best;
+      penalty = score;
+    }
+  }
+  return best;
+}
+
+// travel-label.js
+function createTravelLabel({ stage, signal, worldPoint, project, frame, invalidate, redraw }) {
+  let label, key, name, observer, size, previous;
+  function clear() {
+    if (!label) return;
+    observer?.disconnect();
+    label.remove();
+    label = key = name = observer = size = previous = void 0;
+    if (!signal.aborted) invalidate("content");
+  }
+  signal.addEventListener("abort", clear, { once: true });
+  function mount() {
+    const doc = stage.ownerDocument;
+    label = doc.createElement("div");
+    key = doc.createElement("span");
+    name = doc.createElement("span");
+    label.className = "atlas-travel-label";
+    key.className = "atlas-travel-letter";
+    label.setAttribute("aria-hidden", "true");
+    label.append(key, name);
+    stage.append(label);
+    observer = new ResizeObserver(() => {
+      if (!signal.aborted && label && !label.hidden) {
+        size = void 0;
+        redraw();
+      }
+    });
+    observer.observe(label);
+  }
+  function update(selection) {
+    const route = selection.travel;
+    const target = route?.pinLabels && travelPlace(selection);
+    if (!target) return clear();
+    const step = route.steps[selection.linkedRouteStep];
+    const pin = project(worldPoint(target)), bounds = frame();
+    if (!label) mount();
+    const changed = previous !== step || label.hidden;
+    if (previous !== step) {
+      key.textContent = step.letter;
+      name.textContent = step.pinLabel ?? target.name;
+      previous = step;
+      size = void 0;
+    }
+    const maxWidth = Math.floor(bounds.w) + "px";
+    if (label.style.maxWidth !== maxWidth) {
+      label.style.maxWidth = maxWidth;
+      size = void 0;
+    }
+    if (!size) {
+      label.hidden = false;
+      size = { w: label.offsetWidth, h: label.offsetHeight };
+    }
+    const end = project(worldPoint(route.locations[step.letter]));
+    let cue;
+    if (step.cue) {
+      const point = project(worldPoint(step.cue));
+      const { dx, dy } = travelCueOffset(point, end, 1, true);
+      cue = { x: point.x + dx, y: point.y + dy };
+    }
+    const approach = !cue && step.fit.length > 1 ? project(worldPoint(step.fit.at(-2))) : void 0;
+    const placement = travelLabelLayout(bounds, pin, size, end, cue, approach);
+    if (!placement) {
+      if (!label.hidden) {
+        label.hidden = true;
+        invalidate("content");
+      }
+      return;
+    }
+    label.hidden = false;
+    const { x, y, pointer: pointer2 } = placement;
+    const moved2 = label.style.left !== x + "px" || label.style.top !== y + "px";
+    label.style.left = x + "px";
+    label.style.top = y + "px";
+    label.style.setProperty("--pointer-length", pointer2.length + "px");
+    label.style.setProperty(
+      "--pointer-transform",
+      `translate(${pointer2.x}px, ${pointer2.y}px) rotate(${pointer2.angle}rad)`
+    );
+    if (changed || moved2) invalidate(changed ? "content" : "panels");
+  }
+  return { update, clear };
 }
 
 // camera-flight.js
@@ -6037,6 +6310,14 @@ var CameraController = class {
     view.x = clamp2(view.x, 32 - this.#world.width * view.scale, this.#viewport.width - 32);
     view.y = clamp2(view.y, 32 - this.#world.height * view.scale, this.#viewport.height - 32);
     return view;
+  }
+  // Compare the effective destination, including a flight already heading
+  // there. Ignore subpixel differences from the native projection round trip.
+  targets(destination) {
+    if (this.#disposed) return false;
+    const goal = this.flightGoal;
+    const target = this.#constrain({ ...destination });
+    return Math.abs(goal.x - target.x) < 0.5 && Math.abs(goal.y - target.y) < 0.5 && Math.abs(goal.scale - target.scale) < 1e-9;
   }
   moveTo(destination, animate, options = {}) {
     if (this.#disposed) return false;
@@ -6622,7 +6903,7 @@ var ClickSelectionSurface = class {
     if (!this.#active()) return false;
     const selection = this.#selection;
     const hasSteps = (value) => Array.isArray(value?.steps) && value.steps.length > 0;
-    return Boolean(selection.questSelection || selection.cluster || selection.guided || hasSteps(selection.route) || hasSteps(selection.place) || hasSteps(selection.place?.pickup) || selection.place?.entries?.some(hasSteps) || selection.place?.routes?.some(hasSteps));
+    return Boolean(selection.questSelection || selection.cluster || selection.guided || selection.travel || hasSteps(selection.route) || hasSteps(selection.place) || hasSteps(selection.place?.pickup) || selection.place?.entries?.some(hasSteps) || selection.place?.routes?.some(hasSteps));
   }
   begin() {
     if (!this.#active()) return;
@@ -6632,14 +6913,20 @@ var ClickSelectionSurface = class {
     if (nodes.pointer) nodes.pointer.setAttribute("hidden", "");
     nodes.mapShell.dispatchEvent(new this.#document.defaultView.CustomEvent("atlas-selection-change", {
       bubbles: true,
-      detail: { guided: this.#selection.guided, link: selectionLinkTarget(this.#selection, this.#metadata.places) }
+      detail: {
+        guided: this.#selection.guided,
+        link: selectionLinkTarget(this.#selection, this.#metadata.places),
+        ...this.#selection.travel && { travelStep: this.#selection.linkedRouteStep },
+        ...this.#selection.travel?.planning && { travelPlanning: true }
+      }
     }));
     if (!this.#active()) return;
     this.#popover = !nodes.panel.hidden && !this.hasSteps();
     nodes.panel.dataset.presentation = this.#popover ? "popover" : "left";
     nodes.panel.setAttribute("role", this.#popover ? "dialog" : "region");
-    nodes.clear.setAttribute("aria-label", this.#popover ? "Close pin details" : "Clear selection");
-    nodes.clear.title = this.#popover ? "Close pin details" : "Clear selection";
+    const closeLabel = this.#selection.travel ? this.#metadata.clearTravelOnClose ? "Clear and close directions" : "Close directions" : this.#popover ? "Close pin details" : "Clear selection";
+    nodes.clear.setAttribute("aria-label", closeLabel);
+    nodes.clear.title = closeLabel;
     if (!this.#popover) {
       nodes.panel.style.removeProperty("transform");
       nodes.panel.style.removeProperty("--atlas-popover-room");
@@ -7487,8 +7774,30 @@ function prepareAtlasPanels(panels, toLngLat, style = atlasPanelStyle()) {
   }
   return panelFeatures;
 }
-function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor, alternative } = {}) {
+function chevronLines(points, project) {
+  const corners = [];
+  for (const point of points) {
+    const [x, y] = point, b = corners.at(-1), a = corners.at(-2);
+    if (b && b[0] === x && b[1] === y) continue;
+    if (a && (x - b[0]) * (b[1] - a[1]) === (y - b[1]) * (b[0] - a[0])) {
+      corners.pop();
+      if (a[0] === x && a[1] === y) continue;
+    }
+    corners.push(point);
+  }
+  const lines = [];
+  for (let i = 1; i < corners.length; i++) {
+    const [x, y] = corners[i - 1], [u, v] = corners[i];
+    const dx = u - x, dy = v - y;
+    const inset = Math.min(0.12, 4 / Math.hypot(dx, dy));
+    lines.push([project([x + dx * inset, y + dy * inset]), project([u - dx * inset, v - dy * inset])]);
+  }
+  return lines;
+}
+function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor, chevrons, alternative, destinationHighlight } = {}) {
   const routeFeatures = [];
+  const validColor = (color2) => typeof color2 === "string" && /^#[0-9a-f]{6}$/i.test(color2);
+  const showDirection = highContrast && validColor(chevrons?.color) && validColor(chevrons?.outlineColor);
   const appearance = prepareAtlasRouteAppearance(routes);
   const routeGeometry = {
     perRouteVertexLimit: 4096,
@@ -7547,6 +7856,14 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
         { type: "LineString", coordinates: points.map(toLngLat) },
         { atlasKind: "route-path", atlasLayer: "routes", routeLineColor: override?.lineColor ?? "#50eaff" }
       ));
+      if (showDirection && route.oneWay) {
+        const lines = chevronLines(points, toLngLat);
+        if (lines.length) routeFeatures.push(atlasSceneFeature(
+          "travel-chevrons:" + index,
+          { type: "MultiLineString", coordinates: lines },
+          { atlasKind: "route-chevrons", atlasLayer: "routes" }
+        ));
+      }
     } else if (worldDashed ? prepared.lines.length : points.length > 1) routeFeatures.push(atlasSceneFeature(
       "travel-route:" + index,
       worldDashed ? { type: "MultiLineString", coordinates: prepared.lines.map((line) => line.map(toLngLat)) } : { type: "LineString", coordinates: points.map(toLngLat) },
@@ -7577,9 +7894,13 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
   if (appearance.lineColor || appearance.endpointColor || appearance.patterns.length) {
     result.appearance = { lineColor: appearance.lineColor, endpointColor: appearance.endpointColor, patterns: appearance.patterns };
   }
-  if (highContrast && typeof outlineColor === "string" && /^#[0-9a-f]{6}$/i.test(outlineColor)) {
+  if (highContrast && (validColor(outlineColor) || showDirection || validColor(destinationHighlight?.color))) {
     result.appearance ??= { lineColor: false, endpointColor: false, patterns: [] };
-    result.appearance.outlineColor = outlineColor;
+    if (validColor(outlineColor)) result.appearance.outlineColor = outlineColor;
+    if (validColor(destinationHighlight?.color)) {
+      result.appearance.destinationHighlight = { color: destinationHighlight.color, raised: destinationHighlight.raised === true };
+    }
+    if (showDirection) result.appearance.chevrons = { color: chevrons.color, outlineColor: chevrons.outlineColor };
   }
   return result;
 }
@@ -24602,18 +24923,20 @@ function atlasCanvasPinStyle(record, variant = "") {
     }
   }
   const pinStyle = record.pinStyle && Object.keys(record.pinStyle).length ? record.pinStyle : void 0;
+  const defaultActive = step && !record.travelStep && (record.selected || variant === "selected");
   return {
     width,
     height,
     shape,
     padding: pinStyle ? 8 : 6,
     text,
-    color: step && (record.selected || variant === "selected") ? "#ffe3a5" : record.color ?? "#5b4932",
-    textColor: step && (record.selected || variant === "selected") ? "#3b2517" : record.textColor ?? "#fff6e7",
+    color: defaultActive ? "#ffe3a5" : record.color ?? "#5b4932",
+    textColor: defaultActive ? "#3b2517" : record.textColor ?? "#fff6e7",
     fontSize,
     fontWeight: quest || step ? 700 : 750,
     iconURL: record.iconURL ?? "",
-    variant,
+    variant: record.travelStep && variant === "selected" ? "" : variant,
+    ...record.focusRing && { focusRing: record.focusRing },
     ...pinStyle && { pinStyle: {
       fillColor: pinStyle.fillColor,
       fillOpacity: pinStyle.fillOpacity,
@@ -24621,6 +24944,27 @@ function atlasCanvasPinStyle(record, variant = "") {
       strokeWidth: pinStyle.strokeWidth
     } }
   };
+}
+function atlasPaintFocusRing(pen, style) {
+  const radius = style.width / 2, center = style.padding + radius;
+  const rim = pen.createLinearGradient(0, center - radius - 4, 0, center + radius + 4);
+  rim.addColorStop(0, "#fff");
+  rim.addColorStop(1, style.focusRing.rim);
+  function disk(extra, color2) {
+    pen.beginPath();
+    pen.arc(center, center, radius + extra, 0, Math.PI * 2);
+    pen.fillStyle = color2;
+    pen.fill();
+  }
+  pen.shadowColor = "#100a208f";
+  pen.shadowBlur = 6;
+  pen.shadowOffsetY = 2;
+  disk(5, "#161028de");
+  pen.shadowColor = "transparent";
+  disk(4, rim);
+  disk(2.25, style.focusRing.ring);
+  disk(0.45, "#f3edfe");
+  disk(0, style.pinStyle.fillColor ?? style.color);
 }
 function atlasPaintStyledPin(pen, path, style, strokeScale) {
   const {
@@ -24680,7 +25024,8 @@ function atlasCanvasPinImage(style, icon) {
     if (style.shape === "circle") path.roundRect(padding + 0.5, padding + 0.5, style.width - 1, style.height - 1, style.height / 2);
     else path.roundRect(padding + 0.5, padding + 0.5, style.width - 1, style.height - 1, 4 * style.width / 18);
   }
-  if (style.pinStyle) atlasPaintStyledPin(pen, path, style, outline ? style.width / outline.width : 1);
+  if (style.focusRing && style.variant === "selected") atlasPaintFocusRing(pen, style);
+  else if (style.pinStyle) atlasPaintStyledPin(pen, path, style, outline ? style.width / outline.width : 1);
   else {
     pen.fillStyle = style.color;
     pen.shadowColor = "#101511a8";
@@ -24740,15 +25085,46 @@ function atlasCanvasRouteArrowImage() {
   pen.fill();
   return pen.getImageData(0, 0, 24, 24);
 }
-function atlasCanvasDestinationImage(outlineColor) {
+function atlasCanvasRouteChevronImage({ color: color2, outlineColor }) {
   const canvas = document.createElement("canvas");
-  canvas.width = 56;
-  canvas.height = 72;
+  canvas.width = canvas.height = 56;
+  const pen = canvas.getContext("2d", { willReadFrequently: true });
+  if (!pen) throw new Error("Canvas route chevron generation is unavailable.");
+  pen.scale(2, 2);
+  pen.lineJoin = pen.lineCap = "round";
+  pen.beginPath();
+  pen.moveTo(11, 8);
+  pen.lineTo(17, 14);
+  pen.lineTo(11, 20);
+  pen.strokeStyle = outlineColor;
+  pen.lineWidth = 6.5;
+  pen.stroke();
+  pen.strokeStyle = color2;
+  pen.lineWidth = 3.5;
+  pen.stroke();
+  return pen.getImageData(0, 0, 56, 56);
+}
+function atlasCanvasDestinationImage(outlineColor, highlight) {
+  const canvas = document.createElement("canvas");
+  canvas.width = 80;
+  canvas.height = 136;
   const pen = canvas.getContext("2d", { willReadFrequently: true });
   if (!pen) throw new Error("Canvas destination generation is unavailable.");
   pen.scale(2, 2);
+  pen.translate(6, highlight ? highlight.raised ? 4 : 22 : 32);
   const pin = new Path2D("M14 34C11 29 2 21 2 14a12 12 0 1 1 24 0C26 21 17 29 14 34Z");
   pen.lineJoin = "round";
+  if (highlight) {
+    pen.strokeStyle = "#211332";
+    pen.lineWidth = 10;
+    pen.stroke(pin);
+    pen.strokeStyle = highlight.color;
+    pen.lineWidth = 8;
+    pen.stroke(pin);
+    pen.strokeStyle = outlineColor ?? "#007f98";
+    pen.lineWidth = 5;
+    pen.stroke(pin);
+  }
   pen.strokeStyle = "#fff";
   pen.lineWidth = 3;
   pen.stroke(pin);
@@ -24761,7 +25137,7 @@ function atlasCanvasDestinationImage(outlineColor) {
   pen.arc(14, 14, 5, 0, Math.PI * 2);
   pen.fillStyle = "#fff";
   pen.fill();
-  return pen.getImageData(0, 0, 56, 72);
+  return pen.getImageData(0, 0, canvas.width, canvas.height);
 }
 
 // validation/contracts.js
@@ -28587,6 +28963,7 @@ var atlasTravelRouteLayerIds = Object.freeze([
   "atlas-travel-alt-path",
   "atlas-travel-casing",
   "atlas-travel-path",
+  "atlas-travel-chevrons",
   "atlas-travel-dots",
   "atlas-travel-route-ends",
   "atlas-travel-route-arrows"
@@ -28816,7 +29193,7 @@ async function createAtlasCanvasRenderer(options) {
       if (map.getSource(id)) sources.set(id, shading);
       else if (shading.length) sources.add(id, shading, { tolerance: 0 });
       if (shading.length && !map.getLayer(id)) {
-        const before2 = map.getStyle().layers.find((layer) => layer.source === "atlas-geometry")?.id;
+        const before2 = map.getStyle().layers.find((layer) => layer.source === "atlas-geometry" || layer.source === "atlas-routes")?.id;
         map.addLayer({ id, source: id, type: "fill", paint: {
           "fill-antialias": false,
           "fill-color": ["get", "color"],
@@ -28829,6 +29206,11 @@ async function createAtlasCanvasRenderer(options) {
         else picking.forgetLayer(id);
       }
       const signature = JSON.stringify(routeAppearance);
+      if (routeAppearance?.chevrons) {
+        const id = "atlas-route-chevron";
+        if (!map.hasImage(id)) map.addImage(id, atlasCanvasRouteChevronImage(routeAppearance.chevrons), { pixelRatio: 2 });
+        else if (installedAppearance !== signature) map.updateImage(id, atlasCanvasRouteChevronImage(routeAppearance.chevrons));
+      }
       if (installedAppearance !== signature) {
         for (const [id, color2, dash] of [["atlas-travel-routes", "#c0ac7e", [2.33, 2.67]], ["atlas-travel-story-routes", "#8ccbd5", [1, 2]]]) {
           map.setPaintProperty(id, "line-color", routeLineColor(color2));
@@ -29188,6 +29570,23 @@ async function createAtlasCanvasRenderer(options) {
       });
     }
     addLayer({
+      id: "atlas-travel-chevrons",
+      source: "atlas-routes",
+      type: "symbol",
+      filter: atlasSceneKindFilter("route-chevrons"),
+      layout: {
+        "icon-image": "atlas-route-chevron",
+        "icon-size": routeSize(0.65, 1),
+        "symbol-placement": "line",
+        "symbol-spacing": 94,
+        "icon-keep-upright": false,
+        "icon-rotation-alignment": "map",
+        "icon-pitch-alignment": "map",
+        "icon-allow-overlap": true,
+        "icon-ignore-placement": true
+      }
+    });
+    addLayer({
       id: "atlas-travel-dots",
       source: "atlas-routes",
       type: "circle",
@@ -29213,7 +29612,7 @@ async function createAtlasCanvasRenderer(options) {
       }
     });
     let installedAppearance = JSON.stringify(routeAppearance);
-    const destinationImage = () => atlasCanvasDestinationImage(routeAppearance?.outlineColor);
+    const destinationImage = () => atlasCanvasDestinationImage(routeAppearance?.outlineColor, routeAppearance?.destinationHighlight);
     map.addImage("atlas-route-arrow", atlasCanvasRouteArrowImage(), { pixelRatio: 2 });
     addLayer({
       id: "atlas-travel-route-arrows",
@@ -31203,7 +31602,8 @@ var GLASS_OVERLAYS = Object.freeze([
   ".atlas-canvas-status",
   ".atlas-user-pin-bar",
   ".atlas-user-pin-notice",
-  ".atlas-popover-pointer"
+  ".atlas-popover-pointer",
+  ".atlas-travel-label"
 ]);
 var JOINED_GLASS = Object.freeze(["atlas-zoom-controls", "atlas-mobile-actions", "atlas-sidebar-tabs"]);
 var WATCHED_GLASS = ".atlas-tools, .atlas-mobile-actions, .sidebar-toggle, .atlas-project-tabs, .atlas-sidebar-tabs, .atlas-layer-actions, #atlas-selection";
@@ -40132,7 +40532,7 @@ function mountAtlasView(root, {
     reducedMotion,
     camera: cameraController,
     invalidate: requestPan,
-    focus: (points) => frameLocations(points, false)
+    focus: (points) => selectionStore.travel ? fitQuestSteps(points, false) : frameLocations(points, false)
   });
   let frame;
   viewSignal.addEventListener("abort", () => {
@@ -40189,6 +40589,15 @@ function mountAtlasView(root, {
     placeProgress: placeProgress && { has: (id) => progress.hasCollectedPlace(id), icon: placeProgress.icon, color: placeProgress.color },
     settings: { keepQuestNumbers: config.keepQuestNumbers, keepStepLetters: config.keepStepLetters, linkedRouteType, typeLabels: config.typeLabels }
   });
+  const travelLabel = adapter.travelRoutes && createTravelLabel({
+    stage: query(".atlas-stage"),
+    signal: viewSignal,
+    worldPoint: (point) => markers.worldPoint(point),
+    project: projectMapPoint,
+    frame: availableMapFrame,
+    invalidate: mapGlass.invalidate,
+    redraw: requestPan
+  });
   const clickSurface = new ClickSelectionSurface({
     document,
     signal: viewSignal,
@@ -40205,7 +40614,7 @@ function mountAtlasView(root, {
       mapTools,
       results
     },
-    metadata: { byArea, places },
+    metadata: { byArea, places, clearTravelOnClose: Boolean(adapter.travelRoutes?.onClose) },
     geometry: { worldPoint: (point) => markers.worldPoint(point), project: projectMapPoint },
     userPin: readSelectedUserPin
   });
@@ -40225,6 +40634,7 @@ function mountAtlasView(root, {
     onChange: () => {
       layout.invalidatePanels();
       mapGlass.invalidate("panels");
+      if (selectionStore.travel?.pinLabels) requestPan();
     }
   });
   if (popoverCameraMode !== void 0) popoverPresentation = new PopoverCameraPresentation({
@@ -40393,7 +40803,8 @@ function mountAtlasView(root, {
     return {
       questSelection: source.questSelection,
       route: source.route,
-      place: source.place,
+      place: travelPlace(source) ?? source.place,
+      travel: source.travel,
       location: source.location,
       spotlight: source.spotlight,
       focusPlace: source.focusPlace,
@@ -40508,11 +40919,14 @@ function mountAtlasView(root, {
     mobileSheet.refreshHint();
     if (moved2) requestDraw();
   }
+  function centeredPose(x, y, scale, targetX, targetY, minimumScale) {
+    const next = clamp4(scale, Math.min(fitScale(), minimumScale), maxScale);
+    return { x: targetX - x * next, y: targetY - y * next, scale: next };
+  }
   function centerAt(x, y, scale, targetY = layout.height / 2, animate = true, stepZoomRatio, targetX = layout.width / 2, minimumScale = fitScale(), fly = true) {
     fittedSteps = void 0;
     markers.clearExpandedGroup();
-    const next = clamp4(scale, Math.min(fitScale(), minimumScale), maxScale);
-    moveCamera({ x: targetX - x * next, y: targetY - y * next, scale: next }, animate, { fly, stepZoomRatio: fly ? stepZoomRatio : void 0 });
+    moveCamera(centeredPose(x, y, scale, targetX, targetY, minimumScale), animate, { fly, stepZoomRatio: fly ? stepZoomRatio : void 0 });
   }
   function fitAll(animate = true) {
     overview = true;
@@ -40598,6 +41012,7 @@ function mountAtlasView(root, {
     );
   }
   function saveSelection() {
+    if (selectionStore.travel) return;
     try {
       const route = selectionStore.questSelection?.quest ?? selectionStore.route;
       if (route) mapStorage.setItem(selectionKey, JSON.stringify({
@@ -40665,7 +41080,7 @@ function mountAtlasView(root, {
       selectionStore.questSelection?.quest ?? selectionStore.route ?? selectionStore.place ?? selectionStore.cluster ?? selectionStore.location ?? userPinKey,
       !clickSurface.popover && !selectionPanel.hidden,
       {
-        expanded: Boolean(selectionStore.cluster),
+        expanded: Boolean(selectionStore.cluster || selectionStore.travel?.planning),
         contentFit: Boolean(selectionStore.cluster),
         hint: Boolean(selectionStore.questSelection)
       }
@@ -40683,6 +41098,12 @@ function mountAtlasView(root, {
     saveSelection();
     renderSelectionPanel();
     if (viewSignal.aborted) return;
+    if (selectionStore.travel) {
+      travelReveal.cancel();
+      if (selectionStore.travel.targets) markers.invalidatePlaces();
+      fitQuestSteps(step.fit, false);
+      return;
+    }
     docked.updateStepRows(index);
     if (recenter && point) {
       focusTile(byArea.get(point.area), point, routeZoomRatio(previousPoint, point), void 0, fly);
@@ -40694,9 +41115,10 @@ function mountAtlasView(root, {
       requestDraw();
     }
   }
+  const travelStepFit = createTravelStepFit((point) => markers.worldPoint(point));
   function frameLocations(locations2, fly, animate = true) {
-    const points = Object.values(locations2).map((point) => markers.worldPoint(point));
-    const fit2 = pointBoundsFit(points, availableMapFrame(), coarse.matches);
+    const step = selectionStore.travel?.steps[selectionStore.linkedRouteStep];
+    const fit2 = step && step.fit === locations2 ? travelStepFit(selectionStore, availableMapFrame(), coarse.matches) : pointBoundsFit(Object.values(locations2).map((point) => markers.worldPoint(point)), availableMapFrame(), coarse.matches);
     overview = false;
     centerAt(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetY, animate, void 0, fit2.targetX, fit2.scale, fly);
   }
@@ -40704,6 +41126,20 @@ function mountAtlasView(root, {
     if (viewSignal.aborted) return;
     frameLocations(locations2, fly);
     fittedSteps = { locations: locations2, fly };
+  }
+  let reportedStepFit;
+  function reportTravelStepFit() {
+    const fit2 = travelStepFit(selectionStore, availableMapFrame(), coarse.matches);
+    if (!fit2) {
+      reportedStepFit = void 0;
+      return;
+    }
+    const fitted = visible("routes") && cameraController.targets(
+      centeredPose(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetX, fit2.targetY, fit2.scale)
+    );
+    if (fitted === reportedStepFit) return;
+    reportedStepFit = fitted;
+    adapter.travelRoutes.onStepFit(mapShell, fitted);
   }
   function updateGuideNote(questId) {
     selectionView.updateGuideNote(questId);
@@ -40753,7 +41189,7 @@ function mountAtlasView(root, {
     userPinPrompt?.offer();
   }
   function resetQuestSelection(forgetSelection = true) {
-    const forget = forgetSelection && (selectionStore.questSelection || selectionStore.route);
+    const forget = forgetSelection && !selectionStore.travel && (selectionStore.questSelection || selectionStore.route);
     userPinReopen?.clear();
     beginSelectionChange();
     selectionStore.clearTargets();
@@ -40774,6 +41210,15 @@ function mountAtlasView(root, {
     docked.hide();
     returnFocus.focus({ preventScroll: true });
     requestDraw();
+  }
+  function showTravel(itinerary, index) {
+    if (!selectionStore.travel) clickSurface.captureReturnFocus();
+    resetQuestSelection();
+    if (viewSignal.aborted) return;
+    selectionStore.selectTravel(itinerary, index);
+    markers.invalidatePlaces();
+    docked.hideAndClear();
+    renderSelectionPanel();
   }
   function showLocation(location2, recenter = true) {
     mobileMenu.closePanels();
@@ -41346,6 +41791,7 @@ function mountAtlasView(root, {
     });
   }
   function previewCanvasRecord(record) {
+    if (record.travelStep && selectionStore.travel?.targets) return { name: record.name };
     const intent = markers.previewIntent(record);
     let preview;
     if (intent?.kind === "cluster") preview = intent.group.kind === "places" ? { name: `${intent.group.entries.length} objects here`, meta: byArea.get(intent.group.area)?.label } : atlasClusterTooltip(intent.group, { areaLabel: byArea.get(intent.group.area)?.label });
@@ -41417,13 +41863,16 @@ function mountAtlasView(root, {
     const alternative = adapter.travelRoutes.alternative?.();
     const reveal = travelReveal.markerReveal();
     const compare = alternative?.length && selectionPanel.hidden && visible("routes") ? adapter.travelRoutes.comparisonReveal : void 0;
-    renderer.setRouteMarkerReveal(reveal === "hidden" ? reveal : compare ?? reveal);
+    const journey = selectionStore.travel && fittedSteps && visible("routes") && fittedSteps.locations !== selectionStore.travel.steps[selectionStore.linkedRouteStep].fit ? adapter.travelRoutes.overviewReveal : void 0;
+    renderer.setRouteMarkerReveal(reveal === "hidden" ? reveal : journey ?? compare ?? reveal);
     const previous = deliveredRoutes.get(renderer);
     if (previous?.routes === routes && previous?.alternative === alternative) return;
     renderer.setTravelRoutes(routes, {
       highContrast: adapter.travelRoutes.highContrast === true,
       outlineColor: adapter.travelRoutes.outlineColor,
-      alternative
+      chevrons: adapter.travelRoutes.chevrons,
+      alternative,
+      destinationHighlight: adapter.travelRoutes.destinationHighlight
     });
     deliveredRoutes.set(renderer, { routes, alternative });
   }
@@ -41461,7 +41910,7 @@ function mountAtlasView(root, {
       rendererHost.activeRenderer.setDynamicMarkers(dynamic.payload);
       markers.acknowledge(dynamic);
     }
-    const selection = markers.prepareSelection({ place: selectionStore.place, location: selectionStore.location });
+    const selection = markers.prepareSelection({ place: travelPlace(selectionStore) ?? selectionStore.place, location: selectionStore.location });
     if (selection) {
       rendererHost.activeRenderer.setSelection(selection.payload);
       markers.acknowledge(selection);
@@ -41473,6 +41922,7 @@ function mountAtlasView(root, {
     }
     plus.disabled = cameraController.pose.scale >= maxScale;
     minus.disabled = cameraController.pose.scale <= overviewScale();
+    if (adapter.travelRoutes?.onStepFit) reportTravelStepFit();
   }
   function dispatchRendererIntent(intent) {
     if (viewSignal.aborted) return;
@@ -41524,6 +41974,7 @@ function mountAtlasView(root, {
     frame = void 0;
     if (viewSignal.aborted || !layout.width || !layout.height) return;
     if (!rendererHost.activeRenderer) {
+      travelLabel?.clear();
       if (clickSurface.popover) clickSurface.position();
       return;
     }
@@ -41534,6 +41985,7 @@ function mountAtlasView(root, {
     mobileSheet.refreshHint();
     popoverPresentation?.refresh();
     renderCanvasScene();
+    travelLabel?.update(selectionStore);
     travelReveal?.painted();
     clickSurface.position();
   }
@@ -41656,7 +42108,7 @@ function mountAtlasView(root, {
     } else if (keepSelection && selectionStore.route && filters.matchingRoutes.includes(selectionStore.route)) {
       selectionView.setDoneChecked(progress.hasRoute(selectionStore.route.id));
       docked.reflectFirstRouteDone();
-    } else if (!keepSelection || !selectionStore.location && selectionStore.userPin === void 0 && userPinReopen?.pending === void 0) {
+    } else if (!keepSelection || !selectionStore.travel && !selectionStore.location && selectionStore.userPin === void 0 && userPinReopen?.pending === void 0) {
       closeSelectionCard(forgetSelection);
     }
     renderResults();
@@ -41762,7 +42214,11 @@ function mountAtlasView(root, {
       if (!viewSignal.aborted) detail.scrollIntoView({ block: "start" });
     });
   });
-  onView(clearMapSelection, "click", clearQuestSelection);
+  onView(clearMapSelection, "click", (event) => {
+    const travel = selectionStore.travel;
+    clearQuestSelection(event);
+    if (travel && !viewSignal.aborted) adapter.travelRoutes?.onClose?.();
+  });
   selectionView.bindControls();
   onView(focusSelection, "change", () => {
     preferences.setFocus(focusSelection.checked);
@@ -42152,11 +42608,30 @@ function mountAtlasView(root, {
     travelReveal.cancel();
     publishTravelRoutes();
     layout.invalidatePanels();
-    const points = request?.fit;
-    const valid = (list) => Array.isArray(list) && list.length && list.every((p) => byArea.has(p.area) && Number.isFinite(p.x) && Number.isFinite(p.y));
-    if (!valid(points)) return;
+    if (request?.clearInstructions && selectionStore.travel) {
+      clearQuestSelection({ currentTarget: clearMapSelection });
+      return;
+    }
+    const planner = travelPlanner(request?.planner);
+    if (planner) {
+      mobileMenu.closePanels();
+      if (viewSignal.aborted) return;
+      showTravel(planner, 0);
+      requestDraw();
+      return;
+    }
+    if (request?.instructions === void 0 && Number.isSafeInteger(request?.step)) {
+      if (selectionStore.travel) activateStep(request.step, true);
+      return;
+    }
+    const itinerary = prepareTravelSteps(request?.instructions, byArea, places);
+    const index = request?.step ?? 0;
+    if (request?.instructions !== void 0 && (!itinerary || !Number.isSafeInteger(index) || !itinerary.steps[index])) return;
+    const points = request?.fit ?? itinerary?.steps[index].fit;
+    if (!validTravelFit(points, byArea)) return;
     mobileMenu.closePanels();
-    if (!selectionPanel.hidden) clearQuestSelection({ currentTarget: clearMapSelection });
+    if (itinerary) showTravel(itinerary, index);
+    else if (!selectionPanel.hidden && !selectionStore.travel) clearQuestSelection({ currentTarget: clearMapSelection });
     if (viewSignal.aborted) return;
     const layer = layerOptions.findIndex((input) => input.dataset.layer === "routes");
     if (layer >= 0 && !preferences.layerChecked(layer)) {
@@ -42165,11 +42640,12 @@ function mountAtlasView(root, {
       updateLayers();
     }
     layout.invalidatePanels();
-    if (!reducedMotion.matches && valid(request.overview)) {
+    if (!reducedMotion.matches && validTravelFit(request.overview, byArea)) {
       frameLocations(request.overview, false, false);
       travelReveal.queue(points);
-    } else frameLocations(points, false);
-    if (compact.matches) viewport.focus({ preventScroll: true });
+    } else if (selectionStore.travel) fitQuestSteps(points, false);
+    else frameLocations(points, false);
+    if (compact.matches && !selectionPanel.contains(document.activeElement)) viewport.focus({ preventScroll: true });
   }, viewSignal);
   placeProgress?.subscribe((ids) => {
     if (!viewSignal.aborted && progress.replaceCollectedPlaces(ids)) refreshBrowseProgress();

@@ -257,6 +257,8 @@ function member(data,view,at,id){
     // which Personas the member can take on (EBOOT status screen +32AE0).
     personaLevel:data[at+0x75],personaExp:u32(0x1c),
     resist:data[at+0x7c], // The equipped Persona's resistance set (its +4C).
+    ...(data[at+0x68]&&{ailment:[data[at+0x68],data[at+0x69]]}),
+    ...(data[at+0x7e]&&{personaDisabled:true}),
     // Melee, gun, shells, head, body, arms and legs item IDs; 0 is empty.
     equipment:Array.from({length:7},(_,i)=>u16(0x20+i*2)),
     // Weapon attack and hit, gun attack and hit, defense, evasion, magic attack and magic defense.
@@ -321,6 +323,7 @@ export async function decodePersonaSave(bytes){
   const {stock,...items}=inventoryProof(bag,members,storedPersonas,flag,chest);
   return {
     fusion,formations:battleFormations(data),
+    ...(u32(0x4498)<=2&&{difficulty:u32(0x4498)}),
     // Keep only the numbered slot's automap range. One 24-bit row per
     // three bytes, with the leftmost square in the most significant bit.
     exploration:btoa(String.fromCharCode(...data.subarray(0x16a4,0x4044))),

@@ -75,7 +75,7 @@ export function createReadingPlace(scroller,signal) {
         id=newEntry();
         history.replaceState({...history.state,[key]:id},'');
       }
-      active={id,hash:location.hash,page};
+      active={id,url:location.href,page};
       return id;
     },
     // The article on screen is about to change or leave. By now the address
@@ -83,7 +83,7 @@ export function createReadingPlace(scroller,signal) {
     leave() {
       holding?.abort();
       if(!active) return;
-      const {id,hash,from,indexed}=active;
+      const {id,url,from,indexed}=active;
       const place={top:scroller.scrollTop,from,indexed};
       // Only a visible departure anchors a reflow. A reader who scrolled away
       // from the focused heading should get their scroll position back.
@@ -92,7 +92,7 @@ export function createReadingPlace(scroller,signal) {
         if(box.bottom>top && box.top<scroller.getBoundingClientRect().bottom) place.offset=box.top-top;
       }
       positions.set(id,place);
-      last={hash,place};
+      last={url,place};
       active=undefined;
     },
     // Restore after the article's filters and disclosures are ready. Keep the
@@ -120,19 +120,19 @@ export function createReadingPlace(scroller,signal) {
     },
     // The entry on screen took a new address in place, such as a tab's (app.js).
     readdressed() {
-      if(active) active.hash=location.hash;
+      if(active) active.url=location.href;
     },
     // Whether history moved to another entry of the article on screen, which
     // changes no address and fires only popstate.
     moved() {
-      return !!active && location.hash===active.hash && entry()!==active.id;
+      return !!active && location.href===active.url && entry()!==active.id;
     },
     // Add an entry for the last article read, at its saved position. Returns
     // false when no article has been read yet.
     resume() {
       if(!last) return false;
       const id=newEntry();
-      history.pushState({...history.state,[key]:id},'',last.hash||'#guide');
+      history.pushState({...history.state,[key]:id},'',last.url);
       positions.set(id,last.place);
       return true;
     },

@@ -286,18 +286,24 @@ return (function personaIndex(base,contactSearch,fusionTools,recipeText){
   const rows=[];
   function add(group,key,text,context='',choices='',answers=[]){
     const prompt=fill(text);
-    const snippet=[prompt,fill(choices),context].filter(Boolean).join(' · ');
+    const parts=group==='opening'?[prompt,context,fill(choices)]:[prompt,fill(choices),context];
+    const snippet=parts.filter(Boolean).join(' · ');
     const spoken=[prompt,...answers].map(line=>fold(line)||line.normalize('NFKD'));
-    rows.push({group,key,prompt,snippet,match:fold(snippet),spoken});
+    // Kokkuri spells out individual letters. Accept ordinary words too.
+    let match=fold(snippet);
+    if(group==='opening'&&/\b[A-Z]-[A-Z]-[A-Z]/.test(prompt))match+=' '+fold(prompt.replaceAll('-',''));
+    rows.push({group,key,prompt,snippet,match,spoken});
   }
   for(const group of ['opening','contact']){
     for(const key of demon[group]){
-      const q=book.questions[key];
-      const context=q.moon||book.actions[q.source[0]]+' · '+moods[q.source[1]]+
-        (q.conditional?' · Repeated reaction only':'');
-      const choices=q.answers.map(([label,g,n,request])=>
+      const q=book.lines[key],start=book.starts[q.start];
+      const context=start
+        ?start.moon+' · Boosts '+start.moods.map(g=>moods[g]).join(' and ')
+        :book.actions[q.source[0]]+' · '+moods[q.source[1]]+(q.conditional?' · Repeated reaction only':'');
+      const answers=q.answers||[];
+      const choices=q.request?'Then a request':answers.map(([label,g,n,request])=>
         label+' '+outcome([g,n])+(request?' · Then a request':'')).join(' · ');
-      add(group,key,q.text,context,choices,q.answers.map(a=>fill(a[0])));
+      add(group,key,q.text,context,choices,answers.map(a=>fill(a[0])));
     }
   }
   demon.requests.forEach((key,i)=>{
@@ -325,12 +331,18 @@ return (function personaIndex(base,contactSearch,fusionTools,recipeText){
       .find(([prefix])=>query.startsWith(prefix+' '));
     if(scope)query=query.slice(scope[0].length+1);
     const terms=query.split(' ');
+    // With an explicit boost or moon filter, reply effects must not
+    // substitute for a starting mood. A verbatim line still finds itself.
+    const boosts=terms.includes('boosts')||terms.includes('moon')
+      ?moods.flatMap((m,g)=>terms.includes(m.toLowerCase())?[g]:[]):[];
     const exact=[],phrase=[],partial=[];
     for(const row of rows){
       if(scope&&scope[1]!==row.group&&!(scope[1]==='requests'&&row.group==='leads'))continue;
       if(!terms.every(term=>row.match.includes(term)))continue;
       if(row.spoken.includes(query))exact.push(row);
       else if(row.spoken.some(line=>line.includes(query)))phrase.push(row);
+      else if(row.group==='opening'&&boosts.length&&
+        !boosts.every(g=>book.starts[book.lines[row.key].start].moods.includes(g)))continue;
       else partial.push(row);
     }
     const hits=exact.concat(phrase,partial);

@@ -1,0 +1,1938 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<base href="../">
+<title>Save Tracker · Shin Megami Tensei Persona PSP</title>
+<meta name="description" content="Save Tracker — Track story, boxes, optional activities, spell cards, movies and routes from your PSP saves.">
+<link rel="canonical" href="https://neophoriac.github.io/smtpersonapsp-guide/tracker/">
+<meta name="google-site-verification" content="4FtIVmOt8IV-A4FCBOhg2G7GIdlWGqnn6Y31N0l-7cs">
+<meta name="theme-color" content="#16151c">
+<link rel="preload" media="(width <= 48rem) and (forced-colors:none)" href="assets/butterflies-small.webp" as="image" fetchpriority="high">
+<link rel="preload" href="assets/Huninn.woff2" as="font" type="font/woff2" crossorigin>
+
+<script src="guide/appearance.js"></script>
+<link rel="icon" type="image/png" sizes="96x96" href="assets/butterfly-lavender.png">
+<link rel="stylesheet" data-sheet="reader" href="guide/guide-shell.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/atlas.css">
+<link rel="stylesheet" data-sheet="" href="guide/guide.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/map-view.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/direction-card.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/pin-cards.css">
+<link rel="stylesheet" data-sheet="map" data-href="atlas/conversations.css">
+<link rel="stylesheet" data-sheet="reader" href="search/search.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/stores.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/inventory.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="compendium/skills.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="compendium/statuses.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/casinos.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/characters.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="compendium/demons.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="fusion/fusion-marks.css">
+<link rel="stylesheet" data-sheet="fusion" data-href="fusion/fusion.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="compendium/personas.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/igor.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="compendium/negotiation.css">
+<link rel="stylesheet" data-sheet="catalog" data-href="reference/stats.css">
+<link rel="stylesheet" data-sheet="reader" href="tracker/tracker.css">
+<link rel="stylesheet" data-sheet="party" data-href="party/party.css">
+<link rel="stylesheet" data-sheet="optional" href="tracker/checklists/optional.css">
+<link rel="stylesheet" data-sheet="tracker" href="tracker/tracker-board.css">
+<link rel="stylesheet" data-sheet="tracker" href="tracker/tracker-connections.css">
+<script defer src="guide/file-status.js"></script><script type="module" src="guide/app.js" data-guide-app></script><script type="module" fetchpriority="low" src="search/search.js"></script></head><body>
+
+<p id="file-status" role="status" hidden>Open this downloaded map through a local web server, then reload its HTTP address.</p>
+<div id="map-view"><section class="atlas-project" data-atlas-project data-default-map="mikage" aria-label="Shin Megami Tensei Persona" style="--atlas-primary:#d1b3ff">
+  <main class="atlas-project-landing" data-atlas-project-landing hidden>
+    <div class="atlas-project-intro">
+      <h1 class="atlas-project-title" tabindex="-1"><span>Shin Megami Tensei Persona</span><img width="893" height="270" data-atlas-title-image="assets/persona-logo.png" alt="Shin Megami Tensei Persona" decoding="async" hidden></h1>
+      <p>Choose a map</p>
+    </div>
+    <ul class="atlas-project-cards" role="list"><li><a data-atlas-open-map="mikage" href="#map=mikage"><img width="1920" height="1088" data-atlas-preview="maps/2.webp" alt="" decoding="async"><span>Mikage-cho</span></a></li>
+<li><a data-atlas-open-map="other" href="#map=other"><img width="1920" height="1088" data-atlas-preview="maps/other/0.webp" alt="" decoding="async"><span>Another world</span></a></li>
+<li><a data-atlas-open-map="snow" href="#map=snow"><img width="816" height="400" data-atlas-preview="maps/interiors/257.webp" alt="" decoding="async"><span>Snow Queen</span></a></li></ul>
+    <a class="atlas-project-guide-link" href="#guide">Guide</a>
+  </main>
+  <div class="atlas-project-picker" data-atlas-project-picker hidden>
+    <nav class="atlas-project-tabs" aria-label="World"><a data-atlas-open-map="mikage" href="#map=mikage">Mikage-cho</a><a data-atlas-open-map="other" href="#map=other">Another world</a><a data-atlas-open-map="snow" href="#map=snow">Snow Queen</a></nav>
+    <a class="atlas-project-all-maps" data-atlas-show-landing href="#">All maps</a>
+  </div>
+  <div data-atlas-project-view></div>
+  
+  
+</section><div class="atlas-shell reading" data-sidebar-layout data-sidebar-design="browse" style="--sidebar-width:400px;--atlas-primary:#d1b3ff"><main id="guide" data-static><div class="guide-topbar" data-atlas-keep-selection>
+  <a class="guide-github" href="https://github.com/neophoriac/smtpersonapsp-guide" aria-label="View the Persona guide on GitHub" data-tip="View the guide on GitHub"><svg viewBox="0 0 16 16" width="18" height="18" fill="currentColor" aria-hidden="true"> <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38l-.01-1.49c-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82a7.65 7.65 0 0 1 4 0c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48l-.01 2.2c0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/> </svg></a>
+<button type="button" class="guide-appearance" data-guide-appearance aria-label="Dark mode" aria-pressed="false">
+    <svg class="guide-appearance-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.8 15.2A8.9 8.9 0 0 1 8.8 3.2 9 9 0 1 0 20.8 15.2Z"/></svg>
+    <svg class="guide-appearance-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M4.9 4.9l1.4 1.4m11.4 11.4 1.4 1.4m0-14.2-1.4 1.4M6.3 17.7l-1.4 1.4"/></svg>
+  </button><div class="story-control" data-story-control>
+    <button class="story-chip" type="button" aria-expanded="false" aria-controls="story-panel">
+      <span class="story-prefix">Story</span><strong data-story-value>No checkpoint</strong><span class="story-short" aria-hidden="true">Story</span><span class="save-mode" hidden></span><span class="reward-count" hidden></span><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>
+    </button>
+    <div id="story-panel" role="region" aria-labelledby="story-label" hidden>
+      <label id="story-label" for="story-objective">Story checkpoint</label>
+      <select id="story-objective"></select>
+      <div data-questions hidden></div>
+      <p data-story-help></p>
+      <div class="story-links"></div>
+      <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
+      <div class="save-actions"><button type="button" class="save-btn" data-save-action="import">Open save file</button><button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button></div>
+      <p class="save-status" role="status"></p>
+      <a class="save-view" href="#tracker">Open save tracker<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+    </div>
+  </div>  <form class="guide-search" role="search" data-guide-search data-guide-search-source="search/guide-search-data.js" aria-label="Guide search">
+    <label class="sr-only" for="guide-search-input">Search the guide</label>
+    <div class="guide-search-input">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4.5 4.5"/></svg>
+      <input id="guide-search-input" name="q" type="search" data-short-placeholder="Search" autocomplete="off" spellcheck="false" placeholder="Search the guide, dialogue and maps…" aria-controls="guide-search-results">
+      <button type="button" class="guide-search-clear" data-guide-search-clear aria-label="Clear search" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>
+    </div>
+    <div class="guide-search-results" id="guide-search-results" data-guide-search-results hidden>
+      <p role="status" aria-live="polite"></p><ul aria-label="Search results"></ul>
+    </div>
+  </form>
+</div><article data-page="tracker"><a class="crumb" href="./">‹ Guide</a><h1 tabindex="-1">Save Tracker</h1><div class="source-profile">
+      <img src="assets/characters/face-0.webp" width="46" height="46" alt="">
+      <div><strong data-slot-chapter hidden></strong><span class="save-source"></span></div>
+    </div>
+    <div class="save-connect">
+    <div class="source-rail" role="group" aria-label="Auto-sync source">
+      <h2>Auto-sync</h2>
+      <div class="connection-choices">
+        <div class="sync-choice">
+    <button type="button" data-connection="local" aria-pressed="true" aria-controls="source-controls">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg><span>Folder<small data-method-status="local" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4v.1"/></svg><span></span></small></span>
+    </button>
+    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-local" aria-label="How to use Folder" data-tip="How to use Folder">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button>
+  </div><div class="sync-choice">
+    <button type="button" data-connection="dropbox" aria-pressed="false" aria-controls="source-controls">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 3 5 3.5L7 10 2 6.5 7 3zm10 0 5 3.5-5 3.5-5-3.5L17 3zM7 10l5 3.5L7 17l-5-3.5L7 10zm10 0 5 3.5-5 3.5-5-3.5L17 10zM7 18.5l5 3 5-3"/></svg><span>Dropbox<small data-method-status="dropbox" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4v.1"/></svg><span></span></small></span>
+    </button>
+    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-dropbox" aria-label="How to use Dropbox" data-tip="How to use Dropbox">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button>
+  </div><div class="sync-choice">
+    <button type="button" data-connection="webdav" aria-pressed="false" aria-controls="source-controls">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 18H6a4 4 0 0 1-.7-7.94 7 7 0 0 1 13.3-1A4.5 4.5 0 0 1 18 18h-1M12 12v9m-3-3 3 3 3-3"/></svg><span>WebDAV<small data-method-status="webdav" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 4v.1"/></svg><span></span></small></span>
+    </button>
+    <button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-webdav" aria-label="How to use WebDAV" data-tip="How to use WebDAV">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button>
+  </div>
+      </div>
+      <span class="sr-only" role="status" data-sync-notice></span>
+      <div class="sync-times" hidden>
+        <div><span data-sync-label>Last sync</span> <time data-last-sync></time></div>
+        <div><span data-modified-label></span> <time data-save-modified></time></div>
+      </div>
+    </div>
+    <div class="source-workspace">
+      <div id="source-controls">
+        <form class="connection-form" method="post" autocomplete="off" hidden>
+          <div class="connection-fields"></div>
+          <label class="connection-check" hidden>
+            <input type="checkbox" data-remember-webdav checked>
+            <span data-remember-label>Remember this server and reconnect automatically</span>
+          </label>
+          <div class="dropbox-options" hidden>
+            <fieldset class="dropbox-method">
+              <legend>Choose how to sign in</legend>
+              <label class="connection-check"><input type="radio" name="dropbox-method" data-code-dropbox>One-time code</label>
+              <label class="connection-check"><input type="radio" name="dropbox-method" data-quick-dropbox aria-controls="dropbox-setup">Quick sign-in</label>
+            </fieldset>
+            <div id="dropbox-setup" hidden>
+              <span>One-time setup in the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Open your app, go to <b>Settings → OAuth 2 → Redirect URIs</b>, paste this address and choose <b>Add</b>.</span>
+              <div><code data-dropbox-uri></code><button type="button" class="save-btn" data-dropbox-copy>Copy URL</button></div>
+              <label class="connection-check"><input type="checkbox" data-dropbox-registered>I added this redirect URL</label>
+            </div>
+            <label class="connection-check"><input type="checkbox" data-remember-dropbox>Remember app key and folder in this browser</label>
+          </div>
+          <div class="connection-actions">
+            <button type="submit" class="save-btn" data-cloud-submit></button>
+            <button type="button" class="save-btn" data-cloud-cancel hidden>Cancel</button>
+            <output role="status" aria-live="polite"></output>
+          </div>
+        </form>
+        <div class="connection-active" hidden>
+          <div class="connection-summary" data-cloud-summary><strong></strong> <small></small></div>
+          <div class="connection-actions" data-cloud-actions>
+            <button type="button" class="save-btn" data-cloud-refresh>Refresh</button>
+            <button type="button" class="save-btn" data-dropbox-folder hidden>Change folder</button>
+            <button type="button" class="save-btn" data-cloud-change>Change</button>
+            <button type="button" class="save-btn" data-cloud-disconnect>Disconnect</button>
+          </div>
+          <div class="connection-actions" data-disconnect-check hidden>
+            <strong data-disconnect-label></strong>
+            <button type="button" class="save-btn" data-keep-connected>Keep connected</button>
+            <button type="button" class="save-btn" data-confirm-disconnect>Disconnect</button>
+          </div>
+        </div>
+        <div class="sync-primary">
+          <div class="folder-drop" data-browser-drive hidden>
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19V5a1 1 0 0 1 1-1h6l3 3h7a1 1 0 0 1 1 1v2M3 10h18l-2 10H3z"/></svg>
+            <strong data-drive-state role="status"></strong>
+            <span data-drive-help></span>
+          </div>
+          <span data-sync-tip hidden></span>
+          <button type="button" class="save-btn" data-folder-connect hidden>
+            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 19H2V5a1 1 0 0 1 1-1h6l2 3h10a1 1 0 0 1 1 1v2M2 9h20M8 16a6.5 6.5 0 0 1 11-2l1 1m0-4v4h-4m4 3a6.5 6.5 0 0 1-11 2l-1-1m0 4v-4h4"/></svg><span>Auto-sync save folder</span>
+          </button>
+          <button type="button" class="save-btn" data-enter-drive hidden>Enter drive letter</button>
+        </div>
+        <div class="saved-connection dropbox-saved" hidden>
+          <span data-dropbox-status role="status"></span>
+          <label class="connection-check" hidden><input type="checkbox" data-dropbox-auto aria-describedby="dropbox-auto-hint">Reconnect on open</label>
+          <button type="button" class="save-btn" data-dropbox-forget>Forget Dropbox settings</button>
+          <span id="dropbox-auto-hint" hidden>Allow popups for this site. Dropbox may ask you to sign in again.</span>
+          <span role="alert" class="save-error" hidden></span>
+        </div>
+        <div class="saved-connection webdav-saved" hidden>
+          <span data-webdav-status></span>
+          <button type="button" class="save-btn" data-webdav-resume>Reconnect WebDAV</button>
+          <button type="button" class="save-btn" data-webdav-forget>Forget WebDAV</button>
+          <span role="alert" class="save-error" hidden></span>
+        </div>
+      </div>
+      <div class="source-alternatives">
+        <div class="save-actions">
+          <span><button type="button" class="save-btn" data-save-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open save file</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-slot" aria-label="How to use Open save file" data-tip="How to use Open save file">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button></span>
+          <span><button type="button" class="save-btn" data-system-action="import"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h9l5 5v13H5zM14 3v6h5M9 14h6m-6 3h4"/></svg>Open system save</button><button type="button" class="sync-info" aria-haspopup="dialog" aria-controls="sync-help-system" aria-label="How to use Open system save" data-tip="How to use Open system save">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.5" r="1.2" stroke="none" fill="currentColor"/>
+    </svg>
+  </button></span>
+        </div>
+        <input type="file" id="persona-save" aria-label="Open save file" accept=".sav,.SAV" multiple hidden>
+        <input type="file" id="persona-system" aria-label="Open system save" accept=".sav,.SAV" hidden>
+        <span data-import-status role="status" hidden></span>
+        <details class="file-options"><summary><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 7h3m5 0h10M3 17h10m5 0h3M6 5h5v4H6zm7 10h5v4h-5z"/></svg>Save folders &amp; settings</summary>
+          <div class="source-settings">
+            <div><strong>Numbered save</strong><p data-slot-sync hidden>Last sync · <time></time></p><p data-slot-read hidden></p><div class="save-actions">
+              <button type="button" class="save-btn" data-save-action="follow">Follow save folder</button><button type="button" class="save-btn" data-save-action="sync">Refresh</button><button type="button" class="save-btn" data-save-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-save-action="stop">Stop following</button>
+              <button type="button" class="save-btn" data-save-action="forget">Clear slot</button>
+            </div></div>
+            <div><strong>System save</strong><p data-system-sync hidden>Last sync · <time></time></p><p data-system-read hidden></p><div class="save-actions">
+              <button type="button" class="save-btn" data-system-action="follow">Follow save folder</button><button type="button" class="save-btn" data-system-action="sync">Refresh</button><button type="button" class="save-btn" data-system-action="reconnect">Reconnect</button><button type="button" class="save-btn" data-system-action="stop">Stop following</button>
+              <button type="button" class="save-btn" data-system-action="forget">Clear system save</button>
+            </div></div>
+          </div>
+          <p class="save-drop"></p>
+          <details><summary>Loading your saves</summary>
+            <p>PPSSPP keeps US PSP saves in its memstick under PSP/SAVEDATA, and both kinds are named PERSONA.SAV. Your regular Agastya Tree save sits in a numbered slot folder such as ULUS104320000. It holds your story checkpoint, party, item and trap boxes, story rewards, optional activities, shards, towers and spell-card credits. The system profile in ULUS10432SYSI holds the Movie gallery and route clears shared across playthroughs. Load either or both, and each updates its own lists. Switch between the six layouts with Layout at any time.</p><p>Open save file reads either kind of PERSONA.SAV and recognizes which one it is. Open system save loads only the profile from ULUS10432SYSI. Choose the PERSONA.SAV file itself, since ZIP files and save states can&#39;t be read.</p><p>PPSSPP keeps the game and system saves in memstick/PSP/SAVEDATA, each named PERSONA.SAV. Use Auto-sync save folder and choose SAVEDATA to follow the slot you saved to most recently (ULUS104320000 and so on) and your system save (ULUS10432SYSI). In Both routes it also follows your newest SEBEC save and newest Snow Queen save, even if a save from before the routes split is newer. Story, map and party still follow your most recent slot. If a route has no readable save, the tracker keeps what this browser last loaded for it. You can also pick a single slot folder or the system folder, though each only reads its own save. Some browsers need you to drop the folder onto the tracker instead, and to drop it again after the page reloads. For a one-time read, use Open save file or Open system save. In Both routes, Open save file holds one save per route. The tracker never uploads or changes your saves.</p><p>The tracker reads your saves only while it is open and never changes or uploads them. This browser keeps your progress, checks, answers, folder links, layout and list choices. Clear slot removes every numbered snapshot, the slot sync link, markers, the manual story selection, and optional activity checks and answers for both routes. Clear system save removes only the system profile and its link. Either clear keeps your layout, route and list choices, and map settings.</p>
+          </details>
+        </details>
+      </div>
+    </div>
+    
+    <dialog class="sync-help" id="sync-help-local" aria-labelledby="sync-title-local">
+      <header><h2 id="sync-title-local">Folder</h2>
+        <button type="button" aria-label="Close setup instructions" autofocus>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <ol><li>Use PPSSPP's PSP/SAVEDATA, any synced folder with the ULUS10432 slots directly inside or a WebDAV drive mapped in Windows. Syncthing, Dropbox Desktop with offline files or Android FolderSync over SMB can keep a synced copy current.</li><li>Open <b>Auto-sync</b> and choose <b>Folder</b>. In Chrome, select <b>Auto-sync save folder</b> and pick the folder. In Firefox, or if Chrome's picker refuses a drive, drag it from File Explorer onto the drop area. Pick single slot folders to follow only those slots.</li><li>Keep the guide tab visible and check Live and Last sync.</li></ol>
+      <details class="sync-device" id="folder-webdav-example">
+        <summary>Windows 11 mapped WebDAV drive example</summary>
+        <ol><li>In WebDAV FS on the Android handheld, share PSP/SAVEDATA as read only and start the server. This method doesn't need CORS.</li><li>Keep the handheld and PC on the same trusted network.</li><li>In Windows 11 File Explorer, select <b>This PC</b>, then <b>…</b> (See more) and <b>Map network drive</b>.</li><li>Pick a drive letter, paste the address WebDAV FS shows into the <b>Folder</b> box and select <b>Finish</b>.</li><li>Sign in if Windows asks. A password-protected share needs a trusted HTTPS address.</li><li>Drag the drive from <b>This PC</b> onto the guide's <b>Folder</b> drop area. If it doesn't open straight onto the ULUS10432 folders, drag the SAVEDATA folder inside it instead.</li></ol>
+      </details>
+      <p>Dropped folders and drives are forgotten on reload. Drag them in again.</p>
+    </dialog>
+    <dialog class="sync-help" id="sync-help-dropbox" aria-labelledby="sync-title-dropbox">
+      <header><h2 id="sync-title-dropbox">Dropbox</h2>
+        <button type="button" aria-label="Close setup instructions" autofocus>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <ol><li>Open the <a href="https://www.dropbox.com/developers/apps" target="_blank" rel="noopener noreferrer">Dropbox App Console</a>. Create a scoped app with <b>App folder</b> access, or open your existing app.</li><li>In <b>Permissions</b>, check <b>files.metadata.read</b> and <b>files.content.read</b>, then select <b>Submit</b>.</li><li>In <b>Settings → OAuth 2</b>, set <b>Allow public clients</b> to <b>Allow</b>. The tracker always uses PKCE and never needs your app secret, so keep that secret private.</li><li>In the tracker, enter your <b>Dropbox app key</b> and select <b>Continue</b>.</li><li>In <b>Folder inside the app</b>, enter where your saves will go and select <b>Continue</b>. Any name inside Apps / your app works. For example, <b>/Persona</b> means <b>Apps / your app / Persona</b>. Leave the field empty to use the app root.</li><li>Choose one sign-in method, then follow its steps.
+      <details class="sync-device"><summary>One-time code</summary>
+        <ol>
+          <li>Select <b>One-time code</b>. After you approve access, Dropbox shows a short code that you paste here.</li>
+          <li>Optional. Check <b>Remember app key and folder in this browser</b>.</li>
+          <li>Select <b>Start Dropbox sign-in</b> → <b>Authorize on Dropbox</b>, then allow read access.</li>
+          <li>Paste the code Dropbox shows into the field that appears, then select <b>Connect Dropbox</b>.</li>
+        </ol>
+      </details>
+      <details class="sync-device"><summary>Quick sign-in</summary>
+        <ol>
+          <li>Select <b>Quick sign-in</b>, then select <b>Copy URL</b>.</li>
+          <li>In your Dropbox app, open <b>Settings → OAuth 2 → Redirect URIs</b>, paste the URL and select <b>Add</b>.</li>
+          <li>Back here, check <b>I added this redirect URL</b>.</li>
+          <li>Optional. Check <b>Remember app key and folder in this browser</b>.</li>
+          <li>Select <b>Sign in to Dropbox</b>, then allow access.</li>
+          <li>Optional. Once a successful sync has saved your Dropbox key and folder with <b>Remember</b> checked, turn on <b>Reconnect on open</b> and allow popups for this site. The guide then tries to reconnect once when it opens if you are still following Dropbox, and Dropbox may ask you to sign in again. The guide stores no login, and <b>Disconnect</b> stops these automatic attempts.</li>
+        </ol>
+      </details></li><li>Upload the contents of PPSSPP <b>PSP/SAVEDATA</b> to your chosen destination in the same Dropbox account, keeping the slot folders directly inside it. The tracker reads only slot folders such as <b>ULUS104320000/PERSONA.SAV</b>. If <b>Apps / your app</b> is missing, connect first so Dropbox creates it.
+      <details class="sync-device"><summary>Android with FolderSync</summary>
+        <ol>
+          <li>In <a href="https://foldersync.io/docs/help/v2/folderpairs/" target="_blank" rel="noopener noreferrer">FolderSync</a>, add your Dropbox account, create a folderPair and choose <b>To right folder</b>.</li>
+          <li>Set the left folder to PPSSPP <b>PSP/SAVEDATA</b>. Set the right folder to your chosen destination, such as <b>Apps / your app / Persona</b>.</li>
+          <li>In <b>Schedule</b>, keep <b>Scheduled sync enabled</b> on, choose a <b>Sync interval</b> (<b>Repeat every</b>), then select <b>Next</b>.</li>
+          <li>In <b>File Encryption</b>, keep <b>Enable encryption</b> off so the tracker can read your saves, then select <b>Next</b>.</li>
+          <li>In <b>Summary</b>, check the direction, folders and name, then select <b>Save</b>.</li>
+          <li>After saving, open the pair settings and turn on <b>Sync options → Monitor device events → Instant sync</b> for faster uploads. It needs the schedule to stay on and can miss changes on SD cards.</li>
+          <li>Run the first sync manually.</li>
+        </ol>
+      </details>
+      <details class="sync-device"><summary>iPhone with FileBrowser Professional</summary>
+        <ol>
+          <li>In <a href="https://www.stratospherix.com/products/filebrowserprofessional/help/backup-tasks.php" target="_blank" rel="noopener noreferrer">FileBrowser Professional</a>, add your Dropbox account.</li>
+          <li>Select <b>Add Location → App Folder → Select Location → On My iPhone → PPSSPP</b>. PPSSPP appears only if the Files app shows it.</li>
+          <li>Open the menu for <b>SAVEDATA</b> and select <b>Create Backup Task</b>.</li>
+          <li>Choose your Dropbox destination so the slot folders sit directly inside it.</li>
+          <li>Choose <b>Copy new and updated files</b>, then set <b>Sync Frequency</b>.</li>
+          <li>Run the first backup manually. iOS decides when later backups run.</li>
+        </ol>
+      </details></li><li>After uploading, select <b>Check Dropbox again</b> if the tracker is still waiting. Look for <b>Live</b>.</li></ol>
+      <p>Remembered settings are saved only after the tracker reads your folder. Closing or reloading the page still signs you out. <b>Change folder</b> switches to another folder in the same app. <b>Forget Dropbox settings</b> removes the remembered app key and folder.</p>
+    </dialog>
+    <dialog class="sync-help" id="sync-help-webdav" aria-labelledby="sync-title-webdav">
+      <header><h2 id="sync-title-webdav">WebDAV</h2>
+        <button type="button" aria-label="Close setup instructions" autofocus>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <ol><li>Share the <b>SAVEDATA</b> folder with read access. For a handheld on your home network, connect both devices to the same Wi-Fi and keep the server running.</li><li>Enable <b>CORS</b> for the guide’s site. In WebDAV FS, look under <b>Settings → Advanced</b>. Use HTTPS with a trusted certificate for password access.</li><li>Paste the folder URL that lists the <b>ULUS10432</b> folders. If you shared <b>SAVEDATA</b> itself, use the server address with a trailing slash. Enter login details in the separate fields.</li><li>Choose <b>Connect WebDAV</b> and allow local network access if prompted. Check for <b>Live</b> and an advancing <b>Last sync</b>.</li></ol>
+      <p>Only the address is remembered. After a reload, sign in again to a protected share. If the browser blocks the direct connection, use the Windows mapped drive example in the info beside Folder.</p>
+      <button type="button" data-folder-example aria-haspopup="dialog" aria-controls="sync-help-local">Windows mapped drive example</button>
+    </dialog>
+    <dialog class="sync-help" id="sync-help-slot" aria-labelledby="sync-title-slot">
+      <header><h2 id="sync-title-slot">Open save file</h2>
+        <button type="button" aria-label="Close setup instructions" autofocus>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <ol><li>Save in the game at an Agastya Tree. In <b>PSP/SAVEDATA</b>, open the numbered folder for your slot, such as <b>ULUS104320000</b>.</li><li>Choose <b>Open save file</b> and select <b>PERSONA.SAV</b>. Check that the story checkpoint matches your save.</li></ol>
+      <p>This loads a snapshot. Open the file again after saving, or choose an auto-sync method. PPSSPP save states use a different format.</p>
+    </dialog>
+    <dialog class="sync-help" id="sync-help-system" aria-labelledby="sync-title-system">
+      <header><h2 id="sync-title-system">Open system save</h2>
+        <button type="button" aria-label="Close setup instructions" autofocus>
+          <svg width="22" height="22" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg>
+        </button>
+      </header>
+      <ol><li>Find <b>PSP/SAVEDATA/ULUS10432SYSI</b> in the memory stick folder. This is the system profile shared across playthroughs.</li><li>Choose <b>Open system save</b> and select <b>PERSONA.SAV</b> inside that folder to update movie and route clear progress.</li></ol>
+      <p>This is a one-time read. Your numbered save still controls the story checkpoint and party.</p>
+    </dialog>
+  </div>
+    <div class="route-control">
+      <div class="route-options" role="group" aria-label="Routes to track">
+        <button type="button" data-route-mode="auto" aria-pressed="true">Current route</button>
+        <button type="button" data-route-mode="both" aria-pressed="false">Both routes</button>
+      </div>
+      <div data-route-status role="status"></div>
+    </div>
+    <p data-both-help hidden>Connect any auto-sync folder that holds the numbered save slots for both routes to follow the newest SEBEC and Snow Queen saves. You can also open one save file per route.</p>
+    <div class="tracker-notices">
+      <div data-questions hidden></div>
+      <details class="track-fold" data-answer-history hidden><summary>Your answers</summary><div></div></details>
+    </div>
+    <div data-tracker-board></div>
+    <div data-panel-store hidden>
+      <section class="track-section" data-track="boxes">
+    <h2>Item boxes</h2>
+      <p>The tracker counts all 148 item boxes from both routes as saved object records, with shared boxes counted once. Across both routes there are also 48 story rewards and 34 traps, made up of 33 trap-only boxes and one scripted hazard tied to a shard.</p>
+      <div class="track-fold" role="group" aria-label="Show item boxes (may reveal spoilers)">
+        <div class="box-filters">
+    <select aria-label="Show" data-box-filter><option value="allBoxes">All boxes</option><option value="unopened">Unopened</option><option value="opened">Opened</option></select>
+    <select aria-label="All maps" data-world-filter><option value="">All maps</option><option value="mikage">Mikage-cho</option><option value="other">Other world</option><option value="snow">Snow Queen Quest</option></select>
+  </div>
+        <div data-box-list></div>
+      </div></section><section class="track-section" data-track="rewards">
+    <h2>Story rewards</h2>
+      <div data-reward-totals></div><p>Each pin is one saved event, which can be a bundle, a set of chances or a note to read. Without a save, the list has 48 entries. Counts apply your own Collected marks and include rewards you used, lost or had no room for. If the save can&#39;t show whether you received a gift, answer the short question in this list, on its pin or in the tracker&#39;s question section. Your route and choices change which pins you can reach.</p>
+      <div class="track-fold" role="group" aria-label="Show reward list (contains spoilers)">
+        <p>No record can mean you still have a later chance, and Other path means the reward doesn&#39;t apply to your current choices. Monuments in the Ruins and on Devil&#39;s Peak reset each time you enter, so their badges show this visit only.</p>
+        <div class="box-filters">
+          <select aria-label="Show" data-reward-filter><option value="allRewards">All</option><option value="claimed">Claimed</option><option value="unknown">No record</option><option value="missed">Missed</option><option value="excluded">Other path</option><option value="need">Unanswered</option></select>
+          <select aria-label="All maps" data-reward-world><option value="">All maps</option><option value="mikage">Mikage-cho</option><option value="other">Other world</option><option value="snow">Snow Queen Quest</option></select>
+        </div>
+        <div data-reward-list></div>
+      </div></section><section class="track-section" data-track="optional">
+    <h2>Optional Content</h2><p>Check off steps here or on their guide pages. Manual marks stay on this device. Choose “Clear mark” to remove your answer or “Use save” to restore a result from your save. Some repeatable activities reset on each visit.</p>
+    <div class="side-tracker-list"><details data-side-list="opening-errands">
+      <summary><span>Opening Side Scenes</span><span data-side-count></span></summary>
+      <a href="opening-errands/">Open guide · Opening Side Scenes</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="hanya">
+      <div class="side-row">
+        <strong id="list-opening-errands-hanya">Approach the passageway hole</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Approach the passageway hole" aria-describedby="list-opening-errands-hanya-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-hanya" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-hanya-state"></span>
+      
+    </li><li data-side-step="play">
+      <div class="side-row">
+        <strong id="list-opening-errands-play">Visit the Drama Club</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Drama Club" aria-describedby="list-opening-errands-play-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-play" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-play-state"></span>
+      
+    </li><li data-side-step="fencing">
+      <div class="side-row">
+        <strong id="list-opening-errands-fencing">Visit the Fencing Club</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Fencing Club" aria-describedby="list-opening-errands-fencing-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-fencing" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-fencing-state"></span>
+      
+    </li><li data-side-step="dream">
+      <div class="side-row">
+        <strong id="list-opening-errands-dream">Hear about a dream</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Hear about a dream" aria-describedby="list-opening-errands-dream-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-dream" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-dream-state"></span>
+      
+    </li><li data-side-step="book">
+      <div class="side-row">
+        <strong id="list-opening-errands-book">Enter Class 2-4</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter Class 2-4" aria-describedby="list-opening-errands-book-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-book" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-book-state"></span>
+      
+    </li><li data-side-step="homeEc">
+      <div class="side-row">
+        <strong id="list-opening-errands-homeEc">Enter the Home Ec Room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter the Home Ec Room" aria-describedby="list-opening-errands-homeEc-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-homeEc" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-homeEc-state"></span>
+      
+    </li><li data-side-step="cram">
+      <div class="side-row">
+        <strong id="list-opening-errands-cram">Visit Class 3-7</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit Class 3-7" aria-describedby="list-opening-errands-cram-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-cram" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-cram-state"></span>
+      
+    </li><li data-side-step="art">
+      <div class="side-row">
+        <strong id="list-opening-errands-art">Talk to the Art Club member</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the Art Club member" aria-describedby="list-opening-errands-art-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-art" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-art-state"></span>
+      
+    </li><li data-side-step="lunch">
+      <div class="side-row">
+        <strong id="list-opening-errands-lunch">Visit Class 3-1</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit Class 3-1" aria-describedby="list-opening-errands-lunch-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-lunch" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-lunch-state"></span>
+      
+    </li><li data-side-step="kaneda">
+      <div class="side-row">
+        <strong id="list-opening-errands-kaneda">Visit the Kaneda Mansion</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Kaneda Mansion" aria-describedby="list-opening-errands-kaneda-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-kaneda" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-kaneda-state"></span>
+      
+    </li><li data-side-step="shrine">
+      <div class="side-row">
+        <strong id="list-opening-errands-shrine">Visit Alaya Shrine early</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit Alaya Shrine early" aria-describedby="list-opening-errands-shrine-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-shrine" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-shrine-state"></span>
+      
+    </li><li data-side-step="home">
+      <div class="side-row">
+        <strong id="list-opening-errands-home">Visit the Himeno Residence</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Himeno Residence" aria-describedby="list-opening-errands-home-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-home" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-home-state"></span>
+      
+    </li><li data-side-step="job">
+      <div class="side-row">
+        <strong id="list-opening-errands-job">Stop by Yin &amp; Yan</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Stop by Yin &amp; Yan" aria-describedby="list-opening-errands-job-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-job" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-job-state"></span>
+      
+    </li><li data-side-step="mom">
+      <div class="side-row">
+        <strong id="list-opening-errands-mom">Enter Rosa Candida</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter Rosa Candida" aria-describedby="list-opening-errands-mom-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-mom" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-mom-state"></span>
+      
+    </li><li data-side-step="history">
+      <div class="side-row">
+        <strong id="list-opening-errands-history">Historical Society girl</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Historical Society girl" aria-describedby="list-opening-errands-history-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-history" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-history-state"></span>
+      
+    </li><li data-side-step="police">
+      <div class="side-row">
+        <strong id="list-opening-errands-police">Stop by the police station</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Stop by the police station" aria-describedby="list-opening-errands-police-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-police" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-police-state"></span>
+      
+    </li><li data-side-step="bet">
+      <div class="side-row">
+        <strong id="list-opening-errands-bet">Talk to Mark at Peace Diner</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to Mark at Peace Diner" aria-describedby="list-opening-errands-bet-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-bet" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-bet-state"></span>
+      
+    </li><li data-side-step="office">
+      <div class="side-row">
+        <strong id="list-opening-errands-office">Walk into the SEBEC Building</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Walk into the SEBEC Building" aria-describedby="list-opening-errands-office-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-office" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-office-state"></span>
+      
+    </li><li data-side-step="yamaoka">
+      <div class="side-row">
+        <strong id="list-opening-errands-yamaoka">Yamaoka in reception</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Yamaoka in reception" aria-describedby="list-opening-errands-yamaoka-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-yamaoka" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-yamaoka-state"></span>
+      
+    </li><li data-side-step="couple">
+      <div class="side-row">
+        <strong id="list-opening-errands-couple">College student asking directions</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · College student asking directions" aria-describedby="list-opening-errands-couple-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-couple" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-couple-state"></span>
+      
+    </li><li data-side-step="exam">
+      <div class="side-row">
+        <strong id="list-opening-errands-exam">Examination Room nurse</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Examination Room nurse" aria-describedby="list-opening-errands-exam-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-exam" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-exam-state"></span>
+      
+    </li><li data-side-step="visitor">
+      <div class="side-row">
+        <strong id="list-opening-errands-visitor">Listen to the old man</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Listen to the old man" aria-describedby="list-opening-errands-visitor-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-visitor" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-visitor-state"></span>
+      
+    </li><li data-side-step="nurses">
+      <div class="side-row">
+        <strong id="list-opening-errands-nurses">Talk to the nurses</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the nurses" aria-describedby="list-opening-errands-nurses-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-nurses" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-nurses-state"></span>
+      
+    </li><li data-side-step="message">
+      <div class="side-row">
+        <strong id="list-opening-errands-message">Hear Yuko’s message</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Hear Yuko’s message" aria-describedby="list-opening-errands-message-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-message" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-message-state"></span>
+      
+    </li><li data-side-step="again">
+      <div class="side-row">
+        <strong id="list-opening-errands-again">Bring Mark to Rosa Candida</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Bring Mark to Rosa Candida" aria-describedby="list-opening-errands-again-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-again" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-again-state"></span>
+      
+    </li><li data-side-step="work">
+      <div class="side-row">
+        <strong id="list-opening-errands-work">Return to Yin &amp; Yan with Yukino</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Return to Yin &amp; Yan with Yukino" aria-describedby="list-opening-errands-work-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-work" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-work-state"></span>
+      
+    </li><li data-side-step="revisit">
+      <div class="side-row">
+        <strong id="list-opening-errands-revisit">Revisit the Fencing Club</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Revisit the Fencing Club" aria-describedby="list-opening-errands-revisit-state">Done</label>
+          <button type="button" aria-describedby="list-opening-errands-revisit" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-opening-errands-revisit-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="recruiting-reiji">
+      <summary><span>Recruiting Reiji</span><span data-side-count></span></summary>
+      <a href="recruiting-reiji/">Open guide · Recruiting Reiji</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="teacher">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-teacher">Talk to the male teacher</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the male teacher" aria-describedby="list-recruiting-reiji-teacher-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-teacher" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-teacher-state"></span>
+      
+    </li><li data-side-step="class">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-class">Meet Reiji in the Empty Classroom</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Meet Reiji in the Empty Classroom" aria-describedby="list-recruiting-reiji-class-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-class" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-class-state"></span>
+      
+    </li><li data-side-step="student">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-student">Talk to the serious student</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the serious student" aria-describedby="list-recruiting-reiji-student-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-student" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-student-state"></span>
+      
+    </li><li data-side-step="casino">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-casino">Talk to the blond man at Judgment 1999</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the blond man at Judgment 1999" aria-describedby="list-recruiting-reiji-casino-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-casino" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-casino-state"></span>
+      
+    </li><li data-side-step="factory">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-factory">Enter the Abandoned Factory</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter the Abandoned Factory" aria-describedby="list-recruiting-reiji-factory-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-factory" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-factory-state"></span>
+      
+    </li><li data-side-step="mother">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-mother">Accept the request from Reiji’s mother</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Accept the request from Reiji’s mother" aria-describedby="list-recruiting-reiji-mother-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-mother" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-mother-state"></span>
+      
+    </li><li data-side-step="street">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-street">Approach the SEBEC Building</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Approach the SEBEC Building" aria-describedby="list-recruiting-reiji-street-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-street" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-street-state"></span>
+      
+    </li><li data-side-step="brown">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-brown">Decline Brown</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Decline Brown" aria-describedby="list-recruiting-reiji-brown-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-brown" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-brown-state"></span>
+      
+    </li><li data-side-step="elly">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-elly">Decline Elly</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Decline Elly" aria-describedby="list-recruiting-reiji-elly-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-elly" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-elly-state"></span>
+      
+    </li><li data-side-step="ayase">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-ayase">Decline Ayase</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Decline Ayase" aria-describedby="list-recruiting-reiji-ayase-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-ayase" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-ayase-state"></span>
+      
+    </li><li data-side-step="art">
+      <div class="side-row">
+        <strong id="list-recruiting-reiji-art">Enter the Art Room from the north</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter the Art Room from the north" aria-describedby="list-recruiting-reiji-art-state">Done</label>
+          <button type="button" aria-describedby="list-recruiting-reiji-art" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-recruiting-reiji-art-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="club-supplies">
+      <summary><span>Club Room Supplies</span><span data-side-count></span></summary>
+      <a href="club-supplies/">Open guide · Club Room Supplies</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="glove">
+      <div class="side-row">
+        <strong id="list-club-supplies-glove">Take the Boxing Glove</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Boxing Glove" aria-describedby="list-club-supplies-glove-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-glove" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-glove-state"></span>
+      
+    </li><li data-side-step="headgear">
+      <div class="side-row">
+        <strong id="list-club-supplies-headgear">Take the Headgear</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Headgear" aria-describedby="list-club-supplies-headgear-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-headgear" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-headgear-state"></span>
+      
+    </li><li data-side-step="archery">
+      <div class="side-row">
+        <strong id="list-club-supplies-archery">Take the Archery Set</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Archery Set" aria-describedby="list-club-supplies-archery-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-archery" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-archery-state"></span>
+      
+    </li><li data-side-step="guards">
+      <div class="side-row">
+        <strong id="list-club-supplies-guards">Take the Arm Guards</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Arm Guards" aria-describedby="list-club-supplies-guards-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-guards" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-guards-state"></span>
+      
+    </li><li data-side-step="tamaki">
+      <div class="side-row">
+        <strong id="list-club-supplies-tamaki">Talk to Tamaki</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to Tamaki" aria-describedby="list-club-supplies-tamaki-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-tamaki" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-tamaki-state"></span>
+      
+    </li><li data-side-step="shoes">
+      <div class="side-row">
+        <strong id="list-club-supplies-shoes">Take the Toe Shoes</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Toe Shoes" aria-describedby="list-club-supplies-shoes-state">Done</label>
+          <button type="button" aria-describedby="list-club-supplies-shoes" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-club-supplies-shoes-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="velvet-visit">
+      <summary><span>First Velvet Room Visit</span><span data-side-count></span></summary>
+      <a href="velvet-visit/">Open guide · First Velvet Room Visit</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="igor">
+      <div class="side-row">
+        <strong id="list-velvet-visit-igor">Meet Igor</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Meet Igor" aria-describedby="list-velvet-visit-igor-state">Done</label>
+          <button type="button" aria-describedby="list-velvet-visit-igor" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-velvet-visit-igor-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="casino-games">
+      <summary><span>Casino Games</span><span data-side-count></span></summary>
+      <a href="casino-games/">Open guide · Casino Games</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="coins">
+      <div class="side-row">
+        <strong id="list-casino-games-coins">Buy coins</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Buy coins" aria-describedby="list-casino-games-coins-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-coins" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-coins-state"></span>
+      
+    </li><li data-side-step="slots">
+      <div class="side-row">
+        <strong id="list-casino-games-slots">Play the slots</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Play the slots" aria-describedby="list-casino-games-slots-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-slots" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-slots-state"></span>
+      
+    </li><li data-side-step="code">
+      <div class="side-row">
+        <strong id="list-casino-games-code">Play Code Breaker</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Play Code Breaker" aria-describedby="list-casino-games-code-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-code" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-code-state"></span>
+      
+    </li><li data-side-step="poker">
+      <div class="side-row">
+        <strong id="list-casino-games-poker">Play video poker</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Play video poker" aria-describedby="list-casino-games-poker-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-poker" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-poker-state"></span>
+      
+    </li><li data-side-step="blackjack">
+      <div class="side-row">
+        <strong id="list-casino-games-blackjack">Play video blackjack</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Play video blackjack" aria-describedby="list-casino-games-blackjack-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-blackjack" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-blackjack-state"></span>
+      
+    </li><li data-side-step="prize">
+      <div class="side-row">
+        <strong id="list-casino-games-prize">Trade coins for a prize</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade coins for a prize" aria-describedby="list-casino-games-prize-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-prize" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-prize-state"></span>
+      
+    </li><li data-side-step="dice">
+      <div class="side-row">
+        <strong id="list-casino-games-dice">Play video dice</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Play video dice" aria-describedby="list-casino-games-dice-state">Done</label>
+          <button type="button" aria-describedby="list-casino-games-dice" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-casino-games-dice-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="other-scenes">
+      <summary><span>SEBEC Route Side Scenes</span><span data-side-count></span></summary>
+      <a href="other-scenes/">Open guide · SEBEC Route Side Scenes</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="news">
+      <div class="side-row">
+        <strong id="list-other-scenes-news">Hear the news in the Art Room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Hear the news in the Art Room" aria-describedby="list-other-scenes-news-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-news" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-news-state"></span>
+      
+    </li><li data-side-step="nurse">
+      <div class="side-row">
+        <strong id="list-other-scenes-nurse">Stop by the Infirmary</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Stop by the Infirmary" aria-describedby="list-other-scenes-nurse-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-nurse" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-nurse-state"></span>
+      
+    </li><li data-side-step="question">
+      <div class="side-row">
+        <strong id="list-other-scenes-question">Talk to party members in the Art Room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to party members in the Art Room" aria-describedby="list-other-scenes-question-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-question" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-question-state"></span>
+      
+    </li><li data-side-step="yuko">
+      <div class="side-row">
+        <strong id="list-other-scenes-yuko">Meet Yuko</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Meet Yuko" aria-describedby="list-other-scenes-yuko-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-yuko" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-yuko-state"></span>
+      
+    </li><li data-side-step="subway">
+      <div class="side-row">
+        <strong id="list-other-scenes-subway">Go to Mikage Subway West</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Go to Mikage Subway West" aria-describedby="list-other-scenes-subway-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-subway" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-subway-state"></span>
+      
+    </li><li data-side-step="lovecraft">
+      <div class="side-row">
+        <strong id="list-other-scenes-lovecraft">Hear Maki at the Historical Society</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Hear Maki at the Historical Society" aria-describedby="list-other-scenes-lovecraft-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-lovecraft" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-lovecraft-state"></span>
+      
+    </li><li data-side-step="house">
+      <div class="side-row">
+        <strong id="list-other-scenes-house">Visit the Kaneda Residence</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Kaneda Residence" aria-describedby="list-other-scenes-house-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-house" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-house-state"></span>
+      
+    </li><li data-side-step="gallery">
+      <div class="side-row">
+        <strong id="list-other-scenes-gallery">Enter a Kama Palace gallery</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter a Kama Palace gallery" aria-describedby="list-other-scenes-gallery-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-gallery" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-gallery-state"></span>
+      
+    </li><li data-side-step="forest">
+      <div class="side-row">
+        <strong id="list-other-scenes-forest">Talk to Elly or Ayase</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to Elly or Ayase" aria-describedby="list-other-scenes-forest-state">Done</label>
+          <button type="button" aria-describedby="list-other-scenes-forest" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-other-scenes-forest-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="alaya-rewards">
+      <summary><span>Alaya Rewards</span><span data-side-count></span></summary>
+      <a href="alaya-rewards/">Open guide · Alaya Rewards</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="nurse">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-nurse">Help the nurse</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Help the nurse" aria-describedby="list-alaya-rewards-nurse-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-nurse" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-nurse-state"></span>
+      
+    </li><li data-side-step="button">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-button">Press the red button</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Press the red button" aria-describedby="list-alaya-rewards-button-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-button" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-button-state"></span>
+      
+    </li><li data-side-step="queen">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-queen">Answer at your second audience</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Answer at your second audience" aria-describedby="list-alaya-rewards-queen-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-queen" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-queen-state"></span>
+      
+    </li><li data-side-step="hariti">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-hariti">Lower your weapons</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Lower your weapons" aria-describedby="list-alaya-rewards-hariti-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-hariti" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-hariti-state"></span>
+      
+    </li><li data-side-step="kandori">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-kandori">Answer at Deva Yuga</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Answer at Deva Yuga" aria-describedby="list-alaya-rewards-kandori-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-kandori" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-kandori-state"></span>
+      
+    </li><li data-side-step="maki">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-maki">Answer in the Lost Forest</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Answer in the Lost Forest" aria-describedby="list-alaya-rewards-maki-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-maki" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-maki-state"></span>
+      
+    </li><li data-side-step="claim">
+      <div class="side-row">
+        <strong id="list-alaya-rewards-claim">Visit the reward room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the reward room" aria-describedby="list-alaya-rewards-claim-state">Done</label>
+          <button type="button" aria-describedby="list-alaya-rewards-claim" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alaya-rewards-claim-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="alternate-battles">
+      <summary><span>SEBEC · Mr. Bear and Hariti</span><span data-side-count></span></summary>
+      <a href="alternate-battles/">Open guide · Optional Boss Fights</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="bear">
+      <div class="side-row">
+        <strong id="list-alternate-battles-bear">Fight Mr. Bear after the quiz</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Fight Mr. Bear after the quiz" aria-describedby="list-alternate-battles-bear-state">Done</label>
+          <button type="button" aria-describedby="list-alternate-battles-bear" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alternate-battles-bear-state"></span>
+      
+    </li><li data-side-step="hariti">
+      <div class="side-row">
+        <strong id="list-alternate-battles-hariti">Fight Hariti on 3F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Fight Hariti on 3F" aria-describedby="list-alternate-battles-hariti-state">Done</label>
+          <button type="button" aria-describedby="list-alternate-battles-hariti" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alternate-battles-hariti-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="mikage-ruins">
+      <summary><span>Mikage Ruins</span><span data-side-count></span></summary>
+      <a href="mikage-ruins/">Open guide · Mikage Ruins</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="door">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-door">Open the B2 seal and descend to B8</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the B2 seal and descend to B8" aria-describedby="list-mikage-ruins-door-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-door" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-door-state"></span>
+      
+    </li><li data-side-step="depth">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-depth">Pass the B8 seal</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the B8 seal" aria-describedby="list-mikage-ruins-depth-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-depth" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-depth-state"></span>
+      
+    </li><li data-side-step="south">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-south">Pull the south lever</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pull the south lever" aria-describedby="list-mikage-ruins-south-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-south" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-south-state"></span>
+      
+    </li><li data-side-step="middle">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-middle">Pull the central lever</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pull the central lever" aria-describedby="list-mikage-ruins-middle-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-middle" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-middle-state"></span>
+      
+    </li><li data-side-step="west">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-west">Pull the far west lever</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pull the far west lever" aria-describedby="list-mikage-ruins-west-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-west" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-west-state"></span>
+      
+    </li><li data-side-step="below">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-below">Drop to the B9 lever</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Drop to the B9 lever" aria-describedby="list-mikage-ruins-below-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-below" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-below-state"></span>
+      
+    </li><li data-side-step="east">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-east">Return to B8 for the northeast lever</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Return to B8 for the northeast lever" aria-describedby="list-mikage-ruins-east-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-east" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-east-state"></span>
+      
+    </li><li data-side-step="lust">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-lust">Win at the south monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the south monument" aria-describedby="list-mikage-ruins-lust-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-lust" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-lust-state"></span>
+      
+    </li><li data-side-step="greed">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-greed">Win at the southwest monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the southwest monument" aria-describedby="list-mikage-ruins-greed-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-greed" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-greed-state"></span>
+      
+    </li><li data-side-step="wrath">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-wrath">Win at the northwest monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the northwest monument" aria-describedby="list-mikage-ruins-wrath-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-wrath" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-wrath-state"></span>
+      
+    </li><li data-side-step="pride">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-pride">Win at the north monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the north monument" aria-describedby="list-mikage-ruins-pride-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-pride" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-pride-state"></span>
+      
+    </li><li data-side-step="sloth">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-sloth">Win at the northeast monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the northeast monument" aria-describedby="list-mikage-ruins-sloth-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-sloth" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-sloth-state"></span>
+      
+    </li><li data-side-step="envy">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-envy">Win at the southeast monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the southeast monument" aria-describedby="list-mikage-ruins-envy-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-envy" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-envy-state"></span>
+      
+    </li><li data-side-step="center">
+      <div class="side-row">
+        <strong id="list-mikage-ruins-center">Win at the Central Monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the Central Monument" aria-describedby="list-mikage-ruins-center-state">Done</label>
+          <button type="button" aria-describedby="list-mikage-ruins-center" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-mikage-ruins-center-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="kumi">
+      <summary><span>Kumi in the Dream World</span><span data-side-count></span></summary>
+      <a href="kumi/">Open guide · Kumi in the Dream World</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="visit">
+      <div class="side-row">
+        <strong id="list-kumi-visit">Visit Kumi</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit Kumi" aria-describedby="list-kumi-visit-state">Done</label>
+          <button type="button" aria-describedby="list-kumi-visit" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-kumi-visit-state"></span>
+      
+    </li><li data-side-step="pinch">
+      <div class="side-row">
+        <strong id="list-kumi-pinch">Examine Kumi and answer Yes</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Examine Kumi and answer Yes" aria-describedby="list-kumi-pinch-state">Done</label>
+          <button type="button" aria-describedby="list-kumi-pinch" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-kumi-pinch-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="spiegel-gear">
+      <summary><span>Spiegel Gear</span><span data-side-count></span></summary>
+      <a href="spiegel-gear/">Open guide · Spiegel Gear</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="nurse">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-nurse">Wake Nurse Natsumi</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Wake Nurse Natsumi" aria-describedby="list-spiegel-gear-nurse-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-nurse" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-nurse-state"></span>
+      
+    </li><li data-side-step="principals">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-principals">Wake Hanya and Ooishi</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Wake Hanya and Ooishi" aria-describedby="list-spiegel-gear-principals-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-principals" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-principals-state"></span>
+      
+    </li><li data-side-step="couple">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-couple">Wake Tadashi and Tamaki</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Wake Tadashi and Tamaki" aria-describedby="list-spiegel-gear-couple-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-couple" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-couple-state"></span>
+      
+    </li><li data-side-step="hanya">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-hanya">Revisit the northwest room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Revisit the northwest room" aria-describedby="list-spiegel-gear-hanya-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-hanya" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-hanya-state"></span>
+      
+    </li><li data-side-step="tamaki">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-tamaki">Revisit the south room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Revisit the south room" aria-describedby="list-spiegel-gear-tamaki-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-tamaki" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-tamaki-state"></span>
+      
+    </li><li data-side-step="avoid">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-avoid">Visit the Torture Chamber</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Visit the Torture Chamber" aria-describedby="list-spiegel-gear-avoid-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-avoid" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-avoid-state"></span>
+      
+    </li><li data-side-step="toro">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-toro">Collect two shards from Toro</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Collect two shards from Toro" aria-describedby="list-spiegel-gear-toro-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-toro" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-toro-state"></span>
+      
+    </li><li data-side-step="tartarus">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-tartarus">Enter Tartarus</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter Tartarus" aria-describedby="list-spiegel-gear-tartarus-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-tartarus" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-tartarus-state"></span>
+      
+    </li><li data-side-step="chest1">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-chest1">Open the southwest chest</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the southwest chest" aria-describedby="list-spiegel-gear-chest1-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-chest1" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-chest1-state"></span>
+      
+    </li><li data-side-step="mariko">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-mariko">Buy a shard from Mariko Yabe</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Buy a shard from Mariko Yabe" aria-describedby="list-spiegel-gear-mariko-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-mariko" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-mariko-state"></span>
+      
+    </li><li data-side-step="chest2">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-chest2">Open the northwest chest</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the northwest chest" aria-describedby="list-spiegel-gear-chest2-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-chest2" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-chest2-state"></span>
+      
+    </li><li data-side-step="chest3">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-chest3">Open the northeast chest</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the northeast chest" aria-describedby="list-spiegel-gear-chest3-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-chest3" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-chest3-state"></span>
+      
+    </li><li data-side-step="left">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-left">Open the left chest on 6F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Open the left chest on 6F" aria-describedby="list-spiegel-gear-left-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-left" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-left-state"></span>
+      
+    </li><li data-side-step="shield">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-shield">Receive the Spiegel Shield</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Receive the Spiegel Shield" aria-describedby="list-spiegel-gear-shield-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-shield" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-shield-state"></span>
+      
+    </li><li data-side-step="note">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-note">Read the paper in the Warehouse</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Read the paper in the Warehouse" aria-describedby="list-spiegel-gear-note-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-note" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-note-state"></span>
+      
+    </li><li data-side-step="suit">
+      <div class="side-row">
+        <strong id="list-spiegel-gear-suit">Check the antique costume</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Check the antique costume" aria-describedby="list-spiegel-gear-suit-state">Done</label>
+          <button type="button" aria-describedby="list-spiegel-gear-suit" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-spiegel-gear-suit-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="nemesis-shortcuts">
+      <summary><span>Nemesis Tower Shortcuts and Treasure</span><span data-side-count></span></summary>
+      <a href="nemesis-shortcuts/">Open guide · Nemesis Tower Shortcuts and Treasure</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="five">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-five">Take the 5F shortcut</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the 5F shortcut" aria-describedby="list-nemesis-shortcuts-five-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-five" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-five-state"></span>
+      
+    </li><li data-side-step="six">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-six">Take the 6F shortcut</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the 6F shortcut" aria-describedby="list-nemesis-shortcuts-six-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-six" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-six-state"></span>
+      
+    </li><li data-side-step="present">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-present">Take the Present</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Present" aria-describedby="list-nemesis-shortcuts-present-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-present" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-present-state"></span>
+      
+    </li><li data-side-step="luna">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-luna">Take the Luna Blade</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Luna Blade" aria-describedby="list-nemesis-shortcuts-luna-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-luna" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-luna-state"></span>
+      
+    </li><li data-side-step="bird">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-bird">Take the Twin Bird</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Twin Bird" aria-describedby="list-nemesis-shortcuts-bird-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-bird" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-bird-state"></span>
+      
+    </li><li data-side-step="sol">
+      <div class="side-row">
+        <strong id="list-nemesis-shortcuts-sol">Take the Sol Blade</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Sol Blade" aria-describedby="list-nemesis-shortcuts-sol-state">Done</label>
+          <button type="button" aria-describedby="list-nemesis-shortcuts-sol" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-nemesis-shortcuts-sol-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="snow-gifts">
+      <summary><span>Ice Castle 1F Gifts</span><span data-side-count></span></summary>
+      <a href="snow-gifts/">Open guide · Ice Castle 1F Gifts</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="frog1">
+      <div class="side-row">
+        <strong id="list-snow-gifts-frog1">First talk with the frog</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · First talk with the frog" aria-describedby="list-snow-gifts-frog1-state">Done</label>
+          <button type="button" aria-describedby="list-snow-gifts-frog1" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-snow-gifts-frog1-state"></span>
+      
+    </li><li data-side-step="frog2">
+      <div class="side-row">
+        <strong id="list-snow-gifts-frog2">Second talk with the frog</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Second talk with the frog" aria-describedby="list-snow-gifts-frog2-state">Done</label>
+          <button type="button" aria-describedby="list-snow-gifts-frog2" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-snow-gifts-frog2-state"></span>
+      
+    </li><li data-side-step="frog3">
+      <div class="side-row">
+        <strong id="list-snow-gifts-frog3">Third talk with the frog</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Third talk with the frog" aria-describedby="list-snow-gifts-frog3-state">Done</label>
+          <button type="button" aria-describedby="list-snow-gifts-frog3" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-snow-gifts-frog3-state"></span>
+      
+    </li><li data-side-step="friend">
+      <div class="side-row">
+        <strong id="list-snow-gifts-friend">Talk to your unrecruited friend</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to your unrecruited friend" aria-describedby="list-snow-gifts-friend-state">Done</label>
+          <button type="button" aria-describedby="list-snow-gifts-friend" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-snow-gifts-friend-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="ambrosia-exchanges">
+      <summary><span>Ambrosia Exchanges</span><span data-side-count></span></summary>
+      <a href="ambrosia-exchanges/">Open guide · Ambrosia Exchanges</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="intro">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-intro">Drop down to Raiho/Reiho</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Drop down to Raiho/Reiho" aria-describedby="list-ambrosia-exchanges-intro-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-intro" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-intro-state"></span>
+      
+    </li><li data-side-step="hero">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-hero">Trade for the protagonist&#39;s Rosetta Stone</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for the protagonist&#39;s Rosetta Stone" aria-describedby="list-ambrosia-exchanges-hero-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-hero" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-hero-state"></span>
+      
+    </li><li data-side-step="yukino">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-yukino">Trade for Yukino&#39;s Bisonskin Drums</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for Yukino&#39;s Bisonskin Drums" aria-describedby="list-ambrosia-exchanges-yukino-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-yukino" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-yukino-state"></span>
+      
+    </li><li data-side-step="ayase">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-ayase">Trade for Ayase&#39;s Stuffed Deer</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for Ayase&#39;s Stuffed Deer" aria-describedby="list-ambrosia-exchanges-ayase-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-ayase" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-ayase-state"></span>
+      
+    </li><li data-side-step="nanjo">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-nanjo">Trade for Nanjo&#39;s Amber Glasses</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for Nanjo&#39;s Amber Glasses" aria-describedby="list-ambrosia-exchanges-nanjo-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-nanjo" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-nanjo-state"></span>
+      
+    </li><li data-side-step="brown">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-brown">Trade for Brown&#39;s Victorian Rune</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for Brown&#39;s Victorian Rune" aria-describedby="list-ambrosia-exchanges-brown-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-brown" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-brown-state"></span>
+      
+    </li><li data-side-step="elly">
+      <div class="side-row">
+        <strong id="list-ambrosia-exchanges-elly">Trade for Elly&#39;s Judgement Contract</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Trade for Elly&#39;s Judgement Contract" aria-describedby="list-ambrosia-exchanges-elly-state">Done</label>
+          <button type="button" aria-describedby="list-ambrosia-exchanges-elly" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-ambrosia-exchanges-elly-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="raiho-ride">
+      <summary><span>Raiho’s Rides in the Ice Castle</span><span data-side-count></span></summary>
+      <a href="raiho-ride/">Open guide · Raiho’s Rides in the Ice Castle</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="staff">
+      <div class="side-row">
+        <strong id="list-raiho-ride-staff">Take the Kouma Staff</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Kouma Staff" aria-describedby="list-raiho-ride-staff-state">Done</label>
+          <button type="button" aria-describedby="list-raiho-ride-staff" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-raiho-ride-staff-state"></span>
+      
+    </li><li data-side-step="friend">
+      <div class="side-row">
+        <strong id="list-raiho-ride-friend">Befriend Raiho</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Befriend Raiho" aria-describedby="list-raiho-ride-friend-state">Done</label>
+          <button type="button" aria-describedby="list-raiho-ride-friend" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-raiho-ride-friend-state"></span>
+      
+    </li><li data-side-step="up">
+      <div class="side-row">
+        <strong id="list-raiho-ride-up">Ride up to 5F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Ride up to 5F" aria-describedby="list-raiho-ride-up-state">Done</label>
+          <button type="button" aria-describedby="list-raiho-ride-up" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-raiho-ride-up-state"></span>
+      
+    </li><li data-side-step="soma">
+      <div class="side-row">
+        <strong id="list-raiho-ride-soma">Take the Soma</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Take the Soma" aria-describedby="list-raiho-ride-soma-state">Done</label>
+          <button type="button" aria-describedby="list-raiho-ride-soma" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-raiho-ride-soma-state"></span>
+      
+    </li><li data-side-step="down">
+      <div class="side-row">
+        <strong id="list-raiho-ride-down">Ride back to 4F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Ride back to 4F" aria-describedby="list-raiho-ride-down-state">Done</label>
+          <button type="button" aria-describedby="list-raiho-ride-down" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-raiho-ride-down-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="masked-girl">
+      <summary><span>The Masked Girl</span><span data-side-count></span></summary>
+      <a href="masked-girl/">Open guide · The Masked Girl</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="clue">
+      <div class="side-row">
+        <strong id="list-masked-girl-clue">Talk to the masked man on 6F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the masked man on 6F" aria-describedby="list-masked-girl-clue-state">Done</label>
+          <button type="button" aria-describedby="list-masked-girl-clue" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-masked-girl-clue-state"></span>
+      
+    </li><li data-side-step="painting">
+      <div class="side-row">
+        <strong id="list-masked-girl-painting">Examine the painting on 5F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Examine the painting on 5F" aria-describedby="list-masked-girl-painting-state">Done</label>
+          <button type="button" aria-describedby="list-masked-girl-painting" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-masked-girl-painting-state"></span>
+      
+    </li><li data-side-step="white">
+      <div class="side-row">
+        <strong id="list-masked-girl-white">Talk to the Girl in White</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the Girl in White" aria-describedby="list-masked-girl-white-state">Done</label>
+          <button type="button" aria-describedby="list-masked-girl-white" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-masked-girl-white-state"></span>
+      
+    </li><li data-side-step="black">
+      <div class="side-row">
+        <strong id="list-masked-girl-black">Talk to the Girl in Black on 7F</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Talk to the Girl in Black on 7F" aria-describedby="list-masked-girl-black-state">Done</label>
+          <button type="button" aria-describedby="list-masked-girl-black" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-masked-girl-black-state"></span>
+      
+    </li><li data-side-step="return">
+      <div class="side-row">
+        <strong id="list-masked-girl-return">Return to the masked man</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Return to the masked man" aria-describedby="list-masked-girl-return-state">Done</label>
+          <button type="button" aria-describedby="list-masked-girl-return" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-masked-girl-return-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="devils-peak">
+      <summary><span>Devil&#39;s Peak</span><span data-side-count></span></summary>
+      <a href="devils-peak/">Open guide · Devil&#39;s Peak</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="open">
+      <div class="side-row">
+        <strong id="list-devils-peak-open">Enter Devil&#39;s Peak</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Enter Devil&#39;s Peak" aria-describedby="list-devils-peak-open-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-open" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-open-state"></span>
+      
+    </li><li data-side-step="hypnos">
+      <div class="side-row">
+        <strong id="list-devils-peak-hypnos">Pass the 2F seal</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the 2F seal" aria-describedby="list-devils-peak-hypnos-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-hypnos" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-hypnos-state"></span>
+      
+    </li><li data-side-step="nemesis">
+      <div class="side-row">
+        <strong id="list-devils-peak-nemesis">Pass the 4F seal</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the 4F seal" aria-describedby="list-devils-peak-nemesis-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-nemesis" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-nemesis-state"></span>
+      
+    </li><li data-side-step="thanatos">
+      <div class="side-row">
+        <strong id="list-devils-peak-thanatos">Pass the 6F seal</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the 6F seal" aria-describedby="list-devils-peak-thanatos-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-thanatos" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-thanatos-state"></span>
+      
+    </li><li data-side-step="summit">
+      <div class="side-row">
+        <strong id="list-devils-peak-summit">Pass the 8F seal</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Pass the 8F seal" aria-describedby="list-devils-peak-summit-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-summit" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-summit-state"></span>
+      
+    </li><li data-side-step="eight">
+      <div class="side-row">
+        <strong id="list-devils-peak-eight">Win at the 8F monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the 8F monument" aria-describedby="list-devils-peak-eight-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-eight" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-eight-state"></span>
+      
+    </li><li data-side-step="nine">
+      <div class="side-row">
+        <strong id="list-devils-peak-nine">Win at the 9F monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the 9F monument" aria-describedby="list-devils-peak-nine-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-nine" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-nine-state"></span>
+      
+    </li><li data-side-step="ten">
+      <div class="side-row">
+        <strong id="list-devils-peak-ten">Win at the 10F monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the 10F monument" aria-describedby="list-devils-peak-ten-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-ten" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-ten-state"></span>
+      
+    </li><li data-side-step="eleven">
+      <div class="side-row">
+        <strong id="list-devils-peak-eleven">Win at the 11F monument</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Win at the 11F monument" aria-describedby="list-devils-peak-eleven-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-eleven" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-eleven-state"></span>
+      
+    </li><li data-side-step="first">
+      <div class="side-row">
+        <strong id="list-devils-peak-first">Clear the south middle room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the south middle room" aria-describedby="list-devils-peak-first-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-first" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-first-state"></span>
+      
+    </li><li data-side-step="second">
+      <div class="side-row">
+        <strong id="list-devils-peak-second">Clear the east room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the east room" aria-describedby="list-devils-peak-second-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-second" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-second-state"></span>
+      
+    </li><li data-side-step="third">
+      <div class="side-row">
+        <strong id="list-devils-peak-third">Clear the west room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the west room" aria-describedby="list-devils-peak-third-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-third" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-third-state"></span>
+      
+    </li><li data-side-step="fourth">
+      <div class="side-row">
+        <strong id="list-devils-peak-fourth">Clear the northwest room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the northwest room" aria-describedby="list-devils-peak-fourth-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-fourth" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-fourth-state"></span>
+      
+    </li><li data-side-step="fifth">
+      <div class="side-row">
+        <strong id="list-devils-peak-fifth">Clear the northeast room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the northeast room" aria-describedby="list-devils-peak-fifth-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-fifth" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-fifth-state"></span>
+      
+    </li><li data-side-step="last">
+      <div class="side-row">
+        <strong id="list-devils-peak-last">Clear the north center room</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Clear the north center room" aria-describedby="list-devils-peak-last-state">Done</label>
+          <button type="button" aria-describedby="list-devils-peak-last" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-devils-peak-last-state"></span>
+      
+    </li></ol>
+    </details><details data-side-list="alice">
+      <summary><span>Alice</span><span data-side-count></span></summary>
+      <a href="alice/">Open guide · Alice</a>
+      <span class="side-fact" hidden></span><ol class="side-steps" start="1"><li data-side-step="alice">
+      <div class="side-row">
+        <strong id="list-alice-alice">Defeat Alice</strong>
+        <div class="side-control">
+          <label class="quest-check"><input type="checkbox" autocomplete="off" aria-label="Done · Defeat Alice" aria-describedby="list-alice-alice-state">Done</label>
+          <button type="button" aria-describedby="list-alice-alice" hidden></button>
+        </div>
+      </div>
+      <span class="side-state" id="list-alice-alice-state"></span>
+      
+    </li></ol>
+    </details></div>
+  </section>
+      <section class="track-section" data-track="traps">
+        <div class="box-filters">
+    <select aria-label="Show" data-trap-filter><option value="allBoxes">All boxes</option><option value="unopened">Unopened</option><option value="opened">Opened</option></select>
+    <select aria-label="All maps" data-trap-world><option value="">All maps</option><option value="mikage">Mikage-cho</option><option value="other">Other world</option><option value="snow">Snow Queen Quest</option></select>
+  </div>
+        <div data-trap-list></div>
+        <aside data-scripted-trap hidden><p>This extra trap is tracked apart from the 33 ordinary trap-only boxes, and taking the neighboring shard locks it out.</p><div></div></aside>
+      </section>
+      <section class="track-section" data-track="bosses"></section><section class="track-section" data-track="shards"></section><section class="track-section" data-track="towers"></section><section class="track-section" data-track="spellCards"></section><section class="track-section" data-track="movies"></section><section class="track-section" data-track="routes"></section>
+    </div>
+    <details class="track-help"><summary>How progress is counted</summary>
+      <p>Current route follows the route committed in your numbered save, and the manual story checkpoint and system profile don&#39;t change it. Until a route is confirmed, the full lists stay available. After that, totals and visible entries follow SEBEC or Snow Queen and some mutually exclusive entries drop out. Both routes pools your separate runs, counts the full catalog with records exclusive to either route, and counts shared entries once. Your current slot sets the story, map and party. In Both routes too, boss outcomes and their related optional goals follow the choices made in each run, and entries that can&#39;t coexist never count together. Only the lists you select count, one per record even when an activity repeats, and lists waiting on a save start counting after it is read. A missed pickup doesn&#39;t remove its goal by itself. This score is the guide&#39;s own measure, and nothing guarantees it all fits into one playthrough.</p><p>You can mark boxes, rewards and optional activities even without a save. Choose “Clear mark” to remove your answer or “Use save” to restore a result from your save. Loading an earlier save or switching playthroughs can also reset your marks.</p><p>Each of the 18 optional activities earns one point once its applicable steps are checked. Your save fills in recorded steps where it can, and you can check the rest by hand. Nemesis counts with either the shortcut or all four treasure boxes. Ambrosia needs its introduction and all five exchanges. One item also counts toward an activity.</p>
+    </details>
+    <div class="tracker-context"><section class="track-section" data-track="story">
+    <h2>Story progress</h2>
+      <div class="story-focus">
+        <div><p data-track-route></p><strong data-story-value></strong></div>
+        <button type="button" class="save-btn" data-save-action="select">Choose a checkpoint</button>
+      </div>
+      <div class="story-links"></div>
+      <p data-story-help></p>
+      <button type="button" class="save-btn" data-save-action="saved">Back to saved checkpoint</button>
+      <div class="story-choices" hidden>
+        <h3>From your save</h3>
+        <dl>
+          <div data-choice="bet" hidden><dt><a href="school-guide/">Opening bet</a></dt><dd></dd></div><div data-choice="reiji" hidden><dt><a href="recruiting-reiji/">Recruiting Reiji</a></dt><dd></dd></div><div data-choice="school" hidden><dt><a href="sebec-factory/">Vanished school</a></dt><dd></dd></div><div data-choice="quiz" hidden><dt><a href="gingerbread-house/">Gingerbread House quiz</a></dt><dd></dd></div><div data-choice="reply" hidden><dt><a href="inner-forest/">Lost Forest</a></dt><dd></dd></div><div data-choice="alaya" hidden><dt><a href="alaya-rewards/">Alaya rewards</a></dt><dd></dd></div>
+        </dl>
+      </div>
+      <details class="track-fold" data-save-details hidden>
+        <summary>Save details</summary>
+        <dl class="save-facts"></dl>
+        <p>Story progress follows the events you have completed, and the moon phase and time are tracked separately. <a href="#stores/gem-counter">How the moon affects incense prices</a></p>
+      </details>
+      <details class="track-fold"><summary>All checkpoints (spoilers)</summary><p>The tracker records only the flags it checks, so some milestones in between may be skipped. Reaching the final dungeon doesn&#39;t mean the game is complete.</p><div data-timeline></div></details></section><section class="track-section" data-track="snow" hidden>
+    <h2>Snow Queen Quest</h2><div data-shards></div><p>Counts all 12 shards you&#39;ve picked up, including any already used. The three towers can be cleared in any order.</p><div class="tower-status"></div><dl class="save-facts" data-ambrosia></dl></section></div>
+    <a class="back" href="./">Back to guide overview</a></article></main></div></div>
+<template id="reader-sidebar"><div class="sidebar-dock">
+    <h2 class="atlas-top-title">Mikage-cho</h2>
+    <button class="sidebar-toggle" type="button" aria-expanded="true" aria-controls="atlas-sidebar-panel">
+      <span class="sidebar-toggle-label">Map sidebar</span><span class="sidebar-toggle-icon" aria-hidden="true"></span><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
+    </button>
+    <div class="sidebar-resize" role="separator" aria-label="Resize map sidebar" aria-controls="atlas-sidebar-panel" aria-orientation="vertical" aria-valuemin="224" aria-valuenow="288" aria-valuemax="576" tabindex="0"></div>
+    <div class="sidebar-panel" id="atlas-sidebar-panel">
+  <aside class="atlas-sidebar atlas-browse-sidebar" aria-label="Interactive map controls">
+    <header class="atlas-browse-brand">
+      <div class="atlas-brand-mark"><img class="atlas-brand-logo" src="assets/persona-logo.png" alt="Shin Megami Tensei Persona" width="893" height="270" decoding="async"><a class="atlas-guide-link" href="#guide" aria-label="Guide"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 5c-3-2-7-2-9-1v15c3-1 6-1 9 1 3-2 6-2 9-1V4c-2-1-6-1-9 1Zm0 0v15"/></svg><span>Guide</span></a></div></header></aside></div></div></template>
+<script type="application/json" id="guide-index">{"routes":{"guide":"./","getting-started":"getting-started/","tracker":"tracker/","party":"party/","school-guide":"school-guide/","hospital-visit":"mikage-hospital/","hospital-escape":"hospital-escape/","back-to-school":"back-to-school/","sebec-route":"sebec/","snow-queen-route":"snow-queen/","sebec-police":"sebec-police/","sebec-factory":"sebec-factory/","sebec-building":"sebec-building/","sebec-lab":"sebec-lab/","school-maze":"school-maze/","expel-mirror":"expel-mirror/","kama-palace":"kama-palace/","gingerbread-house":"gingerbread-house/","castle-and-mansion":"castle-and-mansion/","deva-yuga":"deva-yuga/","leaving-deva-yuga":"leaving-deva-yuga/","inner-forest":"inner-forest/","alaya-cavern":"alaya-cavern/","avidya-world":"avidya-world/","sebec-choices":"sebec-choices/","snow-arrival":"snow-arrival/","snow-towers":"snow-towers/","snow-shards":"snow-shards/","snow-hypnos":"snow-hypnos/","snow-nemesis":"snow-nemesis/","snow-thanatos":"snow-thanatos/","snow-courtyard":"snow-courtyard/","snow-lower-castle":"snow-lower-castle/","snow-ambrosia":"snow-ambrosia/","snow-upper-castle":"snow-upper-castle/","snow-finale":"snow-finale/","snow-endings":"snow-endings/","opening-errands":"opening-errands/","recruiting-reiji":"recruiting-reiji/","club-supplies":"club-supplies/","velvet-visit":"velvet-visit/","casino-games":"casino-games/","other-scenes":"other-scenes/","alaya-rewards":"alaya-rewards/","alternate-battles":"alternate-battles/","mikage-ruins":"mikage-ruins/","kumi":"kumi/","spiegel-gear":"spiegel-gear/","nemesis-shortcuts":"nemesis-shortcuts/","snow-gifts":"snow-gifts/","ambrosia-exchanges":"ambrosia-exchanges/","raiho-ride":"raiho-ride/","masked-girl":"masked-girl/","devils-peak":"devils-peak/","alice":"alice/","items-general":"items-general/","items-skills":"items-skills/","items-gems":"items-gems/","items-totems":"items-totems/","items-key":"items-key/","items-melee":"items-melee/","items-guns":"items-guns/","items-ammo":"items-ammo/","items-head":"items-head/","items-body":"items-body/","items-arms":"items-arms/","items-feet":"items-feet/","casinos":"casinos/","casino-joy-street":"casino-joy-street/","casino-sun-mall":"casino-sun-mall/","casino-other-sun-mall":"casino-other-sun-mall/","casino-black-market":"casino-black-market/","casino-ice-castle":"casino-ice-castle/","stores":"stores/","characters":"characters/","demons":"demons/","bosses":"bosses/","personas":"personas/","skills":"skills/","statuses":"statuses/","formations":"formations/","fusion":"fusion/","igor":"igor/","stats":"stats/","stats-points":"stats-points/","stats-battle":"stats-battle/","stats-field":"stats-field/","stats-gear":"stats-gear/","stats-growth":"stats-growth/","stats-advice":"stats-advice/","negotiation":"negotiation/","negotiation-results":"negotiation-results/","negotiation-factors":"negotiation-factors/","negotiation-actions":"negotiation-actions/","negotiation-personalities":"negotiation-personalities/","bosses/takeda-and-agents":"bosses/takeda-and-agents/","bosses/tesso":"bosses/tesso/","bosses/yog-sothoth-jr":"bosses/yog-sothoth-jr/","bosses/harem-queen":"bosses/harem-queen/","bosses/mr-bear":"bosses/mr-bear/","bosses/saurva":"bosses/saurva/","bosses/hariti":"bosses/hariti/","bosses/kandori":"bosses/kandori/","bosses/pandora":"bosses/pandora/","bosses/kenta":"bosses/kenta/","bosses/hypnos":"bosses/hypnos/","bosses/nemesis":"bosses/nemesis/","bosses/thanatos":"bosses/thanatos/","bosses/lady-snow":"bosses/lady-snow/","bosses/lady-masquerade":"bosses/lady-masquerade/","bosses/queen-asura":"bosses/queen-asura/","bosses/alice":"bosses/alice/","bosses/lust":"bosses/lust/","bosses/greed":"bosses/greed/","bosses/wrath":"bosses/wrath/","bosses/pride":"bosses/pride/","bosses/sloth":"bosses/sloth/","bosses/envy":"bosses/envy/","bosses/tesso-and-mr-bear":"bosses/tesso-and-mr-bear/","bosses/devils-peak-8f":"bosses/devils-peak-8f/","bosses/devils-peak-9f":"bosses/devils-peak-9f/","bosses/devils-peak-10f":"bosses/devils-peak-10f/","bosses/devils-peak-11f":"bosses/devils-peak-11f/","bosses/devils-peak-12f-south":"bosses/devils-peak-12f-south/","bosses/devils-peak-12f-east":"bosses/devils-peak-12f-east/","bosses/devils-peak-12f-west":"bosses/devils-peak-12f-west/","bosses/devils-peak-12f-northwest":"bosses/devils-peak-12f-northwest/","bosses/devils-peak-12f-northeast":"bosses/devils-peak-12f-northeast/","bosses/devils-peak-12f-north":"bosses/devils-peak-12f-north/","bosses/devils-peak-12f-slime":"bosses/devils-peak-12f-slime/","bosses/takeda-strategy":"bosses/takeda-strategy/","demons/nacht-kobold":"demons/nacht-kobold/","demons/nightmare":"demons/nightmare/","demons/lilim":"demons/lilim/","demons/pairika":"demons/pairika/","demons/hi-no-enma":"demons/hi-no-enma/","demons/incubus":"demons/incubus/","demons/succubus":"demons/succubus/","demons/tlazolteotl":"demons/tlazolteotl/","demons/jahi":"demons/jahi/","demons/agathion":"demons/agathion/","demons/gandharva":"demons/gandharva/","demons/haokah":"demons/haokah/","demons/jinn":"demons/jinn/","demons/cupid":"demons/cupid/","demons/tengu":"demons/tengu/","demons/xiuhtecuhtli":"demons/xiuhtecuhtli/","demons/ganesha":"demons/ganesha/","demons/pixie":"demons/pixie/","demons/jack-frost":"demons/jack-frost/","demons/pyro-jack":"demons/pyro-jack/","demons/rusalka":"demons/rusalka/","demons/dark-elf":"demons/dark-elf/","demons/polisun":"demons/polisun/","demons/sumizome":"demons/sumizome/","demons/titania":"demons/titania/","demons/oberon":"demons/oberon/","demons/angel":"demons/angel/","demons/archangel":"demons/archangel/","demons/principality":"demons/principality/","demons/power":"demons/power/","demons/virtue":"demons/virtue/","demons/dominion":"demons/dominion/","demons/throne":"demons/throne/","demons/cherub":"demons/cherub/","demons/ukobach":"demons/ukobach/","demons/nisroc":"demons/nisroc/","demons/malphas":"demons/malphas/","demons/eligor":"demons/eligor/","demons/alastor":"demons/alastor/","demons/berith":"demons/berith/","demons/barbatos":"demons/barbatos/","demons/paimon":"demons/paimon/","demons/adramelech":"demons/adramelech/","demons/yato-no-kami":"demons/yato-no-kami/","demons/nozuchi":"demons/nozuchi/","demons/naga":"demons/naga/","demons/mizuchi":"demons/mizuchi/","demons/otohime":"demons/otohime/","demons/culebre":"demons/culebre/","demons/ouroboros":"demons/ouroboros/","demons/cockatrice":"demons/cockatrice/","demons/wyvern":"demons/wyvern/","demons/phunbaba":"demons/phunbaba/","demons/kiyohime":"demons/kiyohime/","demons/mushus":"demons/mushus/","demons/cromm-cruach":"demons/cromm-cruach/","demons/fafnir":"demons/fafnir/","demons/ba":"demons/ba/","demons/toufei":"demons/toufei/","demons/ocypete":"demons/ocypete/","demons/celaeno":"demons/celaeno/","demons/aello":"demons/aello/","demons/rukh":"demons/rukh/","demons/moh-shuvuu":"demons/moh-shuvuu/","demons/megaera":"demons/megaera/","demons/tisiphone":"demons/tisiphone/","demons/alecto":"demons/alecto/","demons/hresvelgr":"demons/hresvelgr/","demons/cait-sith":"demons/cait-sith/","demons/cu-sith":"demons/cu-sith/","demons/nekomata":"demons/nekomata/","demons/genkurou":"demons/genkurou/","demons/orthrus":"demons/orthrus/","demons/selket":"demons/selket/","demons/gdon":"demons/gdon/","demons/afanc":"demons/afanc/","demons/nue":"demons/nue/","demons/cath-palug":"demons/cath-palug/","demons/black-widow":"demons/black-widow/","demons/scylla":"demons/scylla/","demons/catoblepas":"demons/catoblepas/","demons/mangadhai":"demons/mangadhai/","demons/fenrir":"demons/fenrir/","demons/yomotsu-shikome":"demons/yomotsu-shikome/","demons/siren":"demons/siren/","demons/iwate":"demons/iwate/","demons/arachne":"demons/arachne/","demons/salome":"demons/salome/","demons/dakini":"demons/dakini/","demons/rangda":"demons/rangda/","demons/ihika":"demons/ihika/","demons/hannya":"demons/hannya/","demons/tokebi":"demons/tokebi/","demons/picollus":"demons/picollus/","demons/yaksini":"demons/yaksini/","demons/purski":"demons/purski/","demons/yaksa":"demons/yaksa/","demons/knocker":"demons/knocker/","demons/leprechaun":"demons/leprechaun/","demons/kobold":"demons/kobold/","demons/duergar":"demons/duergar/","demons/kwancha":"demons/kwancha/","demons/ubelluris":"demons/ubelluris/","demons/gremlin":"demons/gremlin/","demons/ogre":"demons/ogre/","demons/sarashina-hime":"demons/sarashina-hime/","demons/ocelot":"demons/ocelot/","demons/rakshasa":"demons/rakshasa/","demons/girimehkala":"demons/girimehkala/","demons/hecatoncheires":"demons/hecatoncheires/","demons/preta":"demons/preta/","demons/fuji-musume":"demons/fuji-musume/","demons/enku":"demons/enku/","demons/carrie":"demons/carrie/","demons/yaka":"demons/yaka/","demons/druj":"demons/druj/","demons/vetala":"demons/vetala/","demons/miyasudokoro":"demons/miyasudokoro/","demons/poltergeist":"demons/poltergeist/","demons/quicksilver":"demons/quicksilver/","demons/ghost":"demons/ghost/","demons/dribbler":"demons/dribbler/","demons/bukimi":"demons/bukimi/","demons/hanako":"demons/hanako/","demons/kuchisake-onna":"demons/kuchisake-onna/","demons/legion":"demons/legion/","demons/mr-zombie":"demons/mr-zombie/","demons/zombie-boy":"demons/zombie-boy/","demons/zombie-girl":"demons/zombie-girl/","demons/zombie-nurse":"demons/zombie-nurse/","demons/zombie-cop":"demons/zombie-cop/","demons/teketeke":"demons/teketeke/","demons/zap":"demons/zap/","demons/zombie-painter":"demons/zombie-painter/","demons/slime":"demons/slime/","demons/hoodlum":"demons/hoodlum/","demons/yakuza":"demons/yakuza/","demons/kokkuri":"demons/kokkuri/","demons/anatomy":"demons/anatomy/","demons/doppelganger":"demons/doppelganger/","demons/shadow":"demons/shadow/","demons/grimies":"demons/grimies/","demons/lust":"demons/lust/","demons/greed":"demons/greed/","demons/envy":"demons/envy/","demons/wrath":"demons/wrath/","demons/sloth":"demons/sloth/","demons/pride":"demons/pride/","demons/secret-police":"demons/secret-police/","demons/agent":"demons/agent/","demons/mib":"demons/mib/","demons/alice":"demons/alice/","personas/houri":"personas/houri/","personas/urvashi":"personas/urvashi/","personas/cu-chulainn":"personas/cu-chulainn/","personas/hermod":"personas/hermod/","personas/varuna":"personas/varuna/","personas/frey":"personas/frey/","personas/hanuman":"personas/hanuman/","personas/ildanach":"personas/ildanach/","personas/maso":"personas/maso/","personas/ame-no-uzume":"personas/ame-no-uzume/","personas/sati":"personas/sati/","personas/hathor":"personas/hathor/","personas/urdr":"personas/urdr/","personas/tensen-nyannyan":"personas/tensen-nyannyan/","personas/usas":"personas/usas/","personas/verdandi":"personas/verdandi/","personas/laksmi":"personas/laksmi/","personas/skuld":"personas/skuld/","personas/vesta":"personas/vesta/","personas/mokosh":"personas/mokosh/","personas/arianrhod":"personas/arianrhod/","personas/brigid":"personas/brigid/","personas/seioubo":"personas/seioubo/","personas/durga":"personas/durga/","personas/ishtar":"personas/ishtar/","personas/kali":"personas/kali/","personas/seimen-kongou":"personas/seimen-kongou/","personas/airgetlam":"personas/airgetlam/","personas/brahma":"personas/brahma/","personas/marduk":"personas/marduk/","personas/odin":"personas/odin/","personas/baal":"personas/baal/","personas/amen-ra":"personas/amen-ra/","personas/vishnu":"personas/vishnu/","personas/yama":"personas/yama/","personas/aizen-myouou":"personas/aizen-myouou/","personas/shouki":"personas/shouki/","personas/ogma":"personas/ogma/","personas/take-mikazuchi":"personas/take-mikazuchi/","personas/thor":"personas/thor/","personas/fuhedi-mergane":"personas/fuhedi-mergane/","personas/indra":"personas/indra/","personas/pixie":"personas/pixie/","personas/jack-frost":"personas/jack-frost/","personas/pyro-jack":"personas/pyro-jack/","personas/ogun":"personas/ogun/","personas/gozu-tennoh":"personas/gozu-tennoh/","personas/hokuto-seikun":"personas/hokuto-seikun/","personas/seiten-taisei":"personas/seiten-taisei/","personas/susano-o":"personas/susano-o/","personas/shiva":"personas/shiva/","personas/otohime":"personas/otohime/","personas/fuutai":"personas/fuutai/","personas/aonbharr":"personas/aonbharr/","personas/byakko":"personas/byakko/","personas/cerberus":"personas/cerberus/","personas/nemhain":"personas/nemhain/","personas/triglav":"personas/triglav/","personas/macha":"personas/macha/","personas/verethragna":"personas/verethragna/","personas/morrigan":"personas/morrigan/","personas/tyr":"personas/tyr/","personas/bishamonten":"personas/bishamonten/","personas/pallas-athena":"personas/pallas-athena/","personas/barbatos":"personas/barbatos/","personas/hel":"personas/hel/","personas/ankou":"personas/ankou/","personas/mot":"personas/mot/","personas/anubis":"personas/anubis/","personas/genbu":"personas/genbu/","personas/bres":"personas/bres/","personas/loki":"personas/loki/","personas/beelzebub":"personas/beelzebub/","personas/lucifer":"personas/lucifer/","personas/nyarlathotep":"personas/nyarlathotep/","personas/amatsu-mikaboshi":"personas/amatsu-mikaboshi/","personas/janus":"personas/janus/","personas/lilim":"personas/lilim/","personas/succubus":"personas/succubus/","personas/bennu":"personas/bennu/","personas/vidofnir":"personas/vidofnir/","personas/yatagarasu":"personas/yatagarasu/","personas/suzaku":"personas/suzaku/","personas/garuda":"personas/garuda/","personas/nike":"personas/nike/","personas/phaleg":"personas/phaleg/","personas/azrael":"personas/azrael/","personas/armaiti":"personas/armaiti/","personas/yamaoka":"personas/yamaoka/","personas/michael":"personas/michael/","personas/satan":"personas/satan/","personas/vohu-manah":"personas/vohu-manah/","personas/quetzalcoatl":"personas/quetzalcoatl/","personas/illuyanka":"personas/illuyanka/","personas/seiryuu":"personas/seiryuu/","personas/mucalinda":"personas/mucalinda/","personas/shokuin":"personas/shokuin/","personas/tenjiku-tokubei":"personas/tenjiku-tokubei/","personas/narukami":"personas/narukami/","personas/kamakura-gongorou":"personas/kamakura-gongorou/"},"menu":[{"heading":"Getting around"},{"key":"getting-started","label":"Exploring Mikage-cho"},{"key":"tracker","label":"Save Tracker"},{"key":"party","label":"Party"},{"heading":"Opening chapter"},{"key":"school-guide","label":"St. Hermelin High"},{"key":"hospital-visit","label":"Visiting Maki"},{"key":"hospital-escape","label":"Leaving the Hospital"},{"key":"back-to-school","label":"Back to School"},{"heading":"Choose a route"},{"key":"sebec-route","label":"The SEBEC Route"},{"key":"snow-queen-route","label":"The Snow Queen Route"},{"heading":"SEBEC route"},{"key":"sebec-police","label":"Mikage Police Station"},{"key":"sebec-factory","label":"The Subway and the Factory"},{"key":"sebec-building","label":"The SEBEC Building"},{"key":"sebec-lab","label":"The Underground Lab"},{"key":"school-maze","label":"The School Maze"},{"key":"expel-mirror","label":"The Expel Mirror"},{"key":"kama-palace","label":"Kama Palace"},{"key":"gingerbread-house","label":"The Gingerbread House"},{"key":"castle-and-mansion","label":"Mana Castle and the Haunted Mansion"},{"key":"deva-yuga","label":"Deva Yuga"},{"key":"leaving-deva-yuga","label":"Leaving Deva Yuga"},{"key":"inner-forest","label":"The Inner Lost Forest"},{"key":"alaya-cavern","label":"The Cavern at Alaya Shrine"},{"key":"avidya-world","label":"Avidya World"},{"key":"sebec-choices","label":"SEBEC Choices and Rewards"},{"heading":"Snow Queen route"},{"key":"snow-arrival","label":"Arriving at the Ice Castle"},{"key":"snow-towers","label":"The Three Towers"},{"key":"snow-shards","label":"Mirror Shards"},{"key":"snow-hypnos","label":"The Hypnos Tower"},{"key":"snow-nemesis","label":"The Nemesis Tower"},{"key":"snow-thanatos","label":"The Thanatos Tower"},{"key":"snow-courtyard","label":"The Courtyard"},{"key":"snow-lower-castle","label":"Ice Castle 2F to 4F"},{"key":"snow-ambrosia","label":"Ambrosia Trades"},{"key":"snow-upper-castle","label":"Ice Castle 5F to 8F"},{"key":"snow-finale","label":"The Final Floors"},{"key":"snow-endings","label":"The Two Endings"},{"heading":"Optional Content"},{"key":"opening-errands","label":"Opening Side Scenes"},{"key":"recruiting-reiji","label":"Recruiting Reiji"},{"key":"club-supplies","label":"Club Room Supplies"},{"key":"velvet-visit","label":"First Velvet Room Visit"},{"key":"casino-games","label":"Casino Games"},{"key":"other-scenes","label":"SEBEC Route Side Scenes"},{"key":"alaya-rewards","label":"Alaya Rewards"},{"key":"alternate-battles","label":"Optional Boss Fights"},{"key":"mikage-ruins","label":"Mikage Ruins"},{"key":"kumi","label":"Kumi in the Dream World"},{"key":"spiegel-gear","label":"Spiegel Gear"},{"key":"nemesis-shortcuts","label":"Nemesis Tower Shortcuts and Treasure"},{"key":"snow-gifts","label":"Ice Castle 1F Gifts"},{"key":"ambrosia-exchanges","label":"Ambrosia Exchanges"},{"key":"raiho-ride","label":"Raiho’s Rides in the Ice Castle"},{"key":"masked-girl","label":"The Masked Girl"},{"key":"devils-peak","label":"Devil's Peak"},{"key":"alice","label":"Alice"},{"heading":"Items and Equipment"},{"key":"items-general","label":"General Items"},{"key":"items-skills","label":"Stones and Tablets"},{"key":"items-gems","label":"Gems"},{"key":"items-totems","label":"Totems"},{"key":"items-key","label":"Key Items"},{"key":"items-melee","label":"Melee Weapons"},{"key":"items-guns","label":"Guns"},{"key":"items-ammo","label":"Shells"},{"key":"items-head","label":"Head Armor"},{"key":"items-body","label":"Body Armor"},{"key":"items-arms","label":"Arm Armor"},{"key":"items-feet","label":"Legs"},{"heading":"Judgment 1999"},{"key":"casinos","label":"Casino Overview"},{"key":"casino-joy-street","label":"Joy Street"},{"key":"casino-sun-mall","label":"Mikage Sun Mall"},{"key":"casino-other-sun-mall","label":"Other World Sun Mall"},{"key":"casino-black-market","label":"Black Market"},{"key":"casino-ice-castle","label":"Ice Castle"},{"heading":"Reference"},{"key":"stores","label":"Shops"},{"key":"characters","label":"Characters"},{"key":"demons","label":"Demons"},{"key":"bosses","label":"Bosses"},{"key":"personas","label":"Personas"},{"key":"skills","label":"Skills"},{"key":"statuses","label":"Battle Statuses"},{"key":"formations","label":"Formations"},{"key":"fusion","label":"Fusion calculator"},{"key":"igor","label":"Igor’s Advice"},{"heading":"Stats and Growth"},{"key":"stats","label":"How Stats Work"},{"key":"stats-points","label":"Spending Your Points"},{"key":"stats-battle","label":"Stats in Battle"},{"key":"stats-field","label":"Ambushes, Escapes and Drops"},{"key":"stats-gear","label":"Gear for the Protagonist"},{"key":"stats-growth","label":"HP, SP and the Party"},{"key":"stats-advice","label":"Checking the Community’s Advice"},{"heading":"Demon Negotiation"},{"key":"negotiation","label":"Negotiating with Demons"},{"key":"negotiation-results","label":"Moods and Results"},{"key":"negotiation-factors","label":"What Else Matters"},{"key":"negotiation-actions","label":"Cheat Sheet: Party Actions"},{"key":"negotiation-personalities","label":"Cheat Sheet: Personalities"},{"heading":"Map reference"}],"initialProgress":{"total":214,"done":0,"included":10},"portraits":{"1":{"name":"Protagonist","thumbnail":"assets/characters/small-0.webp"},"2":{"name":"Maki Sonomura","thumbnail":"assets/characters/small-1.webp"},"3":{"name":"Hidehiko Uesugi","thumbnail":"assets/characters/small-6.webp"},"4":{"name":"Kei Nanjo","thumbnail":"assets/characters/small-3.webp"},"5":{"name":"Masao Inaba","thumbnail":"assets/characters/small-2.webp"},"6":{"name":"Eriko Kirishima","thumbnail":"assets/characters/small-7.webp"},"7":{"name":"Yuka Ayase","thumbnail":"assets/characters/small-5.webp"},"8":{"name":"Yukino Mayuzumi","thumbnail":"assets/characters/small-4.webp"},"9":{"name":"Reiji Kido","thumbnail":"assets/characters/small-8.webp"}}}</script>
+<div id="load-status" role="status" hidden></div>
+<script type="application/json" id="starts">{"mikage":{"label":"Mikage-cho","panel":{"x":1116,"y":38,"w":1040,"label":"Mikage-cho","h":1022},"rooms":{"hermelin-1f":"room-530","hermelin-2f":"room-10","hermelin-3f":"room-517","hermelin-gym":"room-528"},"returns":{"hermelin-1f":["1st Ward · South"],"d24-00":["1st Ward · South"],"d02-00":["3rd Ward · East"],"d03-00":["3rd Ward · East"],"mikage-town-room-545":["1st Ward · South"],"mikage-town-room-27":["1st Ward · South"],"mikage-town-room-568":["1st Ward · South"],"mikage-town-room-553":["1st Ward · South"],"mikage-town-room-549":["1st Ward · North"],"mikage-town-room-550":["1st Ward · North"],"mikage-town-room-557":["1st Ward · North · Doctor’s Office · 1st Ward","2nd Ward · South · Doctor’s Office · 2nd Ward"],"d05-00":["1st Ward · North · Mikage Sun Mall · North","1st Ward · North · Mikage Sun Mall · South"],"d04-00":["3rd Ward · West"],"d08-00":["2nd Ward · North"],"mikage-town-room-12":["2nd Ward · North"],"mikage-town-room-17":["2nd Ward · South"],"mikage-town-room-55":["2nd Ward · South"],"d07-00":["2nd Ward · South"],"mikage-town-room-56":["2nd Ward · South"],"d01-00":["2nd Ward · North · Joy Street · North","2nd Ward · North · Joy Street · South","2nd Ward · North · Joy Street · West","2nd Ward · North · Joy Street · East"],"d06-01":["1st Ward · North · Subway Entrance · 1st Ward North","1st Ward · North · Subway Entrance · 1st Ward South","2nd Ward · North · Subway Entrance · 2nd Ward North","2nd Ward · North · Subway Entrance · 2nd Ward South"],"hermelin-1f-room-530":["St. Hermelin High 1F"],"hermelin-1f-room-520":["St. Hermelin High 1F"],"hermelin-1f-room-514":["St. Hermelin High 1F"],"hermelin-1f-room-531":["St. Hermelin High 1F"],"hermelin-1f-room-0":["St. Hermelin High 1F"],"hermelin-1f-room-8":["St. Hermelin High 1F"],"hermelin-1f-room-535":["St. Hermelin High 1F"],"school":["St. Hermelin High 1F"],"hermelin-1f-room-533":["St. Hermelin High 1F"],"hermelin-1f-room-3":["St. Hermelin High 1F"],"hermelin-1f-room-6":["St. Hermelin High 1F"],"hermelin-1f-room-512":["St. Hermelin High 1F"],"d02-00-room-19":["Mikage Hospital 1F"],"d02-00-room-576":["Mikage Hospital 1F"],"d02-00-room-577":["Mikage Hospital 2F"],"d02-00-room-578":["Mikage Hospital 2F"],"d02-00-room-579":["Mikage Hospital 3F"],"d02-00-room-580":["Mikage Hospital 3F"],"d02-00-room-20":["Mikage Hospital 3F"],"hermelin-2f-room-10":["St. Hermelin High 2F"],"hermelin-2f-room-532":["St. Hermelin High 2F"],"hermelin-2f-room-513":["St. Hermelin High 2F"],"hermelin-2f-room-518":["St. Hermelin High 2F"],"hermelin-2f-room-9":["St. Hermelin High 2F"],"hermelin-2f-room-516":["St. Hermelin High 2F"],"hermelin-2f-room-515":["St. Hermelin High 2F"],"hermelin-3f-room-517":["St. Hermelin High 3F"],"hermelin-3f-room-529":["St. Hermelin High 3F"],"hermelin-3f-room-521":["St. Hermelin High 3F"],"hermelin-3f-room-522":["St. Hermelin High 3F"],"hermelin-3f-room-4":["St. Hermelin High 3F"],"hermelin-3f-room-7":["St. Hermelin High 3F"],"hermelin-3f-room-527":["St. Hermelin High 3F"],"hermelin-gym-room-528":["St. Hermelin High Gym"],"hermelin-gym-room-5":["St. Hermelin High Gym"],"hermelin-gym-room-523":["St. Hermelin High Gym"],"hermelin-gym-room-524":["St. Hermelin High Gym"],"hermelin-gym-room-519":["St. Hermelin High Gym"],"hermelin-gym-room-525":["St. Hermelin High Gym"],"hermelin-gym-room-512":["St. Hermelin High Gym"],"hermelin-gym-room-536":["St. Hermelin High Gym"],"d03-00-room-595":["Mikage Hospital 1F · Later"],"d03-00-room-24":["Mikage Hospital 1F · Later"],"d03-00-room-1024":["Mikage Hospital 1F · Later · Agastya Tree","Mikage Hospital 2F · Later · Agastya Tree","Mikage Hospital 2F · Later · Agastya Tree"],"d03-00-room-592":["Mikage Hospital 2F · Later"],"d03-00-room-23":["Mikage Hospital 2F · Later"],"d03-00-room-20":["Mikage Hospital 3F · Later"],"d03-00-room-594":["Mikage Hospital 3F · Later"],"d03-00-room-593":["Mikage Hospital 3F · Later"],"d05-00-room-552":["Mikage Sun Mall"],"d05-00-room-554":["Mikage Sun Mall"],"d05-00-room-558":["Mikage Sun Mall"],"d05-00-room-559":["Mikage Sun Mall"],"d05-00-room-560":["Mikage Sun Mall"],"d05-00-room-569":["Mikage Sun Mall"],"d05-00-room-72":["Mikage Sun Mall"],"d04-00-room-48":["Mikage Police Station 1F"],"d04-00-room-49":["Mikage Police Station 1F"],"d04-00-room-50":["Mikage Police Station 1F"],"d04-00-room-1026":["1F","2F"],"d01-00-room-555":["Joy Street"],"d01-00-room-562":["Joy Street"],"d01-00-room-563":["Joy Street"],"d01-00-room-564":["Joy Street"],"d01-00-room-566":["Joy Street"],"d01-00-room-567":["Joy Street"],"d01-00-room-16":["Joy Street"],"d01-00-room-620":["Joy Street"],"d01-00-room-18":["Joy Street"],"d01-00-room-71":["Joy Street"],"d06-00-room-51":["Mikage Subway · I"],"d07-00-room-54":["Underground Passage · I"],"d07-00-room-1028":["Underground Passage · I"],"d07-00-room-672":["Underground Passage · II"],"d08-00-room-672":["SEBEC Building 1F"],"d08-00-room-674":["SEBEC Building 1F · Agastya Tree","SEBEC Building 1F · Agastya Tree","SEBEC Building 4F · Agastya Tree","SEBEC Underground Lab · Agastya Tree"],"d08-00-room-673":["SEBEC Building 1F · Trish's Spring","SEBEC Building 1F · Trish's Spring"],"d08-00-room-667":["SEBEC Building 1F"],"d08-00-room-666":["SEBEC Building 2F"],"d08-00-room-669":["SEBEC Building 2F"],"d08-00-room-675":["SEBEC Building 3F"],"d08-00-room-670":["SEBEC Building 4F"],"d08-00-room-77":["SEBEC Building 4F"],"d08-00-room-668":["SEBEC Building 4F"],"d08-00-room-671":["SEBEC Building 5F"],"d08-00-room-57":["5F","5F · Lab access"],"d08-00-room-676":["SEBEC Underground Lab · Lab","SEBEC Underground Lab · Lab"],"d08-00-room-678":["SEBEC Underground Lab"],"d08-00-room-58":["SEBEC Underground Lab"],"d24-00-room-653":["St. Hermelin High 1F · Later"],"d24-00-room-645":["St. Hermelin High 1F · Later"],"d24-00-room-641":["St. Hermelin High 1F · Later"],"d24-00-room-654":["St. Hermelin High 1F · Later"],"d24-00-room-640":["St. Hermelin High 1F · Later"],"d24-00-room-33":["St. Hermelin High 1F · Later"],"d24-00-room-39":["St. Hermelin High 1F · Later"],"d24-00-room-34":["St. Hermelin High 1F · Later"],"d24-00-room-657":["St. Hermelin High 1F · Later"],"d24-00-room-42":["1F · Later","Gym · Later"],"d24-00-room-10":["St. Hermelin High 2F · Later"],"d24-00-room-655":["St. Hermelin High 2F · Later"],"d24-00-room-35":["St. Hermelin High 2F · Later"],"d24-00-room-643":["St. Hermelin High 2F · Later"],"d24-00-room-642":["St. Hermelin High 2F · Later"],"d24-00-room-515":["St. Hermelin High 2F · Later"],"d24-00-room-517":["St. Hermelin High 3F · Later"],"d24-00-room-652":["St. Hermelin High 3F · Later"],"d24-00-room-521":["St. Hermelin High 3F · Later"],"d24-00-room-646":["St. Hermelin High 3F · Later"],"d24-00-room-36":["St. Hermelin High 3F · Later"],"d24-00-room-38":["St. Hermelin High 3F · Later"],"d24-00-room-651":["St. Hermelin High 3F · Later"],"d24-00-room-40":["St. Hermelin High Gym · Later"],"d24-00-room-650":["St. Hermelin High Gym · Later"],"d24-00-room-37":["St. Hermelin High Gym · Later"],"d24-00-room-647":["St. Hermelin High Gym · Later"],"d24-00-room-648":["St. Hermelin High Gym · Later"],"d24-00-room-644":["St. Hermelin High Gym · Later"],"d24-00-room-649":["St. Hermelin High Gym · Later"]}},"other":{"label":"Another world","panel":{"x":1116,"y":38,"w":1040,"label":"Mikage-cho · Another world","h":1022},"rooms":{},"returns":{"d0d-01":["1st Ward · North · Subway Entrance · 1st Ward North","1st Ward · North · Subway Entrance · 1st Ward South"],"d0d-03":["2nd Ward · North · Subway Entrance · 2nd Ward North","2nd Ward · North · Subway Entrance · 2nd Ward South"],"d0e-00":["2nd Ward · North · Black Market · North","2nd Ward · North · Black Market · South","2nd Ward · North · Black Market · West","2nd Ward · North · Black Market · East"],"d05-01":["1st Ward · North · Mikage Sun Mall · North","1st Ward · North · Mikage Sun Mall · South"],"d0c-12":["3rd Ward · West"],"other-town-room-724":["1st Ward · North"],"d12-00":["3rd Ward · East"],"other-town-room-729":["1st Ward · North"],"other-town-room-88":["1st Ward · North"],"other-town-room-695":["1st Ward · South"],"other-town-room-719":["1st Ward · South"],"other-town-room-694":["1st Ward · South"],"other-town-room-85":["1st Ward · South"],"d16-08":["1st Ward · South"],"d0a-00":["1st Ward · South"],"other-town-room-693":["1st Ward · South"],"d13-00":["2nd Ward · North"],"d11-00":["3rd Ward · West"],"d0a-00-room-683":["1F · I","1F · II"],"d0a-00-room-685":["1F · I","1F · II"],"d0a-00-room-684":["1F · I","1F · II"],"d0a-00-room-681":["1F · I","1F · II"],"d0a-00-room-69":["1F · I","1F · II"],"d0a-00-room-686":["1F · I","1F · II"],"d0a-00-room-679":["2F · I","2F · II"],"d0a-00-room-65":["2F · I","2F · II"],"d0a-00-room-70":["St. Hermelin High 3F · I"],"d0a-00-room-682":["3F · I","3F · II"],"d0a-00-room-680":["3F · I","3F · II"],"d0a-00-room-208":["St. Hermelin High 3F · II"],"d05-01-room-696":["Mikage Sun Mall · Another world"],"d05-01-room-700":["Mikage Sun Mall · Another world"],"d05-01-room-701":["Mikage Sun Mall · Another world"],"d05-01-room-698":["Mikage Sun Mall · Another world"],"d05-01-room-697":["Mikage Sun Mall · Another world"],"d05-01-room-699":["Mikage Sun Mall · Another world"],"d05-01-room-73":["Mikage Sun Mall · Another world"],"d0e-00-room-96":["Black Market"],"d0e-00-room-704":["Black Market"],"d0e-00-room-703":["Black Market"],"d0e-00-room-705":["Black Market"],"d0e-00-room-706":["Black Market"],"d0e-00-room-709":["Black Market"],"d0e-00-room-707":["Black Market"],"d0e-00-room-702":["Black Market"],"d0e-00-room-74":["Black Market"],"d0b-00-room-690":["St. Hermelin · Maze 1"],"d0b-00-room-78":["Maze 1","Maze 5"],"d0b-00-room-65":["St. Hermelin · Maze 1"],"d0b-00-room-688":["St. Hermelin · Maze 2"],"d0b-00-room-689":["St. Hermelin · Maze 3"],"d0b-00-room-1031":["Maze 3","Maze 5"],"d0b-00-room-66":["St. Hermelin · Maze 4"],"d0b-00-room-68":["St. Hermelin · Maze 5"],"d0d-00-room-92":["West","East"],"d0d-00-room-1033":["Mikage Subway West"],"d11-00-room-117":["After Mana Castle","After Deva Yuga"],"d11-00-room-113":["Lost Forest · After Mana Castle · Agastya Tree","Lost Forest · After Mana Castle · Agastya Tree","Lost Forest · After Deva Yuga · Agastya Tree","Lost Forest · After Deva Yuga · Agastya Tree","Inner Lost Forest · Agastya Tree"],"d11-00-room-726":["After Mana Castle","After Deva Yuga"],"d11-00-room-114":["After Mana Castle","After Deva Yuga"],"d11-00-room-118":["Lost Forest · After Mana Castle"],"d11-00-room-161":["After Deva Yuga","Inner Lost Forest"],"d11-00-room-115":["Inner Lost Forest"],"d11-00-room-120":["Inner Lost Forest"],"d11-00-room-162":["Inner Lost Forest"],"d11-00-room-121":["Inner Lost Forest"],"d11-00-room-122":["Inner Lost Forest"],"d0f-00-room-711":["Kama Palace B10"],"d0f-00-room-98":["Kama Palace B10"],"d0f-00-room-1035":["B10","B7"],"d0f-00-room-710":["Kama Palace B9"],"d0f-00-room-1186":["Kama Palace B9"],"d0f-00-room-97":["Kama Palace B8"],"d0f-00-room-1088":["Kama Palace B7"],"d0f-00-room-1184":["Kama Palace B6"],"d0f-00-room-1185":["Kama Palace B6"],"d0c-00-room-1053":["B12","B10","B1"],"d0c-00-room-1092":["B12","B9","B1"],"d0c-00-room-1125":["B12","B11","B1"],"d0c-00-room-1216":["Mikage Ruins B12"],"d0c-00-room-1217":["Mikage Ruins B12"],"d0c-00-room-1218":["Mikage Ruins B12"],"d0c-00-room-1219":["Mikage Ruins B12"],"d0c-00-room-1220":["Mikage Ruins B12"],"d0c-00-room-1221":["Mikage Ruins B12"],"d0c-00-room-1222":["Mikage Ruins B12"],"d12-00-room-128":["Mana Castle 1F"],"d12-00-room-116":["Mana Castle 1F"],"d12-00-room-1037":["2F","3F","5F"],"d12-00-room-1187":["Mana Castle 2F"],"d12-00-room-133":["Mana Castle 5F"],"d12-00-room-129":["Mana Castle 5F"],"d12-00-room-130":["Mana Castle 5F"],"d13-00-room-712":["Haunted Mansion 1F"],"d13-00-room-1040":["1F","2F"],"d13-00-room-713":["Haunted Mansion 2F"],"d13-00-room-137":["Haunted Mansion 3F"],"d16-00-room-197":["Alaya Cavern B8"],"d16-00-room-1047":["B8","B3"],"d16-00-room-189":["Alaya Cavern B6"],"d16-00-room-188":["Alaya Cavern B5"],"d16-00-room-187":["Alaya Cavern B4"],"d16-00-room-185":["Alaya Cavern B2"],"d14-00-room-144":["Deva Yuga 1F"],"d14-00-room-156":["Deva Yuga 1F"],"d14-00-room-155":["Deva Yuga 1F · Agastya Tree","Deva Yuga 1F · Agastya Tree","Deva Yuga 2F · Agastya Tree","Deva Yuga 4F · Agastya Tree","Deva Yuga 4F · Agastya Tree"],"d14-00-room-157":["1F","4F"],"d14-00-room-1188":["Deva Yuga 2F"],"d14-00-room-149":["Deva Yuga 3F"],"d14-00-room-716":["Deva Yuga 3F"],"d14-00-room-717":["Deva Yuga 4F"],"d14-00-room-715":["Deva Yuga 5F"],"d14-00-room-147":["Deva Yuga 6F"],"d17-00-room-208":["Avidya World 1F · I"],"d17-00-room-209":["Avidya World 1F · I · Agastya Tree","Avidya World 1F · I · Agastya Tree","Avidya World 1F · III · Agastya Tree","Avidya World 2F · III · Agastya Tree"],"d17-00-room-210":["Avidya World 1F · I · Trish's Spring","Avidya World 1F · I · Trish's Spring"],"d17-00-room-211":["Avidya World 1F · I · Velvet Room","Avidya World 1F · I · Velvet Room"]}},"snow":{"label":"Snow Queen","panel":{"x":1116,"y":38,"w":1040,"label":"Ice Castle · 1F","h":1460},"rooms":{},"returns":{"d18-00-room-266":["Ice Castle 1F"],"d18-00-room-771":["Ice Castle 1F"],"d18-00-room-772":["Ice Castle 1F"],"d18-00-room-773":["Ice Castle 1F"],"d18-00-room-774":["Ice Castle 1F"],"d18-00-room-777":["Ice Castle 1F"],"d18-00-room-269":["Ice Castle 1F"],"d18-00-room-768":["Ice Castle 1F"],"d18-00-room-769":["Ice Castle 1F"],"d18-00-room-401":["Ice Castle 1F"],"d18-00-room-260":["Ice Castle 1F"],"d18-00-room-780":["Ice Castle 1F"],"d18-00-room-776":["Ice Castle 1F"],"d18-00-room-770":["Ice Castle 1F"],"d18-00-room-261":["Ice Castle 1F"],"d18-00-room-267":["Ice Castle 1F"],"d18-00-room-778":["Ice Castle 1F"],"d1a-00-room-832":["Hypnos Tower 2F"],"d1a-00-room-833":["Hypnos Tower 2F"],"d1a-00-room-836":["Hypnos Tower 2F"],"d1a-00-room-296":["Hypnos Tower 3F"],"d1a-00-room-834":["Hypnos Tower 3F"],"d1a-00-room-835":["Hypnos Tower 3F"],"d1a-00-room-289":["Hypnos Tower 3F"],"d1a-00-room-321":["Hypnos Tower 3F"],"d1a-00-room-290":["Hypnos Tower 3F"],"d1a-00-room-322":["Hypnos Tower 3F"],"d1a-00-room-840":["Hypnos Tower 8F"],"d1a-00-room-329":["Hypnos Tower 8F"],"d1c-00-room-336":["Nemesis Tower 1F"],"d1c-00-room-339":["Nemesis Tower 1F"],"d1c-00-room-850":["Nemesis Tower 2F"],"d1c-00-room-851":["Nemesis Tower 2F"],"d1c-00-room-337":["Nemesis Tower 3F"],"d1c-00-room-848":["Nemesis Tower 3F"],"d1c-00-room-849":["Nemesis Tower 4F"],"d1c-00-room-856":["Nemesis Tower 4F"],"d1c-00-room-852":["5F","6F"],"d1c-00-room-854":["Nemesis Tower 7F"],"d1c-00-room-342":["Nemesis Tower 8F"],"d19-00-room-880":["Devil's Peak 1F","Devil's Peak 12F"],"d19-00-room-881":["Devil's Peak 1F","Devil's Peak 12F"],"d19-00-room-266":["Devil's Peak 1F"],"d19-00-room-1225":["Devil's Peak 8F"],"d19-00-room-1226":["Devil's Peak 9F"],"d19-00-room-1227":["Devil's Peak 10F"],"d19-00-room-1228":["Devil's Peak 11F"],"d19-00-room-1229":["Devil's Peak 12F"],"d19-00-room-1230":["Devil's Peak 12F"],"d19-00-room-1231":["Devil's Peak 12F"],"d19-00-room-1232":["Devil's Peak 12F"],"d19-00-room-1233":["Devil's Peak 12F"],"d19-00-room-1234":["Devil's Peak 12F"],"d19-00-room-1054":["Devil's Peak 12F"],"d1f-00-room-800":["Ice Castle 2F"],"d1f-00-room-801":["Ice Castle 2F"],"d1f-00-room-802":["Ice Castle 2F"],"d1f-00-room-803":["Ice Castle 3F"],"d1f-00-room-804":["Ice Castle 3F"],"d1f-00-room-805":["Ice Castle 3F"],"d1f-00-room-416":["Ice Castle 3F"],"d1f-00-room-806":["Ice Castle 4F"],"d1f-00-room-807":["Ice Castle 5F"],"d1f-00-room-449":["Ice Castle 5F"],"d1f-00-room-448":["Ice Castle 5F"],"d1f-00-room-808":["Ice Castle 5F"],"d1f-00-room-809":["Ice Castle 5F"],"d1f-00-room-451":["Ice Castle 6F"],"d1f-00-room-452":["Ice Castle 7F"],"d1f-00-room-456":["Ice Castle 8F"],"d1f-00-room-810":["Ice Castle 8F"],"d1f-00-room-811":["Ice Castle 8F"],"d1f-00-room-812":["Ice Castle 9F"],"d1f-00-room-813":["Ice Castle 9F"],"d1f-00-room-814":["Ice Castle 9F"],"d1f-00-room-815":["Ice Castle 9F"],"d1d-00-room-352":["Thanatos Tower 1F"],"d1d-00-room-355":["Thanatos Tower 2F"],"d1d-00-room-864":["Thanatos Tower 3F"],"d1d-00-room-865":["Thanatos Tower 3F"],"d1d-00-room-866":["Thanatos Tower 3F"],"d1d-00-room-867":["Thanatos Tower 3F"],"d1d-00-room-873":["Thanatos Tower 4F"],"d1d-00-room-874":["Thanatos Tower 5F"],"d1d-00-room-354":["Thanatos Tower 6F"],"d1d-00-room-384":["Thanatos Tower 7F"],"d1e-00-room-355":["Tartarus"],"d1e-00-room-375":["Tartarus"],"d1e-00-room-368":["Tartarus"],"d1e-00-room-868":["Tartarus"],"d1e-00-room-869":["Tartarus"],"d1e-00-room-870":["Tartarus"],"d1e-00-room-871":["Tartarus"],"d1e-00-room-872":["Tartarus"],"d1b-00-room-304":["Dream World"],"d1b-00-room-307":["Dream World"],"d1b-00-room-306":["Dream World"],"d1b-00-room-309":["Dream World"],"d1b-00-room-296":["Dream World"]}}}</script>
+<template id="map-tools"><nav class="guide-tools" aria-label="Persona guide" data-atlas-keep-selection>
+    <a class="guide-tool town" href="#map=mikage"><span>Interactive map<small></small></span></a>
+    <a class="guide-tool visit" href="#guide"><span>Guide<small>Story &amp; exploration</small></span></a>
+  </nav></template></body></html>

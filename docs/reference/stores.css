@@ -61,7 +61,7 @@
 }
 .stock-table :is(td,th) { padding:.58rem .65rem; border-bottom:1px solid var(--hairline); }
 .stock-table th { background:var(--nav); font-weight:650; }
-.stock-table th[scope=rowgroup] { background:var(--tint); color:var(--plum); }
+.store-sales .stock-table th { background:var(--tint); color:var(--plum); }
 .stock-table :is(th,td):last-child:not(:first-child) { width:38%; text-align:right; font-variant-numeric:tabular-nums; }
 .stock-item {
   --size:1.5rem;
@@ -93,4 +93,8 @@
 }
 @media (forced-colors:active) {
   .stock-choices button[aria-pressed=true],.stock-table tr.stock-match { outline:2px solid Highlight; outline-offset:-3px; }
+}
+
+@media screen {
+  .sales-group:not(:has(.stock-match)) { content-visibility:auto; contain-intrinsic-block-size:auto calc(var(--rows) * 2.75rem); }
 }

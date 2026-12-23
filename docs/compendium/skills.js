@@ -1,4 +1,4 @@
-import {mountAtlasLinkSharing} from '../atlas/atlas.mjs';
+import {mountAtlasLinkSharing} from '../guide/guide-share.js';
 import {focusReference} from '../guide/anchor.js';
 
 function setupSkillSharing(page,signal){
@@ -28,7 +28,7 @@ function setupSkillSharing(page,signal){
   page.addEventListener('toggle',event=>{
     if(event.target===row&&!row.open)sharing.reset();
   },{signal,capture:true});
-  window.addEventListener('hashchange',sharing.reset,{signal});
+  page.closest('#guide').addEventListener('reader-leave',sharing.reset,{signal});
   return sharing;
 }
 

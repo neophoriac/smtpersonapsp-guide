@@ -28,7 +28,8 @@ export function toggle(list,style='board-choose'){
   return label;
 }
 export const numerator=list=>list.available===false?'—':list.done;
-export const percent=({done,total,available})=>total&&available!==false?Math.floor(1000*done/total)/10+'%':'—';
+const progressFormat=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1});
+export const percent=({done,total,available})=>total&&available!==false?progressFormat.format(Math.floor(1000*done/total)/1000):'—';
 export const fraction=list=>numerator(list)+' / '+list.total;
 export function meter(list,style='board-meter'){
   const bar=node('span',null,style);

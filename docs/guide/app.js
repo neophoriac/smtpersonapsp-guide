@@ -1,41 +1,23 @@
-import {mountAtlasProject,atlasLinkParams} from '../atlas/atlas.mjs';
-import {decorateSidebar,updateSidebar,listenSidebar,collapseOnPhone,trackerShortcut,setupPartyShortcut} from './sidebar.js';
+import {createMapLoader,setupMapFeatures} from './map-loader.js';
+import {updateSidebar,listenSidebar,collapseOnPhone} from './sidebar.js';
 import {createGuideView} from './guide-view.js';
 import {scheduleFlutter} from './guide-flutter.mjs';
 import {createReadingPlace} from './reading-place.js';
+import {restoreFilters} from './reader-address.js';
 import {setupStores} from '../reference/stores.js';
 import {setupInventory,revealInventory} from '../reference/inventory.js';
-import {setupCharacters} from '../reference/characters.js';
-import {setupSkills,openSkill} from '../compendium/skills.js';
+import {createProgress} from './progress-loader.js';
+import {articleTools} from './article-tools.js';
 import {setupTooltips} from './tooltips.js';
-import {setupDemons} from '../compendium/demons.js';
-import {setupEntryStatus} from '../compendium/compendium.mjs';
-import {setupBossIndex} from '../compendium/boss-index.js';
-import {setupContactReplies} from '../compendium/contact-replies.js';
-import {setupStats} from '../reference/stats-calc.js';
-import {setupPersonas,setupPersonaPage,setupDemonFusion} from '../compendium/personas.js';
-import {setupConversations} from '../atlas/conversations.js';
-import {setupDirections} from '../atlas/directions.mjs';
-import {setupExploration} from '../atlas/exploration.mjs';
-import {setupTracker} from '../tracker/tracker.mjs';
-import {openPartyMember} from '../party/party.mjs';
-import {setupReach} from '../party/formations.mjs';
 import {focusReference} from './anchor.js';
 import {guide} from './guide-root.js';
-import {isShelved,takeShelved} from './page-shelf.js';
+import {createShelf,hasPage,pathKey} from './page-shelf.js';
 import {setupPageTabs,showTab,selectedTab} from './page-tabs.js';
 
 const project=document.querySelector('[data-atlas-project]');
-const startTitle=document.title;
 const host=project.querySelector('[data-atlas-project-view]');
-const pages=new Map(Array.from(guide?.querySelectorAll('[data-page]')||[],node=>[node.dataset.page,node]));
-// Shelved articles (page-shelf.js) join the Guide, and this map, when first opened.
-const hasPage=key=>pages.has(key)||isShelved(key);
-function pageFor(key) {
-  if(!pages.has(key)&&isShelved(key)) pages.set(key,takeShelved(key));
-  return pages.get(key);
-}
 const lifetime=new AbortController();
+const pages=createShelf(lifetime.signal);
 setupTooltips(lifetime.signal);
 
 // Keep selections on return visits. Load the calculator only on its first visit.
@@ -44,28 +26,30 @@ const fusionHash=/^#fusion\/(personas|demons)\/([a-z0-9-]+)$/;
 function selectFusionEntry(){
   const entry=fusionHash.exec(location.hash);
   if(entry)fusion.selectEntry(entry[1],entry[2]);
+  else if(location.hash.startsWith('#fusion?'))fusion.restore(new URLSearchParams(location.hash.slice(8)));
 }
 function openFusion(page){
   const error=page.querySelector('[data-fusion-error]');
   const bench=page.querySelector('.fz-bench');
+  const tabs=page.querySelector('.fz-tabs');
   const controls=page.querySelector('.fusion-controls');
   error.hidden=true;
   page.setAttribute('aria-busy','true');
   fusionLoad=import('../fusion/fusion-view.mjs').then(({setupFusion})=>{
     if(lifetime.signal.aborted)return;
-    controls.hidden=bench.hidden=false;
-    fusion=setupFusion(page,lifetime.signal,tracker.observeSlot);
+    tabs.hidden=controls.hidden=bench.hidden=false;
+    fusion=setupFusion(page,lifetime.signal,progress.current.observeSlot);
     if(!page.hidden)selectFusionEntry();
   }).catch(reason=>{
     console.error(reason);
     fusionLoad=null;
-    controls.hidden=bench.hidden=true;
+    tabs.hidden=controls.hidden=bench.hidden=true;
     error.hidden=false;
     error.querySelector('button').onclick=()=>openFusion(page);
   }).finally(()=>page.removeAttribute('aria-busy'));
 }
 const events={signal:lifetime.signal};
-const conversations=setupConversations(host,lifetime.signal);
+let conversations,directions,exploration,atlas;
 let openStores,characters;
 // #casinos/ref and #casino-key/ref open a Judgment 1999 page at a section or a
 // Code Breaker machine, from a map pin or the Casino Games checklist.
@@ -73,13 +57,13 @@ let openStores,characters;
 // #negotiation/ref and #negotiation-key/ref open a Demon Negotiation page at a section, from a demon page.
 // #stats-key/ref opens a Stats and Growth page at a section, such as the points calculator.
 // #igor/ref opens Igor's Advice at one of his topics, from the page's own topic list.
-const referenceHash=/^#(skills|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
+const referenceHash=/^#(skills|formations|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
 // Profile URLs can open a specific tab, including a boss form or companion.
 // The page's own address shows its main tab.
 const tabHash=/^#((?:demons|personas|bosses)\/[^/]+|party(?=\/(?:formations|cards|inventory|personas)$))\/([^/]+)$/;
 // Only the full guide owns the bare URL. The standalone map starts at its chooser.
-const pageKey=()=>guide&&!location.hash?'guide':fusionHash.test(location.hash)?'fusion':
-  tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1);
+const pageKey=()=>guide&&!location.hash?pathKey(location)||'guide':fusionHash.test(location.hash)?'fusion':
+  tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1).replace(/^(skills|items-[a-z]+|demons|personas|fusion)\?.*$/,'$1');
 const starts=JSON.parse(document.getElementById('starts').textContent);
 // One sidebar state for every map world and the Guide (guide-view.js).
 const sidebar={width:'432px'};
@@ -100,53 +84,58 @@ function initialCamera(panel) {
   return {x:panel.x+panel.w/2-dock/(2*scale),y:panel.y+panel.h/2+topSpace/scale,scale};
 }
 
-const templates=project.querySelectorAll('template[data-atlas-map]');
-for(const template of templates) {
-  const id=template.dataset.atlasMap;
-  const {label,panel}=starts[id];
-  decorateSidebar(template,label,guide);
-  state.maps.set(id,{sidebar,camera:initialCamera(panel)});
+const dock=document.getElementById('reader-sidebar');
+const loadMap=createMapLoader({project,guide,starts,signal:lifetime.signal});
+function initializeMap(modules){
+  if(atlas)return;
+  const features=setupMapFeatures(modules,host,lifetime.signal,progress.current.observeSlot,!guide,routeEdited,
+    (map,area)=>mapController?.open({map,area}));
+  ({conversations,directions,exploration}=features);
+  for(const [id,{panel}] of Object.entries(starts)){
+    state.maps.set(id,{sidebar,camera:initialCamera(panel)});
+  }
+  atlas=modules.atlas;
 }
 
 // The map and the Guide take turns, as in the Kenzan guide. The Atlas project
 // is mounted only while a map or the map chooser shows, and the Guide's view
 // only while an article does. Each comes back from its saved state: the map
 // from the project state, and the Guide at the reader's place.
-const guideView=guide && createGuideView(document.getElementById('map-view'),templates[0],guide,sidebar,lifetime.signal);
-const tracker=setupTracker(guide,lifetime.signal,()=>{
+const guideView=guide && createGuideView(document.getElementById('map-view'),dock,guide,sidebar,lifetime.signal);
+let showEntry;
+const progress=createProgress({guide,layout:guideView?.layout,pages,signal:lifetime.signal,currentPin(){
   const shell=host.querySelector('.atlas-shell');
   return {shell,id:activeLinks.get(shell)?.place};
-},guideView && trackerShortcut(guideView.layout));
-if(guideView)setupPartyShortcut(guideView.layout,tracker.observeSlot,lifetime.signal);
-const showEntry=setupEntryStatus(tracker.observeSlot,lifetime.signal);
+}});
 const place=guideView && createReadingPlace(guide,lifetime.signal);
-const directions=setupDirections(host,lifetime.signal,()=>{
+function routeEdited(){
   // An edited route must not be replaced by the original walkthrough on return.
   const params=new URLSearchParams(location.hash.slice(1));
   if(!params.has('from')||!params.has('to'))return;
   lastMap='#map='+mapWorld();
   history.replaceState(history.state,'',lastMap);
   host.querySelector('.town').href=lastMap;
-});
+}
 let mapLifetime,mapController;
-const exploration=setupExploration(host,lifetime.signal,tracker.observeSlot,!guide,(map,area)=>{
-  mapController?.open({map,area});
-});
-const adapters=Object.fromEntries([...state.maps.keys()].map(id=>[id,{
-  ...tracker.adapter(id),travelRoutes:directions.adapter(id),areaShading:exploration.adapter(id)
+const adapters=()=>Object.fromEntries([...state.maps.keys()].map(id=>[id,{
+  ...progress.current.adapter(id),travelRoutes:directions.adapter(id),areaShading:exploration.adapter(id)
 }]));
 
-function mountMap() {
+function mountMap(incoming=location.hash) {
   unmountMap();
   mapLifetime=new AbortController();
   const signal=mapLifetime.signal;
-  mapController=mountAtlasProject(project,{signal,state,adapters,urlNavigation:true});
+  try{
+    mapController=atlas.mountAtlasProject(project,{signal,state,adapters:adapters(),urlNavigation:true});
+  }catch(error){unmountMap();throw error;}
+  queueMicrotask(()=>{if(!signal.aborted)conversations.readHash(incoming);});
   // Registered after the project's own listeners, so these run once Atlas has
   // routed the new address or handled the click.
   window.addEventListener('hashchange',mapRouted,{signal});
   project.addEventListener('click',projectClicked,{signal});
 }
 function unmountMap() {
+  conversations?.dismiss();
   mapLifetime?.abort();
   mapLifetime=undefined;
   mapController=undefined;
@@ -194,7 +183,10 @@ function rewriteLegacy() {
 // map first. A reader coming back to an entry finds the article as they left
 // it, unless `restore` is false: a link to the article on screen returns to its
 // top. Returns whether the reader's place was restored.
-function showArticle({focus=false,restore=true}={}) {
+function showArticle(tools,{focus=false,restore=true}={}) {
+  const tracker=progress.current;
+  const {setupCharacters,setupSkills,setupReach,setupDemons,setupBossIndex,setupBossParty,
+    setupTakeda,setupPersonas,setupStats,setupPersonaPage,setupDemonFusion,setupContactReplies}=tools;
   // Release modal focus before hiding an article or focusing another entry.
   characters?.dismiss();
   fusion?.dismiss();
@@ -204,12 +196,19 @@ function showArticle({focus=false,restore=true}={}) {
     unmountMap();
     guideView.show();
   }
-  const page=pageFor(pageKey());
-  for(const node of pages.values()) node.hidden=node!==page;
+  // Release the drawer before moving focus to the new article.
+  guideView.closeDrawer();
+  const page=pages.show(pageKey());
+  tracker?.visit(page);
+  if(tools.setupParty)tracker.bindParty(tools.setupParty);
+  if(tools.setupEntryStatus)showEntry??=tools.setupEntryStatus(tracker.observeSlot,lifetime.signal);
+  if(page.dataset.page==='formations'&&!page.dataset.reachReady){
+    setupReach(page,lifetime.signal);
+    page.dataset.reachReady='true';
+  }
   guideView.fitArtwork(page);
   showAddressedTab(page);
   const visit=place.enter(page);
-  const heading=page.querySelector('h1');
   if(page.dataset.page==='stores') openStores??=setupStores(page,lifetime.signal);
   if(page.dataset.page.startsWith('items-')) setupInventory(page,lifetime.signal);
   if(page.dataset.page==='characters') characters??=setupCharacters(page,lifetime.signal);
@@ -221,9 +220,11 @@ function showArticle({focus=false,restore=true}={}) {
       row.toggleAttribute('data-addressed',location.hash==='#statuses/'+row.dataset.section);
     }
   }
-  showEntry(page);
+  showEntry?.(page);
   if(page.dataset.page==='demons') setupDemons(page,lifetime.signal,tracker.observeSlot);
   if(page.dataset.page==='bosses') setupBossIndex(page,lifetime.signal);
+  if(page.querySelector('[data-boss-check]')) setupBossParty(page,tracker.observeSlot,lifetime.signal);
+  if(page.dataset.page==='bosses/takeda-strategy') setupTakeda(page,tracker.observeSlot,lifetime.signal);
   if(page.dataset.page==='personas') setupPersonas(page,lifetime.signal,tracker.observeSlot);
   if(page.dataset.page==='fusion'){
     // Back from a reference page should keep the pair and item the reader
@@ -256,10 +257,11 @@ function showArticle({focus=false,restore=true}={}) {
       focusReference(page,target,lifetime.signal);
     });
   }
+  restoreFilters(page,lifetime.signal);
   const restored=restore && place.restore(focus);
-  if(!restored) openReference(page,focus);
+  if(!restored) openReference(page,focus,tools);
   updateSidebar(guideView.layout,page.dataset.page,lastMap,arriving);
-  document.title=location.hash?heading.textContent+' · Shin Megami Tensei Persona':startTitle;
+  guide.dispatchEvent(new CustomEvent('article-shown',{detail:page}));
   return restored;
 }
 
@@ -284,7 +286,8 @@ function openTab(page,tab) {
 
 // A new visit to an article: start at its top, or at the entry its address
 // names, below the search field.
-function openReference(page,focus) {
+function openReference(page,focus,{openPartyMember,openSkill}) {
+  const tracker=progress.current;
   guide.scrollTop=0;
   if(location.hash==='#guide/optional'){
     focusReference(page,page.querySelector('[data-optional-index]'),lifetime.signal);
@@ -314,10 +317,15 @@ function openReference(page,focus) {
     if(target)focusReference(page,target,lifetime.signal);
     else page.querySelector('h1').focus({preventScroll:true});
   }
-  if(page.dataset.page==='skills'&&referenceHash.test(location.hash))openSkill(page,location.hash,lifetime.signal);
+  const path=location.hash.split('?')[0];
+  if(page.dataset.page==='formations'&&referenceHash.test(path)){
+    const topic=page.querySelector('#formation-'+CSS.escape(path.split('/')[1]));
+    focusReference(page,topic||page.querySelector('h1'),lifetime.signal);
+  }
+  if(page.dataset.page==='skills'&&referenceHash.test(path))openSkill(page,path,lifetime.signal);
   if(page.dataset.page==='stores') openStores(location.hash);
   if(page.dataset.page.startsWith('items-')&&referenceHash.test(location.hash)){
-    const id=location.hash.split('/')[1];
+    const id=path.split('/')[1];
     const item=Array.from(page.querySelectorAll('.inv-item')).find(el=>el.dataset.item===id);
     if(item){
       revealInventory(item);
@@ -354,7 +362,7 @@ function leaveGuide() {
   const hash=location.hash;
   const resume=hash===lastMap;
   if(resume) history.replaceState(history.state,'','#map='+mapWorld());
-  try { mountMap(); }
+  try { mountMap(hash); }
   finally { if(resume) history.replaceState(history.state,'',hash); }
   mapRouted();
   // Focus left with the Guide's view. Unless Atlas has placed it, give it to the map.
@@ -371,12 +379,21 @@ function showMapShell() {
   }
   const id=shell.dataset.world;
   lastMap=location.hash||'#map='+id;
+  const params=new URLSearchParams(lastMap.slice(1));
+  // The old post-Saurva walkthrough sent readers outside the west door and
+  // straight back in. Upgrade only that bookmark, leaving other west stops intact.
+  if(params.get('map')==='other'&&params.get('from')==='d12-04-room-133-16-31'&&
+     params.get('to')==='haunted-mansion'&&params.getAll('via').length===1&&params.get('via')==='black-market-west'){
+    params.set('via','black-market-north');
+    params.append('via','d0e-00-exit-28-10');
+    lastMap='#'+params;
+    history.replaceState(history.state,'',lastMap);
+  }
   updateSidebar(shell,undefined,lastMap);
   const planner=directions.render(shell);
-  const params=new URLSearchParams(lastMap.slice(1));
   exploration.render(shell,activeLinks.get(shell)??{area:params.get('area'),place:params.get('pin')});
   if(params.get('map')===id&&params.has('from')&&params.has('to')){
-    planner.follow(params.get('from'),params.get('to'),params.get('roads'),lastMap);
+    planner.follow(params.get('from'),params.get('to'),params.get('roads'),lastMap,params.getAll('via'));
   }
   document.title=starts[id].label+' · Shin Megami Tensei Persona';
 }
@@ -398,22 +415,38 @@ if(guide) {
       stepLink=event.target.closest('.side-links a,.walk-route');
   },events);
   listenSidebar(guideView.layout,lifetime.signal);
-  setupReach(pages.get('formations'),lifetime.signal);
   // A tab the reader picks takes the entry's address in place, so Back still
   // leaves the page and Back or Forward to the entry reopens the tab.
-  guide.addEventListener('page-tab',({target:page,detail:{key}})=>{
-    const hash='#'+page.dataset.page+(key?'/'+key:'');
-    if(page.hidden||location.hash===hash) return;
+  function readdress({target:page,detail:{key,query=''}}){
+    const hash='#'+page.dataset.page+(key?'/'+key:'')+query;
+    if(page.hidden||page.dataset.page!==pageKey()||location.hash===hash)return;
     history.replaceState(history.state,'',hash);
     place.readdressed();
-  },events);
-  // A link to the article on screen, such as its chapter link, returns to its top.
+  }
+  guide.addEventListener('page-tab',readdress,events);
+  guide.addEventListener('reader-address',readdress,events);
+  // Keep new tabs native. Intercept only same-guide visits, preserving old
+  // hash addresses for shared selections, filters, map pins and search.
   guideView.layout.addEventListener('click',event=>{
     const link=event.target.closest('a[href]');
-    if(!link||event.defaultPrevented||event.button||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
-    if(link.href!==location.href || !hasPage(pageKey())) return;
+    if(!link||link.target||link.hasAttribute('download')||event.defaultPrevented||event.button||
+       event.ctrlKey||event.metaKey||event.shiftKey||event.altKey)return;
+    const url=new URL(link.href);
+    if(url.origin!==location.origin||!pathKey(url))return;
+    if(url.hash){
+      if(url.hash===location.hash){
+        event.preventDefault();
+        navigate({focus:true,restore:false});
+      }else if(url.pathname!==location.pathname||url.search!==location.search){
+        event.preventDefault();
+        location.hash=url.hash;
+      }
+      return;
+    }
     event.preventDefault();
-    showArticle({focus:true,restore:false});
+    const again=url.href===location.href;
+    if(!again)history.pushState(null,'',url.href);
+    navigate({focus:true,restore:!again});
   },events);
   // The map's Guide links return to the last article read, at the reader's
   // position, in a new history entry. Before any article, they open the Guide.
@@ -422,22 +455,21 @@ if(guide) {
     if(!link||guideView.shown||event.defaultPrevented||event.button||
       event.ctrlKey||event.metaKey||event.shiftKey||event.altKey) return;
     const url=new URL(link.href);
-    if(url.hash!=='#guide'||url.origin+url.pathname+url.search!==location.origin+location.pathname+location.search) return;
-    if(!place.resume()) return;
+    if(url.hash!=='#guide'||url.origin!==location.origin)return;
+    if(!place.resume()){
+      if(url.pathname!==location.pathname){event.preventDefault();location.hash='#guide';}
+      return;
+    }
     event.preventDefault();
-    routing=true;
     stepLink=null;
-    showArticle({focus:true});
-    routing=false;
+    navigate({focus:true});
   },events);
-  // A jump between two entries of one article changes no address, so only
-  // popstate reports it. Show that entry's own place.
+  // Back and Forward between directories can change the fragment without
+  // emitting hashchange. A native same-path hash change routes below.
   window.addEventListener('popstate',()=>{
-    if(!guideView.shown || !place.moved()) return;
-    routing=true;
-    stepLink=null;
-    showArticle({focus:true});
-    routing=false;
+    if(location.pathname+location.search!==routedPath||place.moved()){
+      navigate({focus:true,fromMap:!!mapController});
+    }
   },events);
 }
 
@@ -459,29 +491,86 @@ function redirectShop() {
   location.replace('index.html'+location.hash);
   return true;
 }
+// A slow request may populate the shelf but only the latest visit may
+// change the document, focus, history, or map lifetime.
+let visit=0,routedPath;
+const status=document.getElementById('load-status');
+async function navigate(options={}){
+  const key=pageKey();
+  // Map shares and project-native anchors always use the host root.
+  if(guide&&!hasPage(key)&&pathKey(location)!=='guide'){
+    const root=new URL(document.baseURI);
+    root.search=location.search;
+    root.hash=location.hash;
+    history.replaceState(history.state,'',root);
+  }
+  routedPath=location.pathname+location.search;
+  const token=++visit,address=location.href;
+  const current=()=>token===visit&&!lifetime.signal.aborted&&location.href===address;
+  const article=hasPage(key);
+  status.hidden=true;
+  const timer=setTimeout(()=>{
+    if(!current())return;
+    status.textContent=article?'Loading page…':'Loading map…';
+    status.hidden=false;
+  },300);
+  try{
+    const work=article
+      ? [articleTools(key),Promise.resolve(pages.load(key)).then(page=>progress.prepare(page))]
+      : [loadMap(),progress.load()];
+    if(/^(personas|demons)\//.test(key))work.push(pages.load('personas'));
+    const [modules]=await Promise.all(work);
+    if(!current())return;
+    status.hidden=true;
+    routing=true;
+    guide?.dispatchEvent(new Event('reader-leave'));
+    if(article){
+      const restored=showArticle(modules,options);
+      const page=pages.get(key);
+      if(stepLink&&page.contains(stepLink)&&options.fromMap){
+        if(restored)stepLink.focus({preventScroll:true});
+        else focusReference(page,stepLink.closest('li')||stepLink,lifetime.signal,stepLink);
+      }
+      stepLink=null;
+    }else{
+      initializeMap(modules);
+      if(guideView?.shown)leaveGuide();
+      else{
+        guideView?.hide();
+        mountMap();
+        mapRouted();
+      }
+    }
+  }catch(error){
+    if(!current())return;
+    const retry=document.createElement('button');
+    retry.type='button';
+    // Browsers retain failed dynamic imports in the module map.
+    const reload=error.name==='ModuleLoadError';
+    retry.textContent=reload?'Reload':'Retry';
+    retry.onclick=()=>reload?location.reload():navigate(options);
+    status.replaceChildren(article?'Couldn’t open this page. ':'Couldn’t open the map. ',retry);
+    status.hidden=false;
+    if(options.focus)retry.focus({preventScroll:true});
+    console.warn('Guide navigation failed',error);
+  }finally{
+    clearTimeout(timer);
+    if(token===visit)routing=false;
+  }
+}
+
 // Registered before the project mounts, so this runs ahead of its listener.
 window.addEventListener('hashchange',event=>{
   rewriteLegacy();
   if(redirectShop()){event.stopImmediatePropagation();return;}
-  routing=true;
-  if(hasPage(pageKey())) {
+  if(hasPage(pageKey())||!mapController){
     event.stopImmediatePropagation();
-    const restored=showArticle({focus:true});
-    // Back from a map pin should return to the step that opened it.
-    const article=pageFor(pageKey());
-    if(stepLink&&article.contains(stepLink)&&new URL(event.oldURL).hash.startsWith('#map=')){
-      if(restored) stepLink.focus({preventScroll:true});
-      else focusReference(article,stepLink.closest('li')||stepLink,lifetime.signal,stepLink);
-    }
-    stepLink=null;
-    routing=false;
-    return;
+    navigate({focus:true,fromMap:new URL(event.oldURL).hash.startsWith('#map=')});
+  }else{
+    ++visit;
+    status.hidden=true;
+    routing=true;
   }
-  if(guideView?.shown) {
-    event.stopImmediatePropagation();
-    leaveGuide();
-  }
-  // Otherwise the mounted project routes it, and mapRouted follows.
 },events);
 
 // Keep area titles and return links away from the centre of the artwork.
@@ -490,15 +579,15 @@ host.addEventListener('atlas-selection-change',({target:shell,detail:{link}})=>{
   exploration.select(shell,link);
   const area=link?.area || (link?.location?.startsWith('area:') && link.location.slice(5));
   if(link?.place)queueMicrotask(()=>{
-    if(activeLinks.get(shell)===link){
-      tracker.decoratePin(shell,link.place);
+    if(shell.isConnected&&activeLinks.get(shell)===link){
+      progress.current.decoratePin(shell,link.place);
       directions.decoratePin(shell,link.place);
     }
   });
   shell.toggleAttribute('data-artwork',!!area);
   const entrances=area && starts[shell.dataset.world].returns[area];
   if(area) queueMicrotask(()=>{
-    if(activeLinks.get(shell)!==link) return;
+    if(!shell.isConnected||activeLinks.get(shell)!==link) return;
     const buttons=shell.querySelectorAll('#atlas-selection .detail-actions button');
     if(buttons.length===entrances?.length) buttons.forEach((b,i)=>b.textContent='Return to '+entrances[i]);
     conversations.attachRoster(shell,area);
@@ -514,11 +603,15 @@ project.addEventListener('click',e=>{
 },{...events,capture:true});
 
 host.addEventListener('atlas-selection-change',({detail})=>{
-  if(routing || detail.guided) return;
+  if(routing || detail.guided || detail.travelStep!==undefined) return;
   const shell=host.querySelector('.atlas-shell');
   if(!shell) return;
-  const hash='#'+atlasLinkParams(detail.link||{},new URLSearchParams({map:shell.dataset.world}));
-  if(location.hash!==hash) history.pushState(history.state,'',hash);
+  const hash='#'+atlas.atlasLinkParams(detail.link||{},new URLSearchParams({map:shell.dataset.world}));
+  if(location.hash!==hash){
+    ++visit;
+    status.hidden=true;
+    history.pushState(history.state,'',hash);
+  }
   lastMap=hash;
   shell.querySelector('.town').href=hash;
 },events);
@@ -526,6 +619,8 @@ host.addEventListener('atlas-selection-change',({detail})=>{
 function projectClicked(event) {
   const action=projectAction(event);
   if(!action) return;
+  ++visit;
+  status.hidden=true;
   // Atlas clears the hash for All maps. Keep its history entry and focus,
   // but use the chooser's own address so reload and Back can distinguish it.
   if(guide && action.hasAttribute('data-atlas-show-landing'))
@@ -533,20 +628,13 @@ function projectClicked(event) {
   const shell=host.querySelector('.atlas-shell');
   const restored=shell && activeLinks.get(shell);
   if(restored) {
-    const hash='#'+atlasLinkParams(restored,new URLSearchParams({map:shell.dataset.world}));
+    const hash='#'+atlas.atlasLinkParams(restored,new URLSearchParams({map:shell.dataset.world}));
     if(hash!==location.hash) history.replaceState(history.state,'',hash);
   }
   routing=false;
   showMapShell();
 }
-document.getElementById('guide-intro')?.remove();
-if(hasPage(pageKey())) showArticle({focus:true});
-else if(!redirectShop()) {
-  // Atlas clears its selection on startup. Keep the requested route in the URL.
-  routing=true;
-  mountMap();
-  mapRouted();
-}
+if(!redirectShop())navigate({focus:pageKey()!=='guide'||referenceHash.test(location.hash)});
 // One flight schedule for this document, independent of article and map navigation.
 // Comparison frames and the old interactive flight study supply their own.
 const flightStudy = new URLSearchParams(location.search).get('flight');

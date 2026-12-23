@@ -960,18 +960,24 @@ return (function personaIndex(base,contactSearch,fusionTools,recipeText){
   const rows=[];
   function add(group,key,text,context='',choices='',answers=[]){
     const prompt=fill(text);
-    const snippet=[prompt,fill(choices),context].filter(Boolean).join(' · ');
+    const parts=group==='opening'?[prompt,context,fill(choices)]:[prompt,fill(choices),context];
+    const snippet=parts.filter(Boolean).join(' · ');
     const spoken=[prompt,...answers].map(line=>fold(line)||line.normalize('NFKD'));
-    rows.push({group,key,prompt,snippet,match:fold(snippet),spoken});
+    // Kokkuri spells out individual letters. Accept ordinary words too.
+    let match=fold(snippet);
+    if(group==='opening'&&/\b[A-Z]-[A-Z]-[A-Z]/.test(prompt))match+=' '+fold(prompt.replaceAll('-',''));
+    rows.push({group,key,prompt,snippet,match,spoken});
   }
   for(const group of ['opening','contact']){
     for(const key of demon[group]){
-      const q=book.questions[key];
-      const context=q.moon||book.actions[q.source[0]]+' · '+moods[q.source[1]]+
-        (q.conditional?' · Repeated reaction only':'');
-      const choices=q.answers.map(([label,g,n,request])=>
+      const q=book.lines[key],start=book.starts[q.start];
+      const context=start
+        ?start.moon+' · Boosts '+start.moods.map(g=>moods[g]).join(' and ')
+        :book.actions[q.source[0]]+' · '+moods[q.source[1]]+(q.conditional?' · Repeated reaction only':'');
+      const answers=q.answers||[];
+      const choices=q.request?'Then a request':answers.map(([label,g,n,request])=>
         label+' '+outcome([g,n])+(request?' · Then a request':'')).join(' · ');
-      add(group,key,q.text,context,choices,q.answers.map(a=>fill(a[0])));
+      add(group,key,q.text,context,choices,answers.map(a=>fill(a[0])));
     }
   }
   demon.requests.forEach((key,i)=>{
@@ -999,12 +1005,18 @@ return (function personaIndex(base,contactSearch,fusionTools,recipeText){
       .find(([prefix])=>query.startsWith(prefix+' '));
     if(scope)query=query.slice(scope[0].length+1);
     const terms=query.split(' ');
+    // With an explicit boost or moon filter, reply effects must not
+    // substitute for a starting mood. A verbatim line still finds itself.
+    const boosts=terms.includes('boosts')||terms.includes('moon')
+      ?moods.flatMap((m,g)=>terms.includes(m.toLowerCase())?[g]:[]):[];
     const exact=[],phrase=[],partial=[];
     for(const row of rows){
       if(scope&&scope[1]!==row.group&&!(scope[1]==='requests'&&row.group==='leads'))continue;
       if(!terms.every(term=>row.match.includes(term)))continue;
       if(row.spoken.includes(query))exact.push(row);
       else if(row.spoken.some(line=>line.includes(query)))phrase.push(row);
+      else if(row.group==='opening'&&boosts.length&&
+        !boosts.every(g=>book.starts[book.lines[row.key].start].moods.includes(g)))continue;
       else partial.push(row);
     }
     const hits=exact.concat(phrase,partial);
@@ -1333,17 +1345,16 @@ function mountGuideSearch(root, signal, state) {
 // that article's heading, the section the result names comes into view with
 // its match marked and focused.
 import {revealStock} from '../reference/stores.js';
-import {peekShelved} from '../guide/page-shelf.js';
 import {revealTab} from '../guide/page-tabs.js';
 import {revealInventory} from '../reference/inventory.js';
 import {guide} from '../guide/guide-root.js';
 import {skillKey,skillPattern} from '../compendium/skill-links.mjs';
-import party from '../party/party-data.mjs';
+import skillNames from '../compendium/skill-names.mjs';
 
 // A search result is already a link. Preserve its destination and the bold
 // query marks, even when a mark covers only part of a name such as Panic Voice.
 function previewSearchSkills(list,signal){
-  const names=skillPattern(party.names.skills.filter(Boolean));
+  const names=skillPattern(skillNames);
   function annotate(field){
     if(field.querySelector('[data-skill-tip]'))return;
     const matches=[...field.textContent.matchAll(names)];
@@ -1739,12 +1750,8 @@ let guideView;
         landing = undefined;
         let key = hash.slice(1);
         try { key = decodeURIComponent(key); } catch {}
-        // A shelved page is still in its template here; app.js places that same node as it routes.
-        const article = [...guide.querySelectorAll('article[data-page]')].find(node => node.dataset.page === key) ?? peekShelved(key);
-        if (!article) return;
-        // app.js focuses the article heading once it has routed. The timer
-        // covers a route that ends without moving focus.
-        landing = {article, title, query: input.value, timer: setTimeout(land, 800)};
+        // A result may need a network visit. Wait for the reader to commit it.
+        landing = {key, title, query: input.value};
       },
     };
 
@@ -1754,10 +1761,12 @@ let guideView;
       const link = event.target.closest?.('[data-guide-search-results] a');
       if (link) chosen = link.querySelector('strong')?.textContent ?? '';
     }, {capture: true, signal});
-    // Runs once app.js's routing, which focuses the heading, has finished.
-    guide.addEventListener('focusin', event => {
-      if (landing && event.target === landing.article.querySelector('h1')) queueMicrotask(land);
-    }, {signal});
+    guide.addEventListener('article-shown',({detail:article})=>{
+      if(!landing)return;
+      if(landing.key!==article.dataset.page){landing=undefined;return;}
+      landing.article=article;
+      queueMicrotask(land);
+    },{signal});
     window.addEventListener('pagehide', event => { if (!event.persisted) lifetime.abort(); }, {signal});
     // Reserve room for the bar and focus ring when the browser reveals article
     // content (guide.css). The sticky controls themselves are already in view.
@@ -1770,12 +1779,16 @@ let guideView;
       }, {once: true});
     }
     // When a link stacks its name below a picture, native focus scrolling
-    // can show only the picture. Give the text priority if the link is taller
-    // than the usable space. Leave ordinary links and pointer clicks alone.
+    // can show only the picture. Prioritize its text for very tall links,
+    // and keep ordinary keyboard focus rings below the sticky bar.
     guide.addEventListener('focusin', ({target}) => {
       if (!target.matches('article a[href]:focus-visible')) return;
       const top = bar.getBoundingClientRect().bottom, bottom = guide.getBoundingClientRect().bottom;
-      if (target.getBoundingClientRect().height <= bottom - top) return;
+      const box = target.getBoundingClientRect();
+      if (box.height <= bottom - top) {
+        if (box.top < top) guide.scrollTop -= Math.ceil(top - box.top) + 8;
+        return;
+      }
       const range = document.createRange(), walker = document.createTreeWalker(target, NodeFilter.SHOW_TEXT);
       const lines = [];
       while (walker.nextNode()) {

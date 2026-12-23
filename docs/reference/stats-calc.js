@@ -145,7 +145,8 @@ export function chartMark(kind,v,range){
 // A chart's x value as its axis prints it, and the chances at one of its points as the slider
 // reads them out, such as "−32: 64.8% Chance to hit".
 export const chartX=(data,x)=>data.signed&&x>0?'+'+x:x<0?'−'+-x:String(x);
-const chartPercent=v=>v.toFixed(1).replace(/\.0$/,'')+'%';
+const chartFormat=new Intl.NumberFormat(undefined,{style:'percent',maximumFractionDigits:1});
+const chartPercent=v=>chartFormat.format(v/100);
 export const chartValueText=(data,i)=>chartX(data,data.x[i])+': '+data.series.map(s=>chartPercent(s.values[i])+' '+s.name).join(', ');
 
 // The mark's label sits in the top margin beside its dashed line: to the right while it fits
@@ -503,7 +504,7 @@ function setupViewer(page,signal){
     const button=event.target.closest('.stats-zoom')??event.target.closest('.stats-pic')?.querySelector('.stats-zoom');
     if(button)open(button);
   },{signal});
-  addEventListener('hashchange',()=>{if(dialog?.open)dialog.close();},{signal});
+  page.closest('#guide').addEventListener('reader-leave',()=>{if(dialog?.open)dialog.close();},{signal});
 }
 
 // A chart that follows a calculator (data-follows) marks that calculator's values on it. app.js
@@ -526,6 +527,7 @@ export function setupStats(page,signal){
     form.addEventListener('input',changedBy,{signal});
     form.addEventListener('change',changedBy,{signal});
     resetButton.addEventListener('click',()=>{
+      if(!confirm('Reset this calculator to the example? This will clear your saved values for this calculator.'))return;
       form.reset();
       for(const box of form.querySelectorAll('[data-kept]'))delete box.dataset.kept;
       refresh(form,null,chart);

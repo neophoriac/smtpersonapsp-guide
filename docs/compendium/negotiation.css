@@ -274,9 +274,29 @@
 }
 #guide .talk-pick :is(dt,dd) { font-weight:650; color:var(--m-eager); }
 #guide .talk-question p { margin:.55rem 0 0; font-size:.9375rem; }
+#guide .talk-opening h3 {
+  display:flex; flex-wrap:wrap; align-items:baseline; gap:.25rem 1rem;
+  justify-content:space-between; margin:0 0 .5rem;
+}
+#guide .talk-opening h3 > span + span { font-size:1rem; font-weight:400; color:var(--soft); }
+#guide .talk-opening > .talk-line + :is(.talk-line,.talk-alternatives) {
+  margin-top:.75rem; border-top:1px solid var(--hairline); padding-top:.75rem;
+}
+#guide .talk-alternatives h4 {
+  margin:0 0 .5rem; font:650 .9375rem/1.4 var(--body-font); color:var(--plum); text-wrap:balance;
+}
+#guide .talk-alternatives ul { margin:0; padding-inline-start:1.375em; list-style:disc; }
+#guide .talk-alternatives li { border:0; padding:0; }
+#guide .talk-alternatives li + li { margin-top:.5rem; }
+#guide .talk-line p { color:var(--ink); margin:0; font:inherit; }
+#guide .talk-line dl { margin-top:.5rem; }
 @container replies (width < 25rem) {
   #guide .talk-question { padding:.75rem; }
   #guide .talk-question dl > div { padding:.45rem .35rem; }
   #guide .talk-question dd { flex-basis:100%; }
   #guide .talk-question dt:has(span) + dd { padding-inline-start:1.5em; }
+}
+
+@media screen {
+  .talk-index li { content-visibility:auto; contain-intrinsic-block-size:auto 2.25rem; }
 }

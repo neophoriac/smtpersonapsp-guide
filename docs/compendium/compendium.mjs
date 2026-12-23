@@ -63,7 +63,7 @@ export function catalogProgress(page,demons){
   bar.className='catalog-progress';
   bar.hidden=true;
   const more=demons?'<a href="#party/cards">Cards in hand</a>':'<a href="#party/personas">Party and storage</a>';
-  bar.innerHTML='<div class="catalog-totals"></div><select aria-label="Filter by save progress"></select>'+more+
+  bar.innerHTML='<div class="catalog-totals"></div><select name="progress" autocomplete="off" aria-label="Filter by save progress"></select>'+more+
     (demons?'<p>The game records an encounter when you defeat a demon or get its spell card through contact. Cards still count after fusion, and some story events give you credit without an encounter.</p>':
       '<p>Owned includes your party and the Velvet Room. Earlier saves, leftover records and exclusive Rank 8 rewards can reveal past ownership, but some traces disappear.</p>');
   const stale=document.createElement('p');
@@ -103,8 +103,8 @@ export function catalogProgress(page,demons){
       return group.values[id-1]===!k.startsWith('-');
     },
     marks:id=>marks(groups,id),
-    start(draw,observeSlot,signal){
-      select.addEventListener('change',draw,{signal});
+    start(draw,observeSlot,signal,filter){
+      select.addEventListener('change',filter,{signal});
       observeSlot(({data})=>{update(data);draw();},signal);
     },
   };

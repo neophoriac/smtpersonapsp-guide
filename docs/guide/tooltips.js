@@ -187,6 +187,7 @@ export function setupTooltips(signal){
     // matching pointerout still cancels a preview if the link moves away.
     if(anchor||touch)hide();
   },events);
+  document.getElementById('guide')?.addEventListener('reader-leave',hide,{signal});
   for(const name of ['resize','blur','hashchange','pagehide'])window.addEventListener(name,hide,{signal});
   document.addEventListener('close',hide,events);
   window.visualViewport?.addEventListener('resize',hide,{signal});

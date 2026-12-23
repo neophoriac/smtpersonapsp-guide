@@ -12,7 +12,7 @@ export function setupInventory(page,signal){
   const groups=Array.from(page.querySelectorAll('.inv-section'),section=>({
     section,rows:Array.from(section.querySelectorAll('.inv-item'),row=>({
       row,users:row.dataset.users.split(' '),
-      text:fold(Array.from(row.querySelectorAll('h3, .inv-cell, dd'),part=>part.textContent).join(' ')),
+      text:fold(Array.from(row.querySelectorAll('.stock-item, .inv-cell, dd'),part=>part.textContent).join(' ')),
     }))
   }));
   const total=groups.reduce((n,g)=>n+g.rows.length,0);

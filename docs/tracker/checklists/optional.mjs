@@ -92,20 +92,21 @@ function connect(root,activity,session,signal){
 export function setupOptional(guide,session,data,signal){
   const rewards=new Map(data.rewards.map(r=>[r.id,r]));
   const updates=data.activities.map(activity=>{
-    const [chapter,tracker]=['data-page','data-side-list'].map(attr=>
-      connect(guide.querySelector('['+attr+'="'+activity.id+'"]'),activity,session,signal));
-    // Story pages can show some steps of an activity. They read the same
-    // state as its own page, which is where steps are marked.
-    const parts=Array.from(guide.querySelectorAll('[data-side-part="'+activity.id+'"]'),
-      root=>connect(root,activity,session,signal));
-    return (state,view,choices)=>{
+    const tracker=connect(guide.querySelector('[data-side-list="'+activity.id+'"]'),activity,session,signal);
+    const chapters=new WeakMap();
+    return (state,view,choices,chapter)=>{
       const progress=activityProgress(activity,state,rewards);
-      chapter(progress,!!state.data,choices);
-      for(const part of parts)part(progress,!!state.data,choices);
+      const selector='[data-page="'+activity.id+'"],[data-side-part="'+activity.id+'"]';
+      const roots=chapter?.matches(selector)?[chapter]:(chapter||guide).querySelectorAll(selector);
+      for(const root of roots){
+        if(!chapters.has(root))chapters.set(root,connect(root,activity,session,signal));
+        chapters.get(root)(progress,!!state.data,choices);
+      }
+      if(chapter)return;
       const current=view.activities.get(activity.id);
       const source=current?.source||state;
       tracker(current?.progress||progress,!!source.data,source.data===state.data?choices:storyChoices(source.data),source.history);
     };
   });
-  return (state,view,choices)=>{for(const update of updates)update(state,view,choices);};
+  return (state,view,choices,chapter)=>{for(const update of updates)update(state,view,choices,chapter);};
 }

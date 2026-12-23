@@ -28,14 +28,6 @@ export function drawReach(grid,cells,caption=''){
 export function setupReach(page,signal){
   const root=page?.querySelector('[data-reach]');
   if(!root)return;
-  // The guide uses the URL hash for pages. Keep these jumps within the article.
-  page.querySelector('.formation-jumps')?.addEventListener('click',event=>{
-    const id=event.target.closest('button')?.getAttribute('aria-controls');
-    const heading=id&&page.querySelector('#'+id);
-    if(!heading)return;
-    heading.focus({preventScroll:true});
-    heading.scrollIntoView({block:'start'});
-  },{signal});
   const patterns=JSON.parse(root.dataset.patterns);
   const weapon=root.querySelector('[name=weapon]');
   const row=root.querySelector('[name=row]');

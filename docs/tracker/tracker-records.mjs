@@ -37,13 +37,20 @@ export function setupRecords(panels,data){
     const tools=node('div',null,'record-tools');
     const search=node('input');
     search.type='search';
-    search.placeholder='Search '+listNames[id].toLowerCase();
-    search.setAttribute('aria-label',search.placeholder);
+    search.name=id+'-search';
+    search.autocomplete='off';
+    search.setAttribute('aria-label','Search '+listNames[id].toLowerCase());
+    const examples={boxes:'Hospital',traps:'Hospital',rewards:'Medicine',optional:'Reiji',bosses:'Takeda',
+      shards:'Shard 2',towers:'Hypnos',spellCards:'Jack Frost',movies:'01',routes:'SEBEC'};
+    search.placeholder='e.g. '+examples[id]+'…';
     const filter=node('button','Remaining','board-action');
     filter.type='button';filter.dataset.pending='';
     tools.append(search,filter);
     panel.prepend(waiting,tools);
-    panel.append(node('p',w.empty,'record-empty'));
+    const feedback=node('p',null,'record-empty');
+    feedback.setAttribute('role','status');
+    feedback.dataset.empty=w.empty;
+    panel.append(feedback);
   }
   return view=>{
     for(const list of view.lists){
@@ -98,5 +105,8 @@ export function filterRecords(panel,pending,reference){
   }
   const trap=panel.querySelector('[data-scripted-trap]');
   if(trap)trap.hidden=!trap.querySelector('.reward-row:not([hidden])');
-  panel.querySelector('.record-empty').hidden=!!matches||!rows.length;
+  const feedback=panel.querySelector('.record-empty');
+  const empty=!matches&&rows.length;
+  feedback.classList.toggle('sr-only',!empty);
+  feedback.textContent=empty?feedback.dataset.empty:term?matches+(matches===1?' match':' matches'):'';
 }

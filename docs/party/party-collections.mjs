@@ -1,3 +1,4 @@
+import {setArtwork} from '../guide/art-size.mjs';
 // Current possessions come from a single numbered save. The tracker owns the save.
 import party from './party-data.mjs';
 import {node,link} from '../tracker/tracker-dom.mjs';
@@ -19,7 +20,7 @@ function refresh(){
 }
 function art(src){
   const img=node('img');
-  img.alt='';img.loading='lazy';img.src='assets/'+src;
+  img.alt='';img.loading='lazy';setArtwork(img,'assets/'+src);
   return img;
 }
 function hand(root,save){
@@ -111,12 +112,16 @@ function inventoryRow(id,count,wearers,cast){
 }
 function inventory(root,cast){
   const controls=node('div',null,'bag-controls'),search=node('input'),group=node('select');
-  search.type='search';search.placeholder='Find an item';search.setAttribute('aria-label',search.placeholder);
+  search.type='search';search.name='bag';search.autocomplete='off';
+  search.placeholder='e.g. Medicine…';search.setAttribute('aria-label','Find an item');
+  group.name='category';group.autocomplete='off';
   group.setAttribute('aria-label','Item category');
   group.add(new Option('All categories',''));
   for(const [name] of party.categories)group.add(new Option(name,name));
   const balance=node('div',null,'bag-balance'),results=node('div',null,'bag-results');
-  controls.append(search,group);
+  const status=node('span',null,'sr-only');
+  status.setAttribute('role','status');
+  controls.append(search,group,status);
   let current;
   function showItems(){
     const save=current;
@@ -136,6 +141,8 @@ function inventory(root,cast){
       if(list.childElementCount)sections.append(heading(title,list.childElementCount),list);
     }
     if(!sections.childElementCount)sections.append(node('p',query||group.value?'No items match these filters.':'Your inventory is empty.','party-note'));
+    const count=sections.querySelectorAll('.bag-row').length;
+    status.textContent=count?count+(count===1?' item':' items'):sections.textContent;
     results.replaceChildren(sections);
   }
   search.addEventListener('input',showItems);

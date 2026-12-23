@@ -1,3 +1,5 @@
+import {address} from '../guide/reader-address.js';
+import {setArtwork} from '../guide/art-size.mjs';
 // The Party page. It draws the members of the tracker's slot save into the page's
 // [data-party-roster]: one tab per member, and a character sheet for the selected
 // one. It reads the session and never writes it.
@@ -178,7 +180,7 @@ function tabs(members,cast,saved,select){
     b.type='button';b.id='party-tab-'+m.id;b.dataset.member=m.id;
     b.setAttribute('role','tab');b.setAttribute('aria-controls','party-panel');
     b.setAttribute('aria-label',name+', '+level);
-    img.src=cast[m.id].image;img.alt='';
+    setArtwork(img,cast[m.id].image);img.alt='';
     // Narrow tabs swap the full name for the short name the game shows.
     const strong=node('strong');
     strong.append(node('span',name,'party-tab-full'),node('span',m.name||cast[m.id].name.split(' ')[0],'party-tab-short'));
@@ -234,19 +236,21 @@ export function setupParty(guide,cast){
     panel.id='party-panel';
     panel.setAttribute('role','tabpanel');
     const {list,buttons}=tabs(members,cast,saved,select);
-    function select(i){
+    function select(i,announce=true){
       buttons.forEach((b,j)=>{
         b.setAttribute('aria-selected',String(i===j));
         b.tabIndex=i===j?0:-1;
       });
       const m=members[i];
       current=m.id;
+      if(announce)address(page,String(m.id));
       panel.dataset.member=m.id;
       panel.setAttribute('aria-labelledby',buttons[i].id);
       panel.replaceChildren(...sheet(m,cast,saved));
     }
     roster.replaceChildren(list,panel);
     // A newer read keeps the member already on screen when they are still in the party.
-    select(Math.max(0,members.findIndex(m=>m.id===current)));
+    const linked=/^#party\/(\d+)$/.exec(location.hash);
+    select(Math.max(0,members.findIndex(m=>m.id===(linked?Number(linked[1]):current))),false);
   };
 }

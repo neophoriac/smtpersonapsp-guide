@@ -12,7 +12,6 @@ import {setupReview} from './tracker-review.mjs';
 import {boxKey,marked} from './checklists/collection-state.mjs';
 import {createMapProgress} from '../atlas/map-progress.mjs';
 import {renderCollection,rememberCollectionFocus} from './checklists/collection-controls.mjs';
-import {setupParty} from '../party/party.mjs';
 
 const {w,points,members,milestones,locations,objects,pinBits,towers,shards}=data;
 function clock(seconds){
@@ -154,9 +153,11 @@ function drawChoices(page,guide,choices){
     else dd.textContent=value||'';
   }
   const quiz=guide.querySelector('[data-saved-quiz]');
-  quiz.hidden=!choices.quiz;
-  drawQuiz(quiz,choices.quiz);
-  if(choices.quiz)quiz.prepend(node('strong','Quiz result in your save'));
+  if(quiz){
+    quiz.hidden=!choices.quiz;
+    drawQuiz(quiz,choices.quiz);
+    if(choices.quiz)quiz.prepend(node('strong','Quiz result in your save'));
+  }
   for(const el of guide.querySelectorAll('[data-saved-alaya]')){
     el.hidden=!choices.alaya;
     el.textContent=choices.alaya?'Saved score · '+choices.alaya:'';
@@ -220,7 +221,7 @@ function panelEvents(control,chip,panel,select,signal){
   control.addEventListener('focusout',e=>{if(e.relatedTarget&&!control.contains(e.relatedTarget))show(false);},{signal});
   document.addEventListener('pointerdown',e=>{if(!control.contains(e.target))show(false);},{signal,capture:true});
   panel.addEventListener('click',e=>{if(e.target.closest('a'))show(false);},{signal});
-  window.addEventListener('hashchange',()=>show(false),{signal});
+  control.closest('#guide').addEventListener('reader-leave',()=>show(false),{signal});
   return show;
 }
 
@@ -230,18 +231,27 @@ export function setupTracker(guide,signal,currentPin,onProgress){
   const session=createSaveSession(points,signal,draw,data.rewards,()=>board?.both);
   // Subscribers see the active numbered slot only, including same-tab imports.
   const slotListeners=new Set();
-  function observeSlot(listener,until){
+  function observeSlot(listener,until,{includeBusy=false}={}){
     if(until.aborted)return;
-    const {data,slot}=session.snapshot();
-    listener({data,slot});
-    slotListeners.add(listener);
-    until.addEventListener('abort',()=>slotListeners.delete(listener),{once:true});
+    const notify=({data,slot,busy,inputIssue},changed)=>{
+      if(includeBusy)listener({data,slot,busy,failed:inputIssue?.kind==='file'});
+      else if(changed)listener({data,slot});
+    };
+    notify(session.snapshot(),true);
+    slotListeners.add(notify);
+    until.addEventListener('abort',()=>slotListeners.delete(notify),{once:true});
   }
   const progress=createMapProgress(data,session);
   const drawRewards=page&&setupRewards(page,session,signal);
   const drawReview=page&&setupReview(guide,page,session,w,signal);
   const drawOptional=page&&setupOptional(guide,session,data,signal);
-  const drawParty=setupParty(guide,members);
+  let showStory,partyReady=false;
+  function bindParty(setupParty){
+    if(partyReady)return;
+    const drawParty=setupParty(guide,members);
+    observeSlot(drawParty,signal);
+    partyReady=true;
+  }
   const board=page&&setupBoard(page,data,signal,()=>{
     draw(session.snapshot(),'layout');
     session.rescanFolder();
@@ -272,8 +282,9 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     target.append(badge);
   }
   function draw(state,reason){
-    if(previous?.data!==state.data||previous?.slot!==state.slot){
-      for(const listener of slotListeners)listener({data:state.data,slot:state.slot});
+    const slotChanged=previous?.data!==state.data||previous?.slot!==state.slot;
+    if(slotChanged||previous?.busy!==state.busy||previous?.inputIssue!==state.inputIssue){
+      for(const notify of slotListeners)notify(state,slotChanged);
     }
     if(reason==='sync'){
       if(page)drawSyncTimes(page,state);
@@ -301,7 +312,6 @@ export function setupTracker(guide,signal,currentPin,onProgress){
       }
       drawReview?.(view);
     }
-    if(changed)drawParty?.(state);
     if(!page){previous=state;return;}
     const selectFocus=guide.querySelector(':is([data-save-action],[data-system-action]):focus');
     drawSources(guide,page,state,view.scope);
@@ -326,20 +336,13 @@ export function setupTracker(guide,signal,currentPin,onProgress){
   }
   if(page){
     buildChoices(page,select);
-    const search=guide.querySelector('#guide-search-input');
-    const placeholder=search.placeholder;
-    const sizing=new ResizeObserver(([entry])=>{
-      search.placeholder=entry.contentRect.width<248?w.shortSearch:placeholder;
-    });
-    sizing.observe(search);
-    signal.addEventListener('abort',()=>sizing.disconnect(),{once:true});
     connections=bindSources(guide,page,session,signal);
-    const toggle=panelEvents(guide.querySelector('[data-story-control]'),guide.querySelector('.story-chip'),guide.querySelector('#story-panel'),select,signal);
+    showStory=panelEvents(guide.querySelector('[data-story-control]'),guide.querySelector('.story-chip'),guide.querySelector('#story-panel'),select,signal);
     guide.addEventListener('click',event=>{
       const button=event.target.closest('button');
       if(!button)return;
       if(button.dataset.point)session.select(button.dataset.point);
-      if(button.dataset.saveAction==='select')toggle(true,true);
+      if(button.dataset.saveAction==='select')showStory(true,true);
       if(button.dataset.saveAction==='saved')session.select(null);
     },{signal});
     select.addEventListener('change',()=>session.select(select.value),{signal});
@@ -349,5 +352,11 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     }
     session.start().then(connections.reconnectOnOpen);
   }
-  return {observeSlot,decoratePin,adapter:progress.adapter,showOptional:board?.showOptional,showBoss:board?.showBoss,showList:board?.showList};
+  function visit(article){
+    if(!page||article===page||!view||!article.querySelector('[data-saved-quiz],[data-saved-alaya],[data-side-step]'))return;
+    const state=session.snapshot(),choices=storyChoices(state.data);
+    drawOptional(state,view,choices,article);
+    drawChoices(page,guide,choices);
+  }
+  return {visit,showStory,bindParty,observeSlot,decoratePin,adapter:progress.adapter,showOptional:board?.showOptional,showBoss:board?.showBoss,showList:board?.showList};
 }

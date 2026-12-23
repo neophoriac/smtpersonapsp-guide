@@ -1,3 +1,4 @@
+import {setArtwork} from '../guide/art-size.mjs';
 import {focusReference} from '../guide/anchor.js';
 
 // Images are grouped within a single character or the room sheet collection.
@@ -12,7 +13,7 @@ function bindGallery(page,signal){
   function show(next){
     index=(next+slides.length)%slides.length;
     const slide=slides[index];
-    picture.src=slide.dataset.picture;
+    setArtwork(picture,slide.dataset.picture);
     picture.classList.toggle('pixel-art',slide.hasAttribute('data-pixels'));
     caption.textContent=slide.dataset.label;
     counter.textContent=slides.length>1?(index+1)+' / '+slides.length:'';

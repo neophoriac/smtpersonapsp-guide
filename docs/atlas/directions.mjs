@@ -1,3 +1,5 @@
+import {directionSteps,correspondingStep} from './direction-steps.mjs';
+import {directionCard,stepPins} from './direction-card.mjs';
 import {directions} from './directions-path.mjs';
 import {skillMention} from '../compendium/skill-links.mjs';
 
@@ -5,24 +7,38 @@ const fold=s=>s.toLowerCase().replace(/['’.-]/g,'').trim();
 const fields=['from','to'];
 const damageText=n=>n===1?'1 damage tile':n+' damage tiles';
 const stepsText=n=>n==null?'':n===1?'1 step':n+' steps';
-const routeName=shortest=>shortest?'Shortest':'Safer';
-const routeLabel=(shortest,walk)=>[routeName(shortest),stepsText(walk.steps),damageText(walk.damage)].filter(Boolean).join(' · ');
+function routeChoice(main,walk){
+  const side=walk.turns.some(t=>t.move==='left'),back=walk.turns.some(t=>t.move==='back');
+  const moves=side&&back?'Side and back steps':side?'Sidesteps':back?'Backward steps':'';
+  const steps=stepsText(walk.steps);
+  if(!main.alternative)return {detail:moves?[steps,moves].filter(Boolean).join(' · '):''};
+  const shortcut=main.alternative.special&&main.damage===main.alternative.damage;
+  const name=shortcut?(walk===main?'Forward':'Shortcut'):(walk===main?'Safer':'Shortest');
+  const detail=[moves,(!shortcut||main.damage)&&damageText(walk.damage)].filter(Boolean).join(' · ');
+  return {name,steps,detail,label:[name,steps,detail].filter(Boolean).join(' · ')};
+}
 
 function createPlan(world,signal){
   const listeners=new Set();
-  const plan={from:'',to:'',phase:'',open:false,main:{routes:[]},shortest:false,world,
+  const plan={from:'',to:'',via:[],phase:'',main:{routes:[]},shortest:false,world,
     get result(){return this.shortest?this.main.alternative:this.main;},
     get other(){return this.shortest?this.main:this.main.alternative;}
   };
   plan.adapter={
     highContrast:true,
+    get destinationHighlight(){
+      const last=plan.result.legs?.at(-1);
+      return {color:'#ffe3a5',raised:!!last&&!!plan.graph.variants[last.endNode]};
+    },
     outlineColor:'#6034a1',
+    chevrons:Object.freeze({color:'#422074',outlineColor:'#d7baff'}),
     // At overview scale a row of adjacent damage pins can obscure a whole branch.
     comparisonReveal:Object.freeze({from:1.85,to:3}),
-    obstacles:shell=>shell.querySelectorAll('.dir-quick:not([hidden])'),
+    overviewReveal:Object.freeze({from:1.05,to:1.55}),
+    obstacles:shell=>shell.querySelectorAll('.dir-resume:not([hidden])'),
     current:()=>plan.result.routes,
     alternative:()=>plan.other?.routes,
-    alternativeLabel:()=>plan.other&&routeLabel(!plan.shortest,plan.other),
+    alternativeLabel:()=>plan.other&&routeChoice(plan.main,plan.other).label,
     subscribe(fn,view){
       listeners.add(fn);
       view.addEventListener('abort',()=>listeners.delete(fn),{once:true});
@@ -40,100 +56,86 @@ function createPlan(world,signal){
       }).catch(()=>{plan.pending=null;});
     return plan.pending;
   };
-  plan.show=(index=plan.leg,preview=false)=>{
+  const publish=command=>{for(const fn of listeners)fn(command);};
+  function itinerary(){
     if(!plan.result.routes.length)return;
-    const {legs}=plan.result;
-    plan.leg=index;
-    const locations=parts=>parts.flatMap(({area,points})=>points.map(([x,y])=>({area,x,y})));
-    const other=plan.other?.legs||[];
-    const both=[...legs,...other];
-    // A walk can visit the same floor twice, with a different corridor on each visit.
-    let focus=both;
-    if(index>=0){
-      const {area}=legs[index];
-      const parallel=other[index]?.area===area?[other[index]]:other.filter(l=>l.area===area);
-      focus=[legs[index],...parallel];
-    }
-    const fit=locations(focus);
-    const overview=preview&&index>=0?locations(both):undefined;
-    for(const fn of listeners)fn({fit,overview});
+    const name=plan.places.get(plan.to).name;
+    return {name,usePlacePins:true,pins:stepPins,pinLabels:{ring:'#8a5cdb',rim:'#c6a3ff'},
+      steps:directionSteps(plan.graph,plan.result,name,plan.actions)};
+  }
+  plan.full=()=>[...plan.result.legs,...(plan.other?.legs||[])]
+    .flatMap(({area,points})=>points.map(([x,y])=>({area,x,y})));
+  plan.edit=()=>publish({planner:'Directions'});
+  plan.show=(step=0,preview=false)=>{
+    if(!plan.instructions)return plan.edit();
+    const overview=preview&&plan.result.firstLeg>=0?plan.full():undefined;
+    publish({instructions:plan.instructions,step,overview});
   };
-  plan.choose=shortest=>{
+  plan.jump=step=>publish({step});
+  plan.overview=()=>publish({fit:plan.full()});
+  plan.choose=(shortest,previous)=>{
     if(!plan.other||plan.shortest===shortest)return;
-    const area=plan.result.legs[plan.leg]?.area;
     plan.shortest=shortest;
-    if(area&&plan.result.legs[plan.leg]?.area!==area){
-      plan.leg=plan.result.legs.findIndex(l=>l.area===area);
-    }
-    for(const fn of listeners)fn();
+    plan.instructions=itinerary();
+    plan.show(correspondingStep(previous,plan.instructions.steps));
   };
-  plan.calculate=(shortest=false)=>{
-    const {graph,from,to,phase}=plan;
-    let result=directions(graph,from,to,phase);
+  plan.calculate=(shortest=false,actions)=>{
+    // Only a walkthrough link supplies objectives. Editing or reversing the
+    // trip clears them, but comparing paths keeps the same objectives.
+    plan.actions=actions;
+    const {graph,from,to,phase,via}=plan;
+    let result=directions(graph,from,to,phase,via);
     if(!phase&&world==='mikage'&&from&&to&&!result.legs.length){
-      const later=directions(graph,from,to,'modified');
+      const later=directions(graph,from,to,'modified',via);
       if(later.legs.length){result=later;result.later=true;}
     }
     plan.main=result;
-    plan.shortest=shortest&&!!result.alternative;
-    plan.leg=plan.result.firstLeg??-1;
-    for(const fn of listeners)fn();
+    plan.shortest=shortest&&!!result.alternative&&!result.alternative.special;
+    plan.instructions=itinerary();
+  };
+  plan.reset=()=>{
+    plan.from=plan.to=plan.phase='';
+    plan.via=[];
+    plan.calculate();
+    publish({clearInstructions:true});
   };
   return plan;
 }
 
 function panel(shell,plan,onEdit){
-  const box=document.createElement('details');
+  const launcher=document.createElement('button');
+  launcher.type='button';
+  launcher.className='dir-launch';
+  launcher.setAttribute('data-atlas-keep-selection','');
+  launcher.setAttribute('aria-controls','atlas-selection');
+  launcher.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Directions';
+  const box=document.createElement('div');
   box.className='directions';
-  box.setAttribute('data-atlas-keep-selection','');
-  box.innerHTML='<summary><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="5" cy="18" r="2.5"/><path d="M8 18h9a3 3 0 0 0 0-6H7a3 3 0 0 1 0-6h13m-4-4 4 4-4 4"/></svg>Directions <span></span></summary>'+
-    '<div class="dir-body"><div class="dir-fields">'+fields.map((field,i)=>
+  box.innerHTML='<div class="dir-fields">'+fields.map((field,i)=>
       '<div class="dir-row"><label for="dir-'+field+'">'+(i?'To':'From')+'</label>'+
-      '<div class="dir-input"><input id="dir-'+field+'" autocomplete="off" type="search" data-end="'+field+'" placeholder="'+(i?'Destination':'Starting point')+'">'+
+      '<div class="dir-input"><input id="dir-'+field+'" autocomplete="off" type="search" name="'+field+'" data-end="'+field+'" placeholder="'+(i?'e.g. Mikage Hospital…':'e.g. St. Hermelin High…')+'">'+
       '<button class="dir-remove" type="button" aria-label="Clear '+(i?'destination':'starting point')+'" data-tip="Clear '+(i?'destination':'starting point')+'">'+
       '<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8"><path d="M4 4l8 8m0-8-8 8"/></svg></button></div></div>').join('')+
     '<button type="button" class="dir-swap" data-tip="Swap start and destination" aria-label="Swap start and destination"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M7 21V4m-5 5 5-5 5 5m5-6v17m-5-5 5 5 5-5"/></svg></button></div>'+
     '<div class="dir-results" hidden></div>'+
-    '<div class="dir-choices" role="group" aria-label="Compare routes" hidden>'+
-      [false,true].map(shortest=>'<button type="button"><strong>'+routeName(shortest)+'</strong><span></span><small></small></button>').join('')+
-    '</div><div class="dir-status" role="status"></div>'+
+    '<div class="dir-status" role="status"></div>'+
     '<div class="dir-tools"><label hidden>Roads <select aria-label="Mikage roads"><option value="">Automatic</option><option value="normal">Opening</option><option value="modified">After hospital</option></select></label>'+
-    '<button type="button" class="dir-show" hidden>Show on map</button>'+
-    '<button type="button" class="dir-all" hidden>Full route</button>'+
-    '<button type="button" class="dir-clear">Clear</button></div></div>';
-  box.open=plan.open;
+    '<button type="button" class="dir-show" disabled hidden>Show on map</button>'+
+    '<button type="button" class="dir-clear">Clear</button></div>';
   const results=box.querySelector('.dir-results'),status=box.querySelector('.dir-status');
   const inputs=[...box.querySelectorAll('input')],swap=box.querySelector('.dir-swap');
   const clear=box.querySelector('.dir-clear'),phase=box.querySelector('select');
-  const summary=box.querySelector('summary span');
   const show=box.querySelector('.dir-show');
-  const all=box.querySelector('.dir-all');
-  const choices=box.querySelector('.dir-choices');
+  const card=directionCard(shell,plan,routeChoice,box,choose);
   function choose(shortest){
-    if(!plan.other||plan.shortest===shortest)return;
     close();
-    plan.choose(shortest);
+    card.choose(shortest);
     draw();
   }
-  const quick=choices.cloneNode(true);
-  quick.classList.add('dir-quick');
-  quick.setAttribute('data-atlas-keep-selection','');
-  for(const group of [choices,quick]){
-    group.firstElementChild.onclick=()=>choose(false);
-    group.lastElementChild.onclick=()=>choose(true);
-  }
-  function markLeg(){
-    status.querySelectorAll('.dir-legs a').forEach((a,i)=>{
-      if(i===plan.leg)a.setAttribute('aria-current','step');
-      else a.removeAttribute('aria-current');
-    });
-    all.hidden=show.hidden||plan.result.legs.length<2||plan.leg<0;
-  }
-  show.onclick=()=>plan.show();
-  all.onclick=()=>{
-    plan.show(-1);
-    if(document.activeElement===all)show.focus({preventScroll:true});
-    markLeg();
+  show.onclick=()=>{
+    close();
+    card.resume();
+    if(document.activeElement===show)card.focusStep();
   };
   function close(){results.hidden=true;results.replaceChildren();}
   function note(...parts){
@@ -161,48 +163,17 @@ function panel(shell,plan,onEdit){
     const mayUseRoads=endpoints&&(result.street||!result.legs.length);
     phase.parentElement.hidden=world!=='mikage'||(!plan.phase&&!mayUseRoads);
     phase.value=plan.phase;
-    summary.textContent=to?places.get(to).name:from?'Choose destination':'';
-    for(const group of [choices,quick]){
-      group.hidden=!plan.other;
-      if(!plan.other)continue;
-      for(const [i,button] of [...group.children].entries()){
-        const walk=i?plan.main.alternative:plan.main;
-        button.setAttribute('aria-pressed',String(walk===result));
-        button.setAttribute('aria-label',routeLabel(!!i,walk));
-        button.querySelector('span').textContent=stepsText(walk.steps);
-        button.querySelector('small').textContent=damageText(walk.damage);
-      }
-    }
     status.replaceChildren();
-    all.hidden=true;
+    card.update();
     if(!places){note('Loading places…');return;}
     const actions=shell.querySelector('.dir-pin');
     if(actions)showPinState(actions,plan);
     if(!complete){
-      note(from?'Choose a destination.':to?'Choose a starting point.':'Search this map or choose From or To on a pin.');
+      note(from?'Choose a destination.':to?'Choose a starting point.':'Search by name or select a pin on the map.');
       return;
     }
     if(result.message)note(result.message);
     if(result.legs.length){
-      const trail=document.createElement('div');
-      trail.className='dir-legs';
-      for(const [index,{area}] of result.legs.entries()){
-        const a=document.createElement('a');
-        a.href='#map='+world+'&area='+encodeURIComponent(area);
-        a.textContent=plan.graph.areas[area][0];
-        if(result.routes.length){
-          a.dataset.tip='Show '+a.textContent+' on the route';
-          a.onclick=e=>{
-            if(e.ctrlKey||e.metaKey||e.shiftKey||e.altKey||e.button)return;
-            e.preventDefault();
-            plan.show(index);
-            markLeg();
-          };
-        }
-        trail.append(a);
-      }
-      status.append(trail);
-      markLeg();
       if(result.street&&world==='mikage'&&!plan.phase)note(plan.main.later?'Using roads after the hospital.':'Using opening roads.');
       if(result.damage){
         note((plan.other?'':'This route crosses '+damageText(result.damage)+'. ')+'Use ',skillMention('Liftoma'),' or a Core Shield to protect your party.');
@@ -214,9 +185,10 @@ function panel(shell,plan,onEdit){
   function change(field,id){
     onEdit();
     close();
+    if(field!=='phase')plan.via=[];
     plan[field]=id;
     plan.calculate();draw();
-    if(field==='phase'||id)plan.show(plan.leg,true);
+    plan.show(0,true);
   }
   function suggest(input){
     const text=fold(input.value);
@@ -235,7 +207,9 @@ function panel(shell,plan,onEdit){
       b.addEventListener('click',()=>{
         change(input.dataset.end,p.id);
         const next=inputs.find(el=>!el.value);
-        (next||(show.hidden?swap:show)).focus({preventScroll:true});
+        if(next)next.focus({preventScroll:true});
+        else if(plan.instructions)card.focusStep();
+        else swap.focus({preventScroll:true});
       });
       results.append(b);
     }
@@ -259,17 +233,19 @@ function panel(shell,plan,onEdit){
   }
   // A press moves focus before the click. Collapsing the results then would
   // move the toolbar out from under the pointer. Tab still closes them on blur.
-  let pointerOutside=false;
+  let pointerPending=false;
   shell.addEventListener('pointerdown',e=>{
-    pointerOutside=!results.hidden&&!box.contains(e.target);
+    // WebKit can put focus on the sheet body before it dispatches the
+    // suggestion's click. Keep that button mounted through the whole press.
+    pointerPending=!results.hidden&&(!box.contains(e.target)||results.contains(e.target));
   },true);
-  shell.addEventListener('pointercancel',()=>{pointerOutside=false;},true);
+  shell.addEventListener('pointercancel',()=>{pointerPending=false;},true);
   shell.addEventListener('click',e=>{
-    pointerOutside=false;
+    pointerPending=false;
     if(!results.hidden&&!box.contains(e.target))close();
   },true);
   box.addEventListener('keydown',e=>{
-    pointerOutside=false;
+    pointerPending=false;
     if(results.hidden)return;
     const button=e.target.closest('button');
     if(e.key==='Escape'){close();inputs.find(i=>i.value&&!plan[i.dataset.end])?.focus();}
@@ -280,51 +256,74 @@ function panel(shell,plan,onEdit){
     e.preventDefault();e.stopPropagation();
   });
   box.addEventListener('focusout',e=>{
-    if(results.hidden||pointerOutside||!e.relatedTarget||results.contains(e.relatedTarget))return;
+    if(results.hidden||pointerPending||!e.relatedTarget||results.contains(e.relatedTarget))return;
     if(!box.contains(e.relatedTarget)||e.relatedTarget.matches('input'))close();
   });
   swap.onclick=()=>{
     onEdit();
     close();
     [plan.from,plan.to]=[plan.to,plan.from];
-    plan.calculate(plan.shortest);draw();plan.show(plan.leg,true);
+    plan.via.reverse();
+    plan.calculate(plan.shortest&&!plan.main.alternative?.special);draw();plan.show(0,true);
   };
   clear.onclick=()=>{
     onEdit();
     plan.from=plan.to=plan.phase='';
-    close();plan.calculate();draw();inputs[0].focus();
+    plan.via=[];
+    close();plan.calculate();draw();plan.edit();inputs[0].focus();
   };
   phase.onchange=()=>change('phase',phase.value);
-  box.addEventListener('toggle',()=>{
-    plan.open=box.open;
-    if(box.open&&!plan.graph)load();
-  });
+  let request=0;
   async function load(){
-    draw();await plan.load();
-    if(!box.isConnected)return;
-    if(plan.graph)draw();
-    else{
-      status.replaceChildren();
-      note('Couldn’t load directions. Reopen to retry.');
-    }
+    const token=++request;
+    await plan.load();
+    if(!launcher.isConnected||token!==request)return false;
+    if(plan.graph)return true;
+    status.replaceChildren();
+    note('Couldn’t load directions. Reopen to retry.');
+    return false;
+  }
+  launcher.onclick=async()=>{
+    close();
+    if(plan.instructions)card.resume();
+    else plan.edit();
+    if(!plan.graph&&!await load())return;
+    draw();
+    card.edit();
+    const target=inputs.find(el=>!el.value)||inputs[0];
+    if(!matchMedia('(max-width:48rem)').matches)target.focus();
+  };
+  function dismiss(){
+    request++;
+    // Atlas already reports the cleared selection. A close during history
+    // navigation must leave the incoming walkthrough address intact.
+    close();
+    plan.reset();
+    draw();
   }
   draw();
-  async function follow(from,to,phase,hash){
-    box.open=true;
-    await plan.load();
-    if(!box.isConnected||location.hash!==hash||!plan.graph)return;
+  async function follow(from,to,phase,hash,via=[]){
+    if(!plan.graph)plan.edit();
+    if(!await load()||location.hash!==hash)return;
     close();
     plan.from=plan.places.has(from)?from:'';
     plan.to=plan.places.has(to)?to:'';
+    plan.via=via;
     plan.phase=plan.world==='mikage'&&['normal','modified'].includes(phase)?phase:'';
-    plan.calculate();
+    plan.calculate(false,plan.graph.walks?.[hash.slice(1)]);
     draw();
     if(!plan.from||!plan.to){
       status.replaceChildren();
       note('This route has an unknown stop. Choose a replacement above.');
-    }else plan.show(plan.leg,true);
+      plan.edit();
+    }else plan.show(0,true);
   }
-  return {box,quick,change,follow,choose};
+  return {launcher,change,follow,choose,dismiss,
+    setStepFit(fitted){show.disabled=fitted;},
+    select(index,planning){
+      if(index===undefined)close();
+      card.select(index,planning);
+    }};
 }
 
 function showPinState(actions,plan){
@@ -342,13 +341,15 @@ function showPinState(actions,plan){
 
 export function setupDirections(host,signal,onEdit){
   const plans=new Map(),panels=new WeakMap();
+  host.addEventListener('atlas-selection-change',({target,detail})=>{
+    panels.get(target)?.select(detail.travelStep,detail.travelPlanning);
+  },{signal});
   function render(shell){
     if(panels.has(shell))return panels.get(shell);
     const plan=plans.get(shell.dataset.world);
     const view=panel(shell,plan,onEdit);
     panels.set(shell,view);
-    shell.querySelector('[data-atlas-sidebar-top]').after(view.box);
-    shell.querySelector('.atlas-stage').append(view.quick);
+    shell.querySelector('[data-atlas-sidebar-top]').after(view.launcher);
     return view;
   }
   function decoratePin(shell,id){
@@ -371,7 +372,6 @@ export function setupDirections(host,signal,onEdit){
         if(!actions.isConnected)return;
         if(!plan.graph){message.textContent='Couldn’t load directions. Try again.';return;}
         const view=render(shell);
-        view.box.open=true;
         view.change(field,id);
       };
       actions.append(b);
@@ -381,6 +381,11 @@ export function setupDirections(host,signal,onEdit){
   }
   return {render,decoratePin,adapter(world){
     const plan=createPlan(world,signal);
+    plan.adapter.onStepFit=(shell,fitted)=>panels.get(shell)?.setStepFit(fitted);
+    plan.adapter.onClose=()=>{
+      const shell=host.querySelector('.atlas-shell');
+      if(shell?.dataset.world===world)panels.get(shell)?.dismiss();
+    };
     plan.adapter.selectAlternative=()=>{
       const shell=host.querySelector('.atlas-shell');
       if(shell?.dataset.world===world)panels.get(shell)?.choose(!plan.shortest);

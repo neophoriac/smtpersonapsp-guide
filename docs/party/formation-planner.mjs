@@ -100,8 +100,14 @@ function rating(member,cell,skillsFirst){
 }
 
 export function suggestFormation(members,skillsFirst=false){
+  return bestFormation(members,(member,cell)=>rating(member,cell,skillsFirst));
+}
+
+// Use the same legality checks and search for encounter-specific scores.
+// Each square's score must be independent of the other assignments.
+export function bestFormation(members,scoreCell){
   if(!members.length||members.length>5)return null;
-  const options=members.map(member=>cells.map(cell=>({cell,score:rating(member,cell,skillsFirst)}))
+  const options=members.map(member=>cells.map(cell=>({cell,score:scoreCell(member,cell)}))
     .sort((a,b)=>b.score-a.score));
   // Ignore conflicts for an optimistic upper bound. Once a branch cannot
   // beat the best legal grid, skip it and the remaining lower scores.

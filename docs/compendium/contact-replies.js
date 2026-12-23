@@ -1,4 +1,4 @@
-// US PSP menus extracted by private-research/negotiation/contact-replies.cjs.
+// US PSP dialogue extracted by private-research/negotiation/contact-replies.cjs.
 // Fetch the shared lines only when someone opens a group or searches.
 import {contactSearch} from './contact-search.mjs';
 let book;
@@ -19,16 +19,40 @@ function effect([g,amount],gem=false){
   return mood(g)+' '+(gem&&amount?'+75 / +50':'+'+amount);
 }
 
-function questionCard(q,context,fill){
-  const best=Math.max(...q.answers.map(([,g,n])=>g===0?n:0));
-  const options=q.answers.map(([label,g,n,request],i)=>{
+function answerList(answers,fill){
+  const best=Math.max(...answers.map(([,g,n])=>g===0?n:0));
+  const options=answers.map(([label,g,n,request],i)=>{
     const pick=best>0&&g===0&&n===best;
     return '<div'+(pick?' class="talk-pick"':'')+'><dt><span>'+(i+1)+'.</span> '+esc(fill(label))+
       (request?' <small>Then a request</small>':'')+'</dt><dd>'+
       (pick?'<span class="sr-only">Best for Eager. </span>':'')+effect([g,n])+'</dd></div>';
   });
-  return '<div class="talk-question"><small>'+context+'</small><h3>'+esc(fill(q.text))+'</h3>'+
-    '<dl>'+options.join('')+'</dl></div>';
+  return '<dl>'+options.join('')+'</dl>';
+}
+
+function openingGroups(rows,data,fill){
+  // Keep the best matching group first. Give statements their own heading
+  // after any questions or requests, even when a search narrows the group.
+  const groups=new Map();
+  for(const {key,prompt} of rows){
+    const {start,answers,request}=data.lines[key];
+    if(!groups.has(start))groups.set(start,{interactive:[],statements:[]});
+    const {interactive,statements}=groups.get(start);
+    const line='<p>'+esc(prompt)+'</p>';
+    if(answers||request){
+      interactive.push('<div class="talk-line">'+line+
+        (answers?answerList(answers,fill):'<small>Then a request</small>')+'</div>');
+    }else statements.push('<li class="talk-line">'+line+'</li>');
+  }
+  const intro='<p>When you choose <strong>Answer</strong>, the demon says one of the lines below. The game has already added 50 to each listed mood and capped it at 70.</p>';
+  return intro+Array.from(groups,([start,{interactive,statements}])=>{
+    const {moon,moods}=data.starts[start];
+    const title=statements.length===1?'Alternative opening with no reply choices':'Alternative openings with no reply choices';
+    const alternatives=statements.length
+      ?'<div class="talk-alternatives"><h4>'+title+'</h4><ul>'+statements.join('')+'</ul></div>':'';
+    return '<div class="talk-question talk-opening"><h3><span>'+esc(moon)+'</span> '+
+      '<span>Boosts '+moods.map(mood).join(' and ')+'</span></h3>'+interactive.join('')+alternatives+'</div>';
+  }).join('');
 }
 
 function requestCard(r,i,fill,gems){
@@ -46,9 +70,10 @@ function requestCard(r,i,fill,gems){
 function renderReply(row,data,finder,id){
   const {group,key}=row;
   if(group==='requests')return requestCard(data.requests[key],data.demons[id].requests.indexOf(key),finder.fill,data.gems);
-  const q=data.questions[key];
-  const context=q.moon||esc(data.actions[q.source[0]])+' · '+mood(q.source[1])+(q.conditional?' · Repeated reaction only':'');
-  return questionCard(q,context,finder.fill);
+  const q=data.lines[key];
+  const context=esc(data.actions[q.source[0]])+' · '+mood(q.source[1])+(q.conditional?' · Repeated reaction only':'');
+  return '<div class="talk-question"><small>'+context+'</small><h3>'+esc(row.prompt)+'</h3>'+
+    answerList(q.answers,finder.fill)+'</div>';
 }
 
 const ready=new WeakMap();
@@ -61,7 +86,8 @@ export function setupContactReplies(page,signal){
   let data,finder,pending,prior,revision=0,fromSearch=false;
   function show(group,list,leads=[]){
     const body=group.querySelector('div');
-    body.innerHTML=list.map(row=>renderReply(row,data,finder,root.dataset.replies)).join('');
+    body.innerHTML=group.dataset.group==='opening'?openingGroups(list,data,finder.fill):
+      list.map(row=>renderReply(row,data,finder,root.dataset.replies)).join('');
     if(group.dataset.group==='requests'){
       body.insertAdjacentHTML('afterbegin','<p>When you see “or”, the game picks one result at random. “Can’t pay” applies if you agree but lack the money or Life Stone.</p>');
       for(const row of leads.toReversed()){
@@ -75,11 +101,12 @@ export function setupContactReplies(page,signal){
     const query=input.value.trim();
     const matches=query?finder.find(query).hits:finder.rows;
     const leads=query?matches.filter(r=>r.group==='leads'):[];
+    const showRequests=leads.length||query&&matches.some(r=>r.group==='opening'&&data.lines[r.key].request);
     if(query&&!prior)prior=groups.filter(g=>g.open);
     let target;
     for(const group of groups){
       const key=group.dataset.group;
-      const list=(key==='requests'&&leads.length?finder.rows:matches).filter(r=>r.group===key);
+      const list=(key==='requests'&&showRequests?finder.rows:matches).filter(r=>r.group===key);
       group.hidden=!list.length;
       group.querySelector('summary span').textContent=list.length;
       if(query)group.open=!!list.length;

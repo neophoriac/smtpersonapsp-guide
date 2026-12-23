@@ -1,3 +1,4 @@
+import {address} from '../guide/reader-address.js';
 import {node} from './tracker-dom.mjs';
 import {listNames,summarize} from './tracker-lists.mjs';
 import {renderLayout} from './tracker-layouts.mjs';
@@ -87,6 +88,7 @@ export function setupBoard(page,data,signal,onMode,onProgress){
     }
     active=deep||id!==active?id:null;
     render();
+    if(!deep)address(page,active?'list-'+active:'');
     if(!active||deep)return;
     const current=board.querySelector('[data-open-list="'+active+'"]');
     const bounds=current.getBoundingClientRect();
@@ -100,7 +102,7 @@ export function setupBoard(page,data,signal,onMode,onProgress){
     }else if(e.target.matches('.box-filters select'))filter();
   },{signal});
   board.addEventListener('input',e=>{if(e.target.type==='search'){reference=null;filter();}},{signal});
-  window.addEventListener('hashchange',()=>{
+  page.closest('#guide').addEventListener('reader-leave',()=>{
     if(reference&&location.hash!=='#tracker/'+reference.dataset.sideList){
       reference=null;
       filter();

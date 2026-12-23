@@ -1,3 +1,4 @@
+import {address} from '../guide/reader-address.js';
 import {focusReference} from '../guide/anchor.js';
 
 // Native disclosures and controls remain the state for each entry. Save a
@@ -64,7 +65,7 @@ export function setupStores(page,signal) {
       tr.classList.toggle('stock-match',hit);
       saleHit ||= hit;
     }
-    for(const group of sales.querySelectorAll('tbody'))group.hidden=!group.querySelector('tr:not([hidden]) td');
+    for(const group of sales.querySelectorAll('.sales-group'))group.hidden=!group.querySelector('tr:not([hidden]) td');
     sales.open=query?saleHit:original.sales;
     if(saleHit)visible.add(sales.closest('[data-section]'));
     for(const section of groups)section.hidden=!!query&&!visible.has(section);
@@ -78,7 +79,10 @@ export function setupStores(page,signal) {
     const entry=button?.closest('[data-entry]');
     if(!entry)return;
     if(button.matches('.stock-expand'))expand(entry,button.getAttribute('aria-expanded')!=='true');
-    if(button.hasAttribute('data-pick'))select(entry,+button.dataset.pick);
+    if(button.hasAttribute('data-pick')){
+      select(entry,+button.dataset.pick);
+      address(page,entry.dataset.entry+'/'+button.dataset.pick);
+    }
   },{signal});
   return hash=>{
     field.value='';filter();

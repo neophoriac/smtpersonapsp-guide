@@ -50,10 +50,19 @@ export function setupCatalog(page,signal,observeSlot,createCatalog){
   const search=new Map(items.map(item=>[item,fold(searchTerms(item).filter(Boolean).join(' '))]));
   const order=new Map(items.map((item,i)=>[item,i])); // game Order, then level
 
+  // The key exposes the same explanations as the hover tips, including
+  // affinities and item drops, without making every table cell a tab stop.
+  const legend=document.createElement('details');
+  legend.className='catalog-key';
+  const definitions=entries=>'<dl>'+entries.map(([short,,long])=>
+    '<div><dt>'+esc(short)+'</dt><dd>'+esc(long)+'</dd></div>').join('')+'</dl>';
+  const other=demons?copy.drops.map((label,i)=>[copy.dropRates[i],null,label]):copy.affinity;
+  legend.innerHTML='<summary>Resistance and '+(demons?'drop rate':'affinity')+' key</summary>'+
+    definitions(copy.resist)+definitions(other);
+  el.list.before(legend);
+
   function rows(){
-    const words=fold(el.input.value.trim()).split(/\s+/).filter(Boolean);
-    const selected=el.order.value;
-    const list=items.filter(item=>progress.matches(item.id)&&(!selected||item[orderKey]===selected)&&words.every(w=>search.get(item).includes(w)));
+    const list=[...items];
     const dir=prefs.desc?-1:1;
     if(prefs.sort===orderKey)return prefs.desc?list.reverse():list;
     const get=prefs.sort==='name'?item=>fold(item.name):columns.get(prefs.sort).sort;
@@ -87,7 +96,7 @@ export function setupCatalog(page,signal,observeSlot,createCatalog){
     const cls=c.kind==='num'?'num':wrap?(c.key==='drop'?'c-wrap c-drop':'c-wrap'):'';
     return '<td'+(cls?' class="'+cls+'"':'')+'>'+c.cell(p)+'</td>';
   }
-  const href=item=>'#'+route+'/'+item.slug;
+  const href=item=>route+'/'+item.slug+'/';
   function table(list){
     // Group headings help navigation. They never override a checked column.
     const cols=prefs.columns[prefs.view].map(k=>columns.get(k));
@@ -115,20 +124,43 @@ export function setupCatalog(page,signal,observeSlot,createCatalog){
   }
   const members=n=>(n===1?L.member:L.members).replace('{count}',n);
 
+  // Retain the native table and row nodes while the reader types. A new
+  // sort, column set, view or save invalidates the rendered cells.
+  let sections=[];
   function draw(){
-    const list=rows();
+    const list=rows(),grouped=prefs.sort===orderKey;
     const body=prefs.view==='lineup'?lineup:table;
-    if(prefs.sort===orderKey){
-      const groups=prefs.desc?[...orders].reverse():orders;
-      el.list.innerHTML=groups.map(name=>{
-        const group=list.filter(item=>item[orderKey]===name);
-        return group.length?'<section class="demon-group"><h2>'+esc(name)+' <span class="demon-group-count">'+
-          esc(members(group.length))+'</span></h2>'+body(group)+'</section>':'';
-      }).join('');
-    }else el.list.innerHTML=list.length?'<section class="demon-group">'+body(list)+'</section>':'';
+    const names=grouped?(prefs.desc?[...orders].reverse():orders):[null];
+    sections=names.map(name=>{
+      const group=grouped?list.filter(item=>item[orderKey]===name):list;
+      const section=document.createElement('section');
+      section.className='demon-group';
+      section.innerHTML=(grouped?'<h2>'+esc(name)+' <span class="demon-group-count"></span></h2>':'')+body(group);
+      const parent=section.querySelector('tbody,.demon-lineup');
+      const nodes=Array.from(parent.children,(row,i)=>({row,item:group[i]}));
+      return {section,parent,nodes,count:section.querySelector('.demon-group-count')};
+    });
     el.list.dataset.view=prefs.view;
-    el.empty.hidden=list.length>0;
-    el.count.textContent=list.length+' / '+items.length;
+    filter();
+  }
+  function filter(){
+    const words=fold(el.input.value.trim()).split(/\s+/).filter(Boolean);
+    const selected=el.order.value,visible=[];
+    let total=0;
+    for(const {section,parent,nodes,count} of sections){
+      const matches=nodes.filter(({item})=>progress.matches(item.id)&&(!selected||item[orderKey]===selected)&&
+        words.every(w=>search.get(item).includes(w)));
+      if(!matches.length)continue;
+      if(count)count.textContent=members(matches.length);
+      if(parent.childElementCount!==matches.length||matches.some(({row},i)=>row!==parent.children[i]))
+        parent.replaceChildren(...matches.map(match=>match.row));
+      visible.push(section);
+      total+=matches.length;
+    }
+    if(visible.length!==el.list.childElementCount||visible.some((node,i)=>el.list.children[i]!==node))
+      el.list.replaceChildren(...visible);
+    el.empty.hidden=total>0;
+    el.count.textContent=total+' / '+items.length;
   }
 
   function syncControls(){
@@ -192,8 +224,8 @@ export function setupCatalog(page,signal,observeSlot,createCatalog){
   }
   // Text columns sort A to Z first; numbers, affinity and resistances start from the top.
   const startsDescending=c=>c?c.kind!=='text':false;
-  el.input.addEventListener('input',draw,{signal});
-  el.order.addEventListener('change',draw,{signal});
+  el.input.addEventListener('input',filter,{signal});
+  el.order.addEventListener('change',filter,{signal});
   el.sort.addEventListener('change',()=>setSort(el.sort.value,startsDescending(columns.get(el.sort.value))),{signal});
   el.direction.addEventListener('click',()=>setSort(prefs.sort,!prefs.desc),{signal});
   el.views.addEventListener('change',event=>{
@@ -254,5 +286,5 @@ export function setupCatalog(page,signal,observeSlot,createCatalog){
   lists.add(page);
   signal.addEventListener('abort',()=>lists.delete(page),{once:true});
   syncControls();
-  progress.start(draw,observeSlot,signal);
+  progress.start(draw,observeSlot,signal,filter);
 }

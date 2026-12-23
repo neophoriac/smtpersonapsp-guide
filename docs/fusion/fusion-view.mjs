@@ -1,3 +1,4 @@
+import {address} from '../guide/reader-address.js';
 // The Fusion calculator page: owns the selection state and draws the three panes.
 // Calculations come from fusion-engine.mjs, marks from fusion-marks.mjs; the two long lists scroll
 // through roving-list.mjs (the Kenzan guide's windowed list). This module only reads results.
@@ -77,7 +78,7 @@ export function setupFusion(root,signal,observeSlot){
     const make=state.mode==='make';
     $('#fz-pick-title').textContent=make?T.pickMake:T.pickFuse;
     $('[data-find-label]').textContent=make?T.findMake:T.findFuse;
-    const find=$('[data-find]');find.placeholder=make?T.findMake:T.findFuse;
+    const find=$('[data-find]');find.placeholder=make?'Persona, e.g. Houri…':'Card, e.g. Pixie…';
     const w=words(find),order=state.orders[state.mode];
     picks=catalog(make).filter(x=>{const g=groupOf(x,make);
       return (order===null||g.id===order)&&w.every(t=>fold(x.name+' '+g.name).includes(t));});
@@ -181,7 +182,7 @@ export function setupFusion(root,signal,observeSlot){
   }
   function drawPairs({reveal=false,resetScroll=false}={}){
     const make=state.mode==='make',view=state.view;
-    const filter=$('[data-filter]');filter.placeholder=T.filter;$('[data-filter-label]').textContent=T.filter;
+    const filter=$('[data-filter]');filter.placeholder='Card, Persona or skill, e.g. Agi…';$('[data-filter-label]').textContent=T.filter;
     const note=$('[data-pairs-note]'),routes=$('[data-routes]');
     $('.fz-pairs').dataset.view=view;
     if(make){
@@ -252,7 +253,21 @@ export function setupFusion(root,signal,observeSlot){
     $('[data-out]').innerHTML=html;
     lastResult=html;
   }
-  function drawResult(){
+  function shareRecipe(){
+    const {mode,target,first,pair,itemId,moon,view}=state;
+    const params=new URLSearchParams({mode,moon,item:itemId});
+    if(mode==='make'){
+      params.set('target',target);
+      params.set('route',view);
+    }else params.set('first',first);
+    if(pair){
+      params.set('a',pair.a);
+      params.set('b',pair.b);
+    }
+    address(root,'',params);
+  }
+  function drawResult(updateAddress=true){
+    if(updateAddress)shareRecipe();
     syncConds();
     const fx=$('[data-itemfx]');
     const sel=state.pair&&{a:E.cards.get(state.pair.a),b:E.cards.get(state.pair.b)};
@@ -366,7 +381,7 @@ export function setupFusion(root,signal,observeSlot){
     cancelAnimationFrame(sampleId);
     cancelMode();
   },{once:true});
-  function setMode(mode){
+  function setMode(mode,{share=true,recipe}={}){
     cancelMode();
     state.mode=mode;
     for(const t of root.querySelectorAll('[role=tab]')){const on=t.dataset.mode===mode;t.setAttribute('aria-selected',on);t.tabIndex=on?0:-1;}
@@ -381,15 +396,17 @@ export function setupFusion(root,signal,observeSlot){
     // Finish header and result changes before either list measures its viewport.
     const start=prepareList();
     computeRows();
+    if(recipe)state.pair=recipe;
     if(!pairListed()){
       pickDefaultPair();
-      drawResult();
-    }else if($('[data-out] .fz-warn')){
+      drawResult(share);
+    }else if(recipe||$('[data-out] .fz-warn')){
       // A recipe that missed the old target no longer needs that warning.
-      drawResult();
+      drawResult(share);
     }else{
       // Same cards, item and moon. Only the ready count depends on the mode.
       showReadyCount();
+      if(share)shareRecipe();
     }
     drawPairs({reveal:true,resetScroll:true});
     pick.setItems(picks,{start,reveal:true});
@@ -622,13 +639,13 @@ export function setupFusion(root,signal,observeSlot){
     $('[data-phase-name]').textContent=D.moon.phases[savedPhase()]+direction;
     $('[data-stock]').innerHTML=[['Stored with Igor',save.room],['Outside the Velvet Room',save.stock.filter(id=>!save.room.includes(id))]]
       .map(([label,ids])=>'<h3>'+label+' · '+ids.length+'</h3><div class="fz-stock">'+
-        ids.map(id=>'<span><img alt="" src="assets/personas/'+id+'.webp">'+entryLink('personas',E.personas.get(id))+'</span>').join('')+'</div>').join('');
+        ids.map(id=>'<span><img alt="" loading="lazy" width="256" height="384" src="assets/personas/'+id+'.webp">'+entryLink('personas',E.personas.get(id))+'</span>').join('')+'</div>').join('');
     $('[data-sprites]').innerHTML=save.cards.map(id=>{
       const name=esc(E.cards.get(id).name);
-      return '<button type="button" data-card="'+id+'" aria-label="First card, '+name+'" data-tip="'+name+'"><img alt="" src="assets/demons/'+id+'.png"></button>';
+      return '<button type="button" data-card="'+id+'" aria-label="First card, '+name+'" data-tip="'+name+'"><img alt="" width="34" height="34" src="assets/demons/'+id+'.png"></button>';
     }).join('');
   }
-  function updateScope(reset=false){
+  function updateScope(reset=false,{share=true,recipe,route}={}){
     $('.fz-only').hidden=$('[data-room]').hidden=savedMoon.hidden=$('[data-hand]').hidden=!save;
     const list=save?PERSONAS.filter(canMake):[];
     if(!save||!list.length)only=false;
@@ -645,11 +662,11 @@ export function setupFusion(root,signal,observeSlot){
     if(only&&state.itemId&&!save.bag[state.itemId])state.itemId=0;
     state.orders={make:null,fuse:null};
     state.pair=null;
-    state.routes=preferredRoute(state.target);
-    itemOptions();setMode(state.mode);
+    state.routes=route||preferredRoute(state.target);
+    itemOptions();setMode(state.mode,{share,recipe});
   }
   $('[data-only]').onchange=e=>{only=e.target.checked;updateScope()};
-  function refreshFilters(){
+  function refreshFilters(share=true){
     if(save){
       const any=PERSONAS.some(canMake);
       if(!any)only=false;
@@ -658,13 +675,13 @@ export function setupFusion(root,signal,observeSlot){
     if(state.mode==='make'&&!orderChoices().some(g=>g.id===state.orders.make))state.orders.make=null;
     drawList({reveal:true});computeRows();
     if(!pairListed())pickDefaultPair();
-    drawPairs({reveal:true});drawResult();
+    drawPairs({reveal:true});drawResult(share);
   }
   $('[data-member]').onchange=e=>{
     member=character(+e.target.value);
     refreshFilters();
   };
-  affinityFilter.onchange=refreshFilters;
+  affinityFilter.onchange=()=>refreshFilters();
   const hintsKey='persona:ulus10432:fusion:hints';
   try{hints.checked=localStorage.getItem(hintsKey)!=='off';}catch{}
   hints.onchange=()=>{
@@ -713,8 +730,8 @@ export function setupFusion(root,signal,observeSlot){
     // but leaves the current pair, search terms and manual moon valid.
     if(wasActive&&save&&!only){
       itemOptions();
-      refreshFilters();
-    }else updateScope(!wasActive&&!!save);
+      refreshFilters(false);
+    }else updateScope(!wasActive&&!!save,{share:false});
   },signal);
   // An explicit guide link takes priority over a previous search, pair or item.
   // Keep the reader's character, moon and hints.
@@ -728,7 +745,27 @@ export function setupFusion(root,signal,observeSlot){
     state.itemId=0;
     only=false;
     affinityFilter.value='';
-    updateScope();
+    updateScope(false,{share:false});
   }
-  return {dismiss:closeDialogs,selectEntry};
+  // Shared links contain only public game IDs. Validate the pair against
+  // the engine's current rows, even when both card IDs exist independently.
+  function restore(params){
+    const mode=params.get('mode');
+    if(mode!=='make'&&mode!=='fuse')return;
+    const number=key=>/^\d+$/.test(params.get(key))?Number(params.get(key)):NaN;
+    const target=number('target'),first=number('first'),a=number('a'),b=number('b');
+    if(mode==='make'?!E.personas.has(target):!E.cards.has(first))return;
+    state.mode=mode;
+    if(mode==='make')state.target=target;
+    else state.first=first;
+    const item=number('item'),moon=number('moon');
+    state.itemId=E.items.has(item)?item:0;
+    state.moon=moon<=8?moon:8;
+    only=false;
+    affinityFilter.value='';
+    const recipe=E.cards.has(a)&&E.cards.has(b)&&(mode==='make'||a===first)?{a,b}:null;
+    const route=params.get('route')==='gem'?'gem':'plain';
+    updateScope(false,{share:false,recipe,route});
+  }
+  return {dismiss:closeDialogs,selectEntry,restore};
 }

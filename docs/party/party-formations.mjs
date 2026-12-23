@@ -1,3 +1,4 @@
+import {setArtwork} from '../guide/art-size.mjs';
 // The preset selector only changes the preview. The save owns the active
 // preset and a single set of Auto commands shared by all four layouts.
 import {node,link} from '../tracker/tracker-dom.mjs';
@@ -9,7 +10,7 @@ const commands=['Weapon','Gun','Guard','Manual'];
 const position=cell=>'Row '+(Math.floor(cell/5)+1)+' · Column '+(cell%5+1);
 const portrait=person=>{
   const image=node('img');
-  image.src=person.image;
+  setArtwork(image,person.image);
   image.alt='';
   return image;
 };

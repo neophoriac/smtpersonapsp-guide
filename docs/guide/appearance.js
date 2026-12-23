@@ -10,6 +10,7 @@
   function apply(value){
     const dark=value!=='light';
     root.dataset.guideTheme=dark?'dark':'light';
+    document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#16151c':'#faf9ff');
     if(!button)return;
     button.setAttribute('aria-pressed',String(dark));
     button.dataset.tip=dark?'Switch to light mode':'Switch to dark mode';

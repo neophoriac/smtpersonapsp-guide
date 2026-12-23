@@ -157,6 +157,7 @@ export function bindDropboxOptions(page,signal,{redraw,reset,message}){
     redraw();
   }
   forget.addEventListener('click',()=>{
+    if(!confirm('Forget the Dropbox app key and folder in this browser? Your save files will stay in Dropbox.'))return;
     save(null,false);
     if(!saved)reset();
   },{signal});

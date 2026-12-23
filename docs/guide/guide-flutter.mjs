@@ -14,7 +14,7 @@ async function loadFlight(signal) {
   if (!Number.isInteger(columns) || columns * image.naturalHeight / tile !== path.length) {
     throw Error('Butterfly frames and path differ');
   }
-  return {path, columns};
+  return {path, columns, image};
 }
 
 // Alternate sides on every pass. Each of the three climbs runs both ways.
@@ -55,7 +55,12 @@ export function purpleCrossing(path, width, height, arc) {
   });
 }
 
-function animateFlight(sprite, {path, columns}, pass) {
+function animateFlight(sprite, {path, columns, image}, pass) {
+  image.className='wing-sheet';
+  image.alt='';
+  image.width=image.naturalWidth;
+  image.height=image.naturalHeight;
+  sprite.append(image);
   // Hold the launch dimensions for this pass so mobile browser bars
   // appearing or disappearing cannot move the butterfly mid-stroke.
   const width = innerWidth;
@@ -66,14 +71,14 @@ function animateFlight(sprite, {path, columns}, pass) {
     return `translate3d(${reverse ? width-x : x}px, ${drawY}px, 0) scale(${reverse ? -s : s}, ${s}) rotate(${turn}deg)`;
   });
   const frames = route.map(({i}) => ({
-    backgroundPosition: `${-tile*(i%columns)}px ${-tile*Math.floor(i/columns)}px`,
+    transform: `translate3d(${-tile*(i%columns)}px,${-tile*Math.floor(i/columns)}px,0)`,
     easing: 'steps(1,end)'
   }));
   // Hold the final tile for its full frame. Only the flight path interpolates.
   travel.push(travel.at(-1));
   frames.push(frames.at(-1));
   const timing = {duration:route.length * 1000 / framesPerSecond, fill:'both'};
-  return [sprite.animate({transform:travel}, timing), sprite.animate(frames, timing)];
+  return [sprite.animate({transform:travel}, timing), image.animate(frames, timing)];
 }
 
 const foreground = () => document.visibilityState === 'visible' && document.hasFocus();

@@ -40,8 +40,8 @@ function connectionError(code,provider){
 }
 
 function field(label,key,hint='',type='text',required=true){
-  return '<label>'+label+'<input autocomplete="off" spellcheck="false" autocapitalize="off" type="'+type+
-    '" data-field="'+key+'" placeholder="'+hint+'" '+(required?'required':'')+'></label>';
+  return '<label>'+label+'<input name="'+key+'" autocomplete="'+(key==='code'?'one-time-code':'off')+'" spellcheck="false" autocapitalize="off" type="'+type+
+    '" data-field="'+key+'" '+(hint?'placeholder="'+hint+'…" ':'')+(required?'required':'')+'></label>';
 }
 const folderInput=field('Folder inside the app','path','e.g. /Persona','text',false);
 const forms={
@@ -84,7 +84,7 @@ function bindSetupHelp(page,signal){
     heading.scrollIntoView({block:'start'});
   },{signal});
   const dismissHelp=()=>page.querySelector('.sync-help[open]')?.close();
-  window.addEventListener('hashchange',dismissHelp,{signal});
+  page.closest('#guide').addEventListener('reader-leave',dismissHelp,{signal});
   signal.addEventListener('abort',dismissHelp,{once:true});
 }
 
@@ -171,7 +171,25 @@ export function bindConnections(page,session,signal){
   function clearSetupIssue(){
     if(setupIssues.delete(method(mode)))drawRail(session.snapshot());
   }
-  form.addEventListener('input',clearSetupIssue,{signal});
+  function clearAddressError(){
+    const field=one('[data-field=url]');
+    if(!field?.hasAttribute('aria-invalid'))return;
+    field.removeAttribute('aria-invalid');
+    field.removeAttribute('aria-describedby');
+    message('');
+  }
+  function addressError(){
+    const field=one('[data-field=url]');
+    output.id='save-address-error';
+    field.setAttribute('aria-invalid','true');
+    field.setAttribute('aria-describedby',output.id);
+    message('Enter the full WebDAV folder URL starting with https:// or http://.',true);
+    field.focus();
+  }
+  form.addEventListener('input',event=>{
+    if(event.target.matches('[data-field=url]'))clearAddressError();
+    clearSetupIssue();
+  },{signal});
   function stop(){
     attempt?.abort();attempt=null;
     pending?.close();pending=null;
@@ -318,6 +336,11 @@ export function bindConnections(page,session,signal){
   async function connect(reuse=false,autoRef=null){
     if(busy||form.hidden)return;
     clearSetupIssue();
+    if(mode==='webdav'){
+      clearAddressError();
+      const url=one('[data-field=url]').value.trim();
+      if(!/^https?:\/\//i.test(url)||!URL.canParse(url))return addressError();
+    }
     if(direct&&mode==='dropbox'&&!dropbox.advance())return;
     const job=attempt=new AbortController();
     const values={};
@@ -403,6 +426,7 @@ export function bindConnections(page,session,signal){
         setupIssues.set(method(mode),code||'retry');
         drawRail(session.snapshot());
       }
+      if(mode==='webdav'&&code==='config')return addressError();
       if(mode==='dropbox'&&code==='config'){
         message((fields.dataset.provider==='folder'?'Check the folder path. ':'Check your Dropbox app key and folder path. ')+folderHint,true);
         return;
@@ -439,7 +463,7 @@ export function bindConnections(page,session,signal){
   },{signal});
   forget.addEventListener('click',async()=>{
     const ref=savedRef;
-    if(!ref||busy)return;
+    if(!ref||busy||!confirm('Forget the saved WebDAV address and disconnect this folder? Your save files will stay on the server.'))return;
     forget.disabled=true;
     warning.hidden=true;
     try{

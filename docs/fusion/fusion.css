@@ -352,13 +352,13 @@
 #guide .fz .fz-missing,.fz-save [data-error]{color:var(--danger)}
 .fz [data-check]{font-size:.9rem;line-height:1.35;color:var(--danger);padding-top:.75rem}
 .fz [data-check].ready{color:var(--collected)}
-.fz-save dialog{color:var(--ink);background:var(--field);border:1px solid var(--hairline);border-radius:16px;width:min(34rem,93vw);max-height:85dvh;padding:1.15rem}
+.fz-save dialog{overscroll-behavior:contain;color:var(--ink);background:var(--field);border:1px solid var(--hairline);border-radius:16px;width:min(34rem,93vw);max-height:85dvh;padding:1.15rem}
 .fz-save dialog::backdrop{background:#070611aa}
 .fz-save dialog form{float:right}
 #guide .fz-save dialog h2,#guide .fz-save dialog h3{margin:0 0 .6rem;font-family:var(--display-font);font-weight:400}
 .fz-stock{display:grid;grid-template-columns:repeat(auto-fit,minmax(9rem,1fr));gap:.5rem;margin-bottom:1rem}
 .fz-stock span{display:flex;align-items:center;gap:.5rem}
-.fz-stock img{width:38px;border-radius:4px}
+.fz-stock img{width:38px;height:auto;border-radius:4px}
 @container workbench (width < 72rem){
  .fz-save:has(.fz-hand:not([hidden])) .fz-save-info{flex:1;min-width:min(100%,29rem)}
  .fz-save [data-room]{margin-right:auto}
@@ -418,7 +418,7 @@
 .item-skill-link { padding:.7rem 1.2rem; border-top:1px solid var(--hairline); }
 .items-menu p{color:var(--soft);padding:1rem}
 .item-group{padding:.17rem;border-radius:10px;font-size:.93rem}
-.item-group+.item-group{margin-top:.25rem}
+#item-options ul{list-style:none;padding:0;margin:0}
 .item-group.in-bag{background:color-mix(in srgb,var(--selected) 78%,var(--nav))}
 .item-heading{font-size:.87rem;font-weight:bold;color:var(--soft);padding:.5rem .65rem;position:sticky;top:0;background:var(--nav);border-radius:8px}
 .in-bag .item-heading{color:var(--plum);background:var(--selected)}

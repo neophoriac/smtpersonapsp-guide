@@ -776,6 +776,39 @@ button.atlas-pickup-thumb {
 }
 .atlas-stage { container: atlas-stage / inline-size; --atlas-pin-popover-paper: #29251e; }
 
+/* Active travel stops share the opaque pin-card surface. The triangle is
+   part of the label so its colour, shadow and visibility move together. */
+.atlas-travel-label {
+  position: absolute; z-index: 3; pointer-events: none;
+  align-items: center; gap: 8px; width: max-content; min-height: 40px;
+  padding: 6px 16px 6px 6px; white-space: nowrap; box-sizing: border-box;
+  color: #fff5df; font-size: .94rem; font-weight: 600; line-height: 1;
+  border-radius: 100px; background: var(--atlas-pin-popover-paper);
+  filter: drop-shadow(0 3px 6px var(--atlas-shade-deep));
+}
+.atlas-travel-label:not([hidden]) { display: flex; }
+.atlas-travel-label::before {
+  content: ''; position: absolute; left: 0; top: -9px;
+  height: 18px; width: var(--pointer-length); background: inherit;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+  transform-origin: 0 50%; transform: var(--pointer-transform);
+}
+.atlas-travel-label > :last-child { overflow: hidden; text-overflow: ellipsis; line-height: 1.4; }
+.atlas-travel-letter {
+  display: inline-grid; place-items: center; flex: none; min-width: 28px; height: 28px;
+  border-radius: 28px; font-size: .95em; font-weight: 700; line-height: 1;
+  background: var(--atlas-field); color: var(--atlas-ink);
+}
+@media (width <= 48rem) {
+  .atlas-travel-label { font-size: .875rem; min-height: 38px; gap: 7px; padding-right: 14px; }
+  .atlas-travel-letter { min-width: 26px; height: 26px; }
+}
+@media (forced-colors: active) {
+  .atlas-travel-label { filter: none; }
+  .atlas-travel-label, .atlas-travel-letter { outline: 1px solid CanvasText; }
+  .atlas-travel-label::before { forced-color-adjust: none; background: CanvasText; }
+}
+
 #atlas-selection {
   --atlas-detail-inset: 1.5rem;
   position: absolute;
@@ -1438,6 +1471,7 @@ button.atlas-pickup-thumb {
    while replacing the inner glows. Not inherited: a role that names none has
    none, never its panel's. */
 @property --atlas-glass-outer { syntax: '*'; inherits: false; }
+
 .atlas-shell {
   --paper: var(--atlas-field);
   --sidebar: var(--atlas-base);
@@ -1481,7 +1515,7 @@ button.atlas-pickup-thumb {
   --atlas-glass-panel-drop: 0 8px 28px var(--atlas-shade-deep);
   --atlas-glass-raised-drop: 0 2px 8px var(--atlas-shade-soft);
   --atlas-glass-shadow: var(--atlas-glass-rim), var(--atlas-glass-drop);
-  --atlas-glass-panel-shadow: var(--atlas-glass-rim), var(--atlas-glass-panel-drop);
+  --atlas-glass-panel-shadow: var(--atlas-glass-sheen), var(--atlas-glass-rim), var(--atlas-glass-panel-drop);
   /* Sidebar controls stand on the panel as small pieces of the same glass. */
   --atlas-glass-raised: var(--atlas-glass-sheen), var(--atlas-glass-rim), var(--atlas-glass-raised-drop);
   --atlas-glass-radius: 24px;
@@ -1490,6 +1524,7 @@ button.atlas-pickup-thumb {
   --atlas-glass-control-size: 48px;
   --atlas-sidebar-float-width: min(var(--sidebar-open-width, 18rem), calc(100% - 24px));
 }
+
 /* On phones atlas.css keeps the shell clipped and non-scrollable. */
 @media (width > 48rem) {
   .atlas-shell { position: relative; display: block; overflow: hidden; }
@@ -1587,12 +1622,11 @@ button.atlas-pickup-thumb {
 .atlas-shell #atlas-fit { width: 48px; height: 48px; }
 .atlas-shell #atlas-show-steps { padding-inline: 16px; }
 
-/* Reading cards keep their content hierarchy; their controls share the chrome.
-   The footer is part of the same glass, and Previous/Next stand on it as raised
-   glass like the sidebar's controls. */
+/* Reading panels share the sidebar's material. Anchored tooltips keep
+   their own paper, pointer and shadow in details.css. */
 .atlas-shell #atlas-selection:not([data-presentation='popover']) {
   border-radius: var(--atlas-glass-radius); background: var(--atlas-glass-panel);
-  box-shadow: inset 0 1px 0 var(--atlas-glass-highlight), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
+  box-shadow: var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
   -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
 }
 .atlas-shell #atlas-selection:not([data-presentation='popover']) .atlas-selection-footer { background: transparent; }
@@ -1611,8 +1645,6 @@ button.atlas-pickup-thumb {
     position: absolute; inset: 12px auto 12px 12px; z-index: 8;
     width: var(--atlas-sidebar-float-width); height: calc(100% - 24px);
     max-height: calc(100% - 24px); border: 0; border-radius: var(--atlas-glass-radius);
-    background: var(--atlas-glass-panel); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
-    -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
   }
   .atlas-shell > .sidebar-dock > .sidebar-panel { min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius); }
   .atlas-shell > .sidebar-dock > .sidebar-panel > aside { width: 100%; background: transparent; }
@@ -1647,7 +1679,7 @@ button.atlas-pickup-thumb {
   }
   .atlas-shell > .sidebar-dock::before {
     content: ''; position: absolute; inset: 0; border-radius: var(--atlas-glass-radius);
-    background: var(--atlas-glass-panel); box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
+    background: var(--atlas-glass-panel); box-shadow: var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
     -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
     transform: translateX(0); opacity: 1; visibility: visible; pointer-events: none;
   }
@@ -1687,7 +1719,8 @@ button.atlas-pickup-thumb {
 }
 
 @media (max-width: 48rem) {
-  .atlas-shell #atlas-selection[data-mobile-sheet] { border-radius: 24px 24px 0 0; }
+  .atlas-shell #atlas-selection[data-mobile-sheet] { border-radius: var(--atlas-glass-radius) var(--atlas-glass-radius) 0 0; }
+  .atlas-shell #atlas-selection[data-mobile-sheet] .atlas-sheet-handle { background: transparent; }
   .atlas-shell > .sidebar-dock {
     inset: 0 0 auto; width: 100%; height: 64px; padding: 0; display: block;
     background: none; border: 0; border-radius: 0; box-shadow: none; overflow: visible; pointer-events: none;
@@ -1752,7 +1785,7 @@ button.atlas-pickup-thumb {
     position: absolute; inset: calc(max(12px, env(safe-area-inset-top)) + 60px) 12px auto;
     width: calc(100% - 24px); max-width: none; margin: 0; border: 0;
     border-radius: var(--atlas-glass-radius); color: var(--ink); background: var(--atlas-glass-panel);
-    box-shadow: var(--atlas-glass-sheen), var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
+    box-shadow: var(--atlas-glass-panel-shadow); --atlas-glass-outer: var(--atlas-glass-panel-drop);
     -webkit-backdrop-filter: var(--atlas-glass-panel-filter); backdrop-filter: var(--atlas-glass-panel-filter);
     pointer-events: auto; overflow: hidden;
   }
@@ -1876,6 +1909,7 @@ button.atlas-pickup-thumb {
     --atlas-glass-control: var(--atlas-glass-tone); --atlas-glass-search: var(--atlas-glass-tone); --atlas-glass-panel: var(--atlas-glass-tone);
     --atlas-glass-field: var(--atlas-surface); --atlas-glass-row: var(--atlas-tint); --atlas-glass-track: var(--atlas-field); --atlas-glass-hover: var(--atlas-over);
   }
+  .atlas-shell #atlas-selection:not([data-presentation='popover']),
   .atlas-shell :is(.sidebar-dock, .sidebar-panel, .sidebar-toggle, .atlas-mobile-actions, .atlas-mobile-search-material, .atlas-mobile-menu-panel, .atlas-tools > button, .atlas-zoom-controls) { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 }
 @media (forced-colors: active) {

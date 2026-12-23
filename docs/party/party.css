@@ -7,7 +7,7 @@
 /* Member tabs */
 .party-tabs { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.4rem; }
 #guide .party-tab { display:grid; justify-items:center; align-content:start; gap:.35rem; padding:.5rem .25rem .55rem; border:1px solid transparent; border-radius:12px; background:none; color:var(--ink); font:inherit; text-align:center; cursor:pointer; }
-.party-tab img { width:100%; max-width:4.25rem; aspect-ratio:1.1; object-fit:contain; object-position:bottom; background:var(--nav); border-radius:10px; }
+.party-tab img { width:100%; height:auto; max-width:4.25rem; aspect-ratio:1.1; object-fit:contain; object-position:bottom; background:var(--nav); border-radius:10px; }
 .party-tab strong { display:block; font-size:.9rem; line-height:1.2; font-weight:650; overflow-wrap:anywhere; }
 .party-tab small { display:block; color:var(--soft); font-size:.82rem; font-variant-numeric:tabular-nums; }
 .party-tab-short { display:none; }
@@ -248,13 +248,14 @@
   display:flex; flex-wrap:wrap; gap:0 1.25rem;
   margin-block:1rem 1.25rem; border-block:1px solid var(--hairline);
 }
-.formation-jumps button {
+.formation-jumps a {
+  display:inline-flex; align-items:center;
   min-height:2.75rem; padding:.45rem 0; border:0; background:none; cursor:pointer;
   color:var(--plum); font:600 1rem/1.35 var(--body-font); text-align:left;
   text-decoration:underline; text-underline-offset:.2em;
 }
-.formation-jumps button:is(:hover,:focus-visible) { color:var(--ink); }
-.formation-jumps button:active { color:var(--soft); }
+.formation-jumps a:is(:hover,:focus-visible) { color:var(--ink); }
+.formation-jumps a:active { color:var(--soft); }
 .formation-setup {
   display:grid; grid-template-columns:minmax(0,13rem) minmax(0,1fr);
   grid-template-rows:auto auto; align-content:center; gap:.625rem clamp(1.25rem,5cqi,2rem);

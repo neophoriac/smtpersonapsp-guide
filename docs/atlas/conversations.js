@@ -187,10 +187,9 @@ export function setupConversations(host,signal){
     if(room&&room.world===params.get('map'))open(room,params.get('pin'));
     else if(dialog.open)dismiss();
   }
-  // Map startup normalizes the URL to the selected pin before this task runs.
-  const initialHash=location.hash;
+  // A fresh mount receives its incoming address from the host. A mounted
+  // project also responds to normal hash changes between pins.
   window.addEventListener('hashchange',()=>readHash(location.hash),{signal});
-  queueMicrotask(()=>{if(!signal.aborted)readHash(initialHash);});
   signal.addEventListener('abort',()=>{if(dialog.open)dismiss();dialog.remove();},{once:true});
-  return {attachRoster};
+  return {attachRoster,dismiss,readHash};
 }

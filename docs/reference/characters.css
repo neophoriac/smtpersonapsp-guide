@@ -70,3 +70,7 @@
   .cast-pictures .cast-picture { width:3.25rem; }
   .cast-copy p { font-size:1rem; }
 }
+
+@media screen {
+  .field-grid .cast-picture { content-visibility:auto; contain-intrinsic-block-size:auto 6rem; }
+}

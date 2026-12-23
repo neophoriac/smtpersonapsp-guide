@@ -1,3 +1,4 @@
+import {setArtwork,artAttributes} from './art-size.mjs';
 // Each world's map sidebar, and the Guide's own sidebar, which copies a world's
 // and holds the Guide's chapters in place of the map's controls. app.js owns
 // routing and the map selection, and guide-view.js the Guide's view. This
@@ -5,9 +6,8 @@
 // is current. Atlas clones a fresh map sidebar on every mount, so that state
 // lives here rather than in the DOM.
 
-import {isShelved} from './page-shelf.js';
+import {menu,routes,portraits} from './page-shelf.js';
 import {percent,fraction} from '../tracker/tracker-dom.mjs';
-import trackerData from '../tracker/tracker-data.mjs';
 
 const phone=matchMedia('(max-width:48rem)');
 const calm=matchMedia('(prefers-reduced-motion:reduce)');
@@ -32,29 +32,26 @@ const escape=text=>text.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'
 // their titles come from the rendered overview, so a chapter added there shows
 // up here too, and a heading not named below becomes a group of its own.
 const plan=[
-  {id:'start',title:'Start here',icon:'compass',headings:['Getting around']},
-  {id:'story',title:'Main story',icon:'flag',headings:['Opening chapter','Choose a route']},
-  {id:'sebec',title:'SEBEC route',icon:'tower',headings:['SEBEC route']},
-  {id:'snow',title:'Snow Queen route',icon:'snow',headings:['Snow Queen route']},
+  {id:'start',title:'Start Here',icon:'compass',headings:['Getting around']},
+  {id:'story',title:'Main Story',icon:'flag',headings:['Opening chapter','Choose a route']},
+  {id:'sebec',title:'SEBEC Route',icon:'tower',headings:['SEBEC route']},
+  {id:'snow',title:'Snow Queen Route',icon:'snow',headings:['Snow Queen route']},
   {id:'optional',title:'Optional Content',icon:'star',headings:['Optional Content']},
   {id:'casinos',title:'Judgment 1999',icon:'coins',headings:['Judgment 1999']},
   {id:'negotiation',title:'Demon Negotiation',icon:'talk',headings:['Demon Negotiation']},
 ];
 
-const shortcutIds=['tracker','party','fusion'];
+const shortcutIds=['tracker','party','fusion','battle-planner'];
 
 function readContents(guide) {
-  const contents=guide?.querySelector('[data-page=guide] .contents');
-  if(!contents) return {groups:[],shortcuts:[]};
   const tools=new Map();
-  const articles=new Set(Array.from(guide.querySelectorAll('article[data-page]'),node=>node.dataset.page));
   const start={...plan[0],lists:[{pages:[{id:'guide',title:'Overview'}]}]};
   const groups=new Map([[start.id,start]]);
   let list=start.lists[0];
-  for(const node of contents.children) {
-    if(node.localName==='h2') {
-      const heading=node.textContent.trim();
-      const known=node.nextElementSibling?.matches('a.chapter[href^="#items-"]')
+  for(const [index,entry] of menu.entries()) {
+    if(entry.heading) {
+      const heading=entry.heading;
+      const known=menu[index+1]?.key?.startsWith('items-')
         ? {id:'inventory',icon:'bag',title:heading,headings:[heading]}
         : plan.find(group=>group.headings.includes(heading));
       const id=known?.id || 'more-'+groups.size;
@@ -64,10 +61,8 @@ function readContents(guide) {
       const label=known && heading!==known.headings[0] ? heading : undefined;
       list=label===undefined ? group.lists.at(-1) : undefined;
       if(!list) group.lists.push(list={label,pages:[]});
-    } else if(node.matches('a.chapter[href^="#"]')) {
-      const id=node.getAttribute('href').slice(1);
-      const title=(node.querySelector('strong')||node).textContent.trim();
-      if(!articles.has(id)&&!isShelved(id))continue;
+    } else {
+      const {key:id,label:title}=entry;
       if(shortcutIds.includes(id)) tools.set(id,{id,title});
       else list.pages.push({id,title});
     }
@@ -80,10 +75,13 @@ function readContents(guide) {
 
 function shortcutMarkup({id,title}) {
   const tracker=id==='tracker';
-  const subtitle={tracker:'Guide progress',party:'Stats and inventory',fusion:'Combine spell cards'};
-  const pictures=id==='fusion'?['personas/7','personas/1','personas/6']:[];
-  return '<a class="guide-shortcut shortcut-'+id+'" data-guide-page="'+id+'" href="#'+id+'">'+
-    (tracker?'':'<span class="shortcut-art" aria-hidden="true">'+pictures.map(src=>'<img alt="" src="assets/'+src+'.webp">').join('')+'</span>')+
+  const subtitle={tracker:'Guide progress',party:'Stats and inventory',fusion:'Combine spell cards','battle-planner':'Test a fight'};
+  const pictures=id==='battle-planner'?['bosses/177','bosses/170']:id==='fusion'?['personas/7','personas/1','personas/6']:[];
+  return '<a class="guide-shortcut shortcut-'+id+'" data-guide-page="'+id+'" href="'+routes[id]+'">'+
+    (tracker?'':'<span class="shortcut-art" aria-hidden="true">'+pictures.map(name=>{
+      const src='assets/'+name+(id==='battle-planner'?'.png':'.webp');
+      return '<img loading="lazy" alt="" src="'+src+'" '+artAttributes(src)+'>';
+    }).join('')+'</span>')+
     '<span class="shortcut-copy"><strong>'+escape(title)+'</strong><small>'+subtitle[id]+'</small></span>'+
     (tracker?'<span class="shortcut-score"><b></b><span aria-hidden="true"><i></i></span><small></small></span>':'')+
     '</a>';
@@ -96,14 +94,15 @@ export function setupPartyShortcut(layout,observeSlot,signal) {
   const art=link.querySelector('.shortcut-art');
   observeSlot(({data})=>{
     const party=data?.party;
-    const cast=(party || [5,2,1,4]).map(id=>trackerData.members[id]);
+    const cast=(party || [5,2,1,4]).map(id=>portraits[id]);
     if(party)link.setAttribute('aria-description',cast.map(person=>person.name).join(', '));
     else link.removeAttribute('aria-description');
     art.style.setProperty('--count',cast.length);
     art.replaceChildren(...cast.map(person=>{
       const img=document.createElement('img');
       img.alt='';
-      img.src=person.thumbnail;
+      img.loading='lazy';
+      setArtwork(img,person.thumbnail);
       return img;
     }));
   },signal);
@@ -122,7 +121,7 @@ export function trackerShortcut(layout) {
     title.textContent=names[route]||label;
     sub.textContent=names[route]?label:'Guide progress';
     score.querySelector('b').textContent=percent({done,total});
-    score.querySelector('i').style.width=(total?100*done/total:0)+'%';
+    score.querySelector('i').style.transform='scaleX('+(total?done/total:0)+')';
     score.querySelector('small').textContent=total?fraction({done,total}):included?'No save':'No lists';
   };
 }
@@ -138,7 +137,7 @@ function chapterMarkup(groups,shortcuts) {
         const label=list.label && panel+'-'+i;
         return (label?'<p class="guide-nav-label" id="'+label+'">'+escape(list.label)+'</p>':'')+
           '<ul class="guide-nav-list"'+(label?' aria-labelledby="'+label+'"':'')+'>'+list.pages.map(page=>
-            '<li><a class="guide-nav-link" href="#'+escape(page.id)+'" data-guide-page="'+escape(page.id)+'">'+escape(page.title)+'</a></li>').join('')+
+            '<li><a class="guide-nav-link" href="'+routes[page.id]+'" data-guide-page="'+escape(page.id)+'">'+escape(page.title)+'</a></li>').join('')+
           '</ul>';
       }).join('')+'</div></div>';
   }).join('')+'</nav>';
@@ -173,19 +172,24 @@ function arrangeLayers(root) {
   });
 }
 
-// Decorate the project templates before Atlas clones the active one.
-export function decorateSidebar(template,label,guide) {
-  const root=template.content;
+function decorateBrand(root,label) {
   const mark=root.querySelector('.atlas-brand-mark');
-  const shell=root.querySelector('.atlas-shell');
-  arrangeLayers(root);
-  shell.dataset.world=template.dataset.atlasMap;
   mark.classList.add('wordmark');
   const tools=document.querySelector('#map-tools').content.cloneNode(true);
   tools.querySelector('.town small').textContent=label;
   mark.querySelector('.atlas-guide-link')?.remove();
   // Keep the artwork and its link together if a short map dock scrolls.
   mark.append(tools);
+  return mark;
+}
+
+// Decorate the project templates before Atlas clones the active one.
+export function decorateSidebar(template,label,guide) {
+  const root=template.content;
+  const shell=root.querySelector('.atlas-shell');
+  arrangeLayers(root);
+  shell.dataset.world=template.dataset.atlasMap;
+  const mark=decorateBrand(root,label);
   // Atlas moves its own shared project picker into this slot on each mount.
   const slot=root.querySelector('[data-atlas-sidebar-top]');
   slot.setAttribute('data-atlas-keep-selection','');
@@ -201,7 +205,9 @@ export function decorateSidebar(template,label,guide) {
   const labelControl=hide.closest('label');
   labelControl.className='map-hide-collected';
   root.querySelector('#atlas-search-field').after(labelControl);
-  root.querySelector('#atlas-search').placeholder='Search places';
+  const search=root.querySelector('#atlas-search');
+  search.name='place';
+  search.placeholder='Search places, e.g. Hospital…';
   root.querySelector('.atlas-browse-filters').hidden=true;
   root.querySelector('.atlas-browse-footer span').textContent=label;
   // Opening the menu is the first step to the Guide on a phone. Keep the
@@ -209,18 +215,16 @@ export function decorateSidebar(template,label,guide) {
   if(guide) root.querySelector('.sidebar-toggle').setAttribute('data-atlas-keep-selection','');
 }
 
-// Parts of a world's sidebar that only work with its map.
-const mapOnly='.atlas-top-title,.atlas-sidebar-project-slot,.atlas-browse-utilities,.atlas-sidebar-pane,'+
-  '.atlas-browse-footer,#atlas-search-status,.atlas-sidebar-compat,.atlas-mobile-actions,.atlas-mobile-search-host,'+
-  '.atlas-mobile-menu-close,.atlas-mobile-menu-panel,.guide-tool.visit';
-
-// The Guide's sidebar: a decorated world's dock with its banner, toggle and
-// resize handle, and the Guide's chapters and header title for the map's controls.
+// The static reader template contains just the banner, toggle and resize
+// handle. Set lazy loading while the template still belongs to an inert
+// document, before importing its images into the live one.
 export function guideDock(template,guide) {
   const nav=chapterNav(guide);
-  // Import, not clone: a clone would belong to the template's inert document.
-  const dock=document.importNode(template.content.querySelector('.sidebar-dock'),true);
-  for(const node of dock.querySelectorAll(mapOnly)) node.remove();
+  const source=template.content.querySelector('.sidebar-dock');
+  source.querySelector('.atlas-brand-logo').loading='lazy';
+  const dock=document.importNode(source,true);
+  decorateBrand(dock,'').querySelector('.guide-tool.visit').remove();
+  dock.querySelector('.atlas-top-title').remove();
   dock.removeAttribute('data-atlas-keep-selection');
   dock.querySelector('.sidebar-toggle').removeAttribute('data-atlas-keep-selection');
   if(nav) dock.querySelector('.atlas-browse-brand').after(nav.cloneNode(true));
@@ -317,25 +321,15 @@ function fold(nav,animate) {
   return moving;
 }
 
-// A list grows or shrinks between its real heights, continuing from wherever an
-// interrupted change left it. At rest a closed list is hidden, so its links leave
-// the tab order. Lists off screen, or with reduced motion, change at once.
+// Hide closing links synchronously so Tab cannot enter a disappearing group.
+// Only the opening list animates. Its layout is final before the first frame.
 function slide(panel,open,animate) {
-  if(!panel.hasAttribute('data-moving') && panel.hidden===!open) return;
-  const from=panel.hidden?0:panel.getBoundingClientRect().height;
-  for(const motion of panel.getAnimations()) motion.cancel();
-  panel.removeAttribute('data-moving');
+  if(panel.hidden===!open)return;
+  for(const motion of panel.getAnimations())motion.cancel();
   panel.hidden=!open;
-  if(!animate || calm.matches || typeof panel.animate!=='function' || !panel.parentElement.getClientRects().length) return;
-  panel.hidden=false;
-  const to=open?panel.getBoundingClientRect().height:0;
-  panel.setAttribute('data-moving','');
-  const motion=panel.animate({height:[from+'px',to+'px']},{duration:240,easing:'ease'});
-  motion.onfinish=()=>{
-    panel.removeAttribute('data-moving');
-    panel.hidden=!open;
-  };
-  return motion;
+  if(open&&animate&&!calm.matches&&panel.animate)
+    return panel.animate([{opacity:0,transform:'translateY(-4px)'},{opacity:1,transform:'none'}],
+      {duration:160,easing:'ease-out'});
 }
 
 function settle(moving,then) {

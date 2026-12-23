@@ -42,6 +42,8 @@ const validMembers=(members,party)=>members===undefined||(Array.isArray(members)
     Array.isArray(m.personas)&&m.personas.length===3&&m.personas.every(validPersona)&&
     (m.equipped===null||(Number.isInteger(m.equipped)&&!!m.personas[m.equipped]))&&
       optional(m.name,text)&&
+      optional(m.ailment,v=>numbers(v,2)&&v[0]>=1&&v[0]<=23&&v[1]>=0&&v[1]<=2)&&
+      optional(m.personaDisabled,v=>typeof v==='boolean')&&
       [m.levelExp,m.personaLevel,m.personaExp,m.resist].every(v=>optional(v,Number.isInteger))));
 const validNames=names=>names===undefined||(!!names&&[names.first,names.last,names.nickname].every(text));
 const commandOrPreset=n=>n===null||(Number.isInteger(n)&&n>=0&&n<4);
@@ -49,10 +51,11 @@ const validFormations=(f,count)=>f&&commandOrPreset(f.active)&&
   Array.isArray(f.auto)&&f.auto.length===count&&f.auto.every(commandOrPreset)&&
   Array.isArray(f.grids)&&f.grids.length===4&&f.grids.every(grid=>grid===null||
     (numbers(grid,count)&&grid.every((pos,i)=>pos===-1||(pos>=0&&pos<25&&grid.indexOf(pos)===i))));
-function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence,encounters,inventory,storedPersonas,history,formations}){
+function validSlot({flags,pickups,party,members,names,spellCards,avatarAwarded,evidence,encounters,inventory,storedPersonas,history,formations,difficulty}){
   return [flags,pickups].every(a=>Array.isArray(a)&&a.length===128&&a.every(Number.isInteger))&&
     Array.isArray(party)&&party.includes(1)&&party.every(i=>Number.isInteger(i)&&i>=1&&i<=9)&&
     validMembers(members,party)&&validNames(names)&&optional(formations,f=>validFormations(f,party.length))&&
+    optional(difficulty,v=>[0,1,2].includes(v))&&
     optional(history,validHistory)&&optional(encounters,v=>booleans(v,152))&&
     optional(inventory,v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&
       Object.entries(v).every(([id,n])=>Number.isInteger(+id)&&+id>=1&&+id<=386&&Number.isInteger(n)&&n>0&&n<=127))&&
@@ -93,14 +96,26 @@ function recoveredSystem({data,slot,readAt,follow,cloudRef}){
   if(!booleans(data?.movies,42)||!data.movies[0]||!booleans(data.routes,2))return emptySystem();
   return {data:{movies:data.movies,routes:data.routes},slot,readAt,follow:!!follow,cloudRef};
 }
+// WebKit can briefly lose a newly selected File. Retry that same handle
+// only. A stale selection never replaces the latest watch (save-watch.mjs).
+async function readBytes(file){
+  for(const ms of [35,90]){
+    try{return await file.arrayBuffer();}
+    catch(error){
+      if(error?.name!=='NotFoundError'||typeof File==='undefined'||!(file instanceof File))throw error;
+      await new Promise(resolve=>setTimeout(resolve,ms));
+    }
+  }
+  return file.arrayBuffer();
+}
 async function decodeSlot(file){
   if(!isSlotSaveSize(file.size))throw {code:'format'};
-  const decoded=await decodePersonaSave(await file.arrayBuffer());
+  const decoded=await decodePersonaSave(await readBytes(file));
   return {...decoded,flags:Array.from(decoded.flags),pickups:Array.from(decoded.pickups)};
 }
 async function decodeSystem(file){
   if(!isSystemSaveSize(file.size))throw {code:'format'};
-  return decodeSystemSave(await file.arrayBuffer());
+  return decodeSystemSave(await readBytes(file));
 }
 
 // Files are ordered newest first, with lower slot numbers breaking ties.

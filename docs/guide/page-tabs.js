@@ -7,7 +7,9 @@
 // by following a search result into a hidden panel (revealTab), bubbles a
 // 'page-tab' event from its article with {key}, so app.js can name it in the
 // address. The main tab's key is ''.
+import {pathKey,routes} from './page-shelf.js';
 const rows=new WeakSet();
+const neighbours=new WeakMap();
 
 const rowOf=page=>page.querySelector(':scope > .page-tabs[role=tablist]');
 const tabsOf=row=>[...row.querySelectorAll('[role=tab]')];
@@ -28,8 +30,9 @@ export function showTab(page,key) {
   }
   const shown=chosen.dataset.tab;
   for(const link of page.querySelectorAll(':scope > .demon-steps a[data-tabs]')) {
-    const base=link.getAttribute('href').replace(/^(#[^/]+\/[^/]+).*$/,'$1');
-    link.setAttribute('href',shown&&link.dataset.tabs.split(' ').includes(shown)?base+'/'+shown:base);
+    if(!neighbours.has(link))neighbours.set(link,pathKey(new URL(link.href)));
+    const id=neighbours.get(link);
+    if(id)link.setAttribute('href',shown&&link.dataset.tabs.split(' ').includes(shown)?'#'+id+'/'+shown:routes[id]);
   }
   return shown;
 }

@@ -1,5 +1,5 @@
-import {setupSidebar} from '../atlas/atlas.mjs';
-import {guideDock} from './sidebar.js';
+import {setupSidebar} from './guide-sidebar.mjs';
+import {guideDock,collapseOnPhone} from './sidebar.js';
 
 // Like Kenzan's arrow, but the article pane scrolls independently of the window.
 function mountScrollTop(guide,signal) {
@@ -50,12 +50,24 @@ function mountScrollTop(guide,signal) {
 // this view and the next map both start with it closed.
 export function createGuideView(container,template,guide,sidebarState,signal) {
   const dock=guideDock(template,guide);
-  // The page's own document must own the layout. The Guide moves into it, and
-  // modules read the Guide's window through its document.
-  const layout=document.importNode(template.content.querySelector('.atlas-shell'),false);
-  layout.classList.add('reading');
-  layout.removeAttribute('data-world');
-  layout.append(dock,guide);
+  const search=guide.querySelector('#guide-search-input');
+  const placeholder=search.placeholder;
+  const sizing=new ResizeObserver(([entry])=>{
+    search.placeholder=entry.contentRect.width<248?search.dataset.shortPlaceholder:placeholder;
+  });
+  sizing.observe(search);
+  signal.addEventListener('abort',()=>sizing.disconnect(),{once:true});
+  // Enhance in place. Reparenting #guide here would repaint the entire
+  // reading pane after the module graph and sidebar have finished loading.
+  const layout=guide.parentElement;
+  const panel=dock.querySelector('.sidebar-panel');
+  panel.setAttribute('data-art-pending','');
+  dock.hidden=true;
+  const skip=document.createElement('a');
+  skip.className='skip-article';
+  skip.href='#guide';
+  skip.textContent='Skip to main content';
+  layout.prepend(skip,dock);
   // Leaving the page resets scroll positions. Keep the sidebar's for the next visit.
   const scrollers=[...dock.querySelectorAll('.atlas-sidebar,.guide-nav')];
   let scrolls=[];
@@ -84,25 +96,51 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
 
   function show() {
     if(lifetime || signal.aborted) return;
+    dock.hidden=false;
+    delete guide.dataset.static;
     guide.hidden=false;
-    container.append(layout);
+    if(!layout.isConnected)container.append(layout);
     lifetime=new AbortController();
     sidebarState.mobileOpen=false;
     setupSidebar(layout,false,undefined,lifetime.signal,sidebarState);
+    manageDrawer(lifetime.signal);
     mountScrollTop(guide,lifetime.signal);
-    const flight = new URLSearchParams(location.search).get('flight');
-    if (flight === '1' || flight === 'preview') {
+    const toggleFlight = new URLSearchParams(location.search).get('flight');
+    if (toggleFlight === '1' || toggleFlight === 'preview') {
       const {signal} = lifetime;
       import('./butterfly-flight.mjs').then(({previewFlight}) => {
-        if (!signal.aborted) previewFlight(guide,signal,flight === '1');
+        if (!signal.aborted) previewFlight(guide,signal,toggleFlight === '1');
       });
     }
     margins.observe(guide);
     scrollers.forEach((node,index)=>{node.scrollTop=scrolls[index]??0;});
   }
 
+  function manageDrawer(signal) {
+    const toggle=dock.querySelector('.sidebar-toggle');
+    const mobile=matchMedia('(max-width:48rem)');
+    const syncDrawer=()=>{
+      const expanded=toggle.getAttribute('aria-expanded')==='true';
+      if(expanded)panel.removeAttribute('data-art-pending');
+      guide.inert=mobile.matches && expanded;
+      if(guide.inert && guide.contains(document.activeElement))toggle.focus({preventScroll:true});
+    };
+    const observer=new MutationObserver(syncDrawer);
+    observer.observe(toggle,{attributes:true,attributeFilter:['aria-expanded']});
+    mobile.addEventListener('change',syncDrawer,{signal});
+    signal.addEventListener('abort',()=>{observer.disconnect();guide.inert=false;},{once:true});
+    syncDrawer();
+    skip.addEventListener('click',event=>{
+      event.preventDefault();
+      if(guide.inert)toggle.click();
+      syncDrawer();
+      guide.scrollTop=0;
+      guide.querySelector('article:not([hidden]) h1')?.focus({preventScroll:true});
+    },{signal});
+  }
+
   function hide() {
-    if(!lifetime) return;
+    if(!lifetime){guide.hidden=true;layout.remove();return;}
     margins.disconnect();
     column=undefined;
     scrolls=scrollers.map(node=>node.scrollTop);
@@ -115,5 +153,9 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
   }
   signal.addEventListener('abort',hide,{once:true});
 
-  return {layout,show,hide,fitArtwork,get shown(){return !!lifetime;}};
+  function closeDrawer(){
+    collapseOnPhone(layout);
+    guide.inert=false;
+  }
+  return {layout,show,hide,fitArtwork,closeDrawer,get shown(){return !!lifetime;}};
 }

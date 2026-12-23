@@ -2,6 +2,7 @@ import {hasBit} from '../../saves/save-decode.mjs';
 import {chamberWin,priorChamber} from '../../saves/save-evidence.mjs';
 import {minimumWins} from '../../saves/save-history.mjs';
 
+export const TAKEDA_CLEAR=0x30;
 
 // Two possible opponents share one courtyard and one roaming encounter
 // has several locations. Resolve the visible encounter by the pin it links to.
@@ -58,7 +59,7 @@ export function bossRecords(pins,scope,system,activities){
 
   if(scope.available('sebec')){
     const {set,fight,ending}=story('sebec','SEBEC');
-    fight(57,set(0x30));
+    fight(57,set(TAKEDA_CLEAR));
     fight(68,set(0x36));
     fight(92,set(0x44)&&set(0x3d));
     // Both audiences set 47 before battle. The return scene clears 167.
