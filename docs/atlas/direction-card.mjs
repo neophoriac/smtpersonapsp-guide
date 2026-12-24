@@ -1,5 +1,5 @@
 // Atlas owns the active step, the native buttons, the sheet and camera. This
-// view adds Persona's route comparison, nearby stops and supporting notes.
+// view adds Persona's route comparison, full stop list and supporting notes.
 export const stepPins=Object.freeze({
   current:Object.freeze({fill:'#d5b6ff',text:'#241339',stroke:'#6034a1'}),
   other:Object.freeze({fill:'#493364',text:'#ffffff',stroke:'#e6d6ff'})
@@ -40,8 +40,6 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     b.onclick=()=>choose(shortest);
     routeBar.append(b);
   }
-  const timeline=node('nav','itinerary');
-  timeline.setAttribute('aria-label','Nearby stops');
   const sub=node('button','step-context');
   const prompt=node('button','dir-prompt','Edit route');
   prompt.onclick=()=>handle.click();
@@ -50,7 +48,7 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
   const hint=node('p','step-hint');
   current.prepend(sub);
   current.append(hint);
-  current.before(routeBar,timeline);
+  current.before(routeBar);
   const foot=node('div','route-foot');
   const full=node('button','route-full','Full route');
   full.insertAdjacentHTML('afterbegin',icon('M4 8V4h4m8 0h4v4m0 8v4h-4M8 20H4v-4'));
@@ -63,6 +61,13 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
   const list=node('ol','dir-stop-list');
   list.id='dir-stop-list';
   all.setAttribute('aria-controls',list.id);
+  // Keep the phone shortcut in the fixed toolbar, outside the sliding
+  // reader. Both sizes open the same list and use the same selected step.
+  const phoneAll=all.cloneNode(true);
+  phoneAll.className='phone-steps';
+  phoneAll.setAttribute('data-atlas-keep-selection','');
+  shell.querySelector('.atlas-tools').prepend(phoneAll);
+  for(const detail of [list,editor])detail.setAttribute('data-atlas-sheet-detail','');
   foot.append(all,full);
   nav.after(foot,list,editor);
 
@@ -71,18 +76,32 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
   reopen.setAttribute('data-atlas-keep-selection','');
   shell.querySelector('.atlas-stage').append(reopen);
 
+  // A swipe, Escape and the handle can all return to the current step.
+  // Watch only the open list, and leave the gesture itself to Atlas.
+  const collapse=new MutationObserver(()=>{
+    if(list.inert)showList(false);
+  });
   function showList(open){
+    collapse.disconnect();
     list.hidden=!open;
-    all.setAttribute('aria-expanded',String(open));
-    all.lastChild.textContent=open?'Hide steps':'All steps';
+    if(open)collapse.observe(list,{attributes:true,attributeFilter:['inert']});
+    for(const button of [all,phoneAll]){
+      button.setAttribute('aria-expanded',String(open));
+      button.lastChild.textContent=open?'Hide steps':'All steps';
+    }
   }
   showList(false);
-  all.onclick=()=>{
+  all.onclick=phoneAll.onclick=event=>{
     if(card.hasAttribute('data-mobile-sheet')&&handle.getAttribute('aria-expanded')==='false'){
       handle.click();
       showList(true);
     }else showList(list.hidden);
-    if(!list.hidden)list.querySelector('[aria-current]')?.scrollIntoView({block:'nearest'});
+    if(list.hidden)get('#atlas-selection-body').scrollTop=0;
+    else{
+      const active=list.querySelector('[aria-current]');
+      if(event.detail===0)active?.focus({preventScroll:true});
+      active?.scrollIntoView({block:'nearest'});
+    }
   };
   function showCurrent(){
     showList(false);
@@ -94,14 +113,12 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     plan.jump(index);
     sub.focus({preventScroll:true});
   }
-  function stop(s,i,active,detail){
+  function stop(s,i,active){
     const b=node('button','stop');
     if(i===active)b.setAttribute('aria-current','step');
-    if(i<active)b.classList.add('past');
     const title=node('span','stop-title',s.title);
-    if(detail)title.append(node('span','stop-description',s.text));
+    title.append(node('span','stop-description',s.text));
     b.append(node('span','letter',s.letter),title);
-    if(!detail)label(b,'Step '+(i+1)+' · '+s.title);
     b.onclick=()=>jump(i);
     return b;
   }
@@ -144,12 +161,10 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     sub.onclick=()=>jump(index);
     hint.textContent=step.hint||'';
     hint.hidden=!step.hint;
-    timeline.hidden=foot.hidden=phoneFull.hidden=single;
-    const first=Math.max(0,Math.min(index-1,steps.length-3));
-    timeline.replaceChildren(...steps.slice(first,first+3).map((s,i)=>stop(s,first+i,index,false)));
+    foot.hidden=phoneFull.hidden=single;
     list.replaceChildren(...steps.map((s,i)=>{
       const row=document.createElement('li');
-      row.append(stop(s,i,index,true));return row;
+      row.append(stop(s,i,index));return row;
     }));
   }
   function setActive(active){
@@ -176,7 +191,7 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     card.toggleAttribute('data-planning',planning);
     prompt.hidden=!planning;
     if(planning){
-      intro.hidden=timeline.hidden=routeBar.hidden=phoneFull.hidden=foot.hidden=true;
+      intro.hidden=routeBar.hidden=phoneFull.hidden=foot.hidden=true;
       showList(false);
       card.removeAttribute('data-single-stop');
     }else intro.hidden=false;
