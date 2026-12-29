@@ -147,7 +147,7 @@ body:has(#map-overview:not([hidden])) #load-status button { min-height:44px; pad
   --ink:var(--on-art); --plum:#d1b3ff; --accent:var(--plum); --muted:#c1bdce; --line:#968fa7;
   min-height:100dvh; padding:clamp(2rem,7vh,5rem) 4vw;
   background:linear-gradient(180deg,#27182ed6 0%,#21162ee0 43%,#0d1022f5 100%),
-    url("../assets/skyline.webp") center 55%/cover no-repeat,#13162a;
+    url("../assets/skyline.png") center 55%/cover no-repeat,#13162a;
   color:var(--ink); gap:clamp(1.4rem,4vh,3rem);
 }
 .atlas-project-landing .atlas-project-intro { padding-bottom:0; border:0; }

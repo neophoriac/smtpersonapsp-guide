@@ -1759,13 +1759,11 @@ var DockedDetailsPresenter = class {
   hide() {
     if (this.#disposed) return;
     this.#content.releaseClusterChoices("docked");
-    this.#nodes.detail.hidden = true;
+    if (!this.#nodes.detail.hidden) this.#nodes.detail.hidden = true;
   }
   hideAndClear() {
-    if (this.#disposed) return;
-    this.#content.releaseClusterChoices("docked");
-    this.#nodes.detail.hidden = true;
-    this.#nodes.detail.replaceChildren();
+    this.hide();
+    if (!this.#disposed) this.#nodes.detail.replaceChildren();
   }
   focusFirstButton() {
     if (this.#disposed) return;
@@ -2999,6 +2997,11 @@ function mountPinCardReader(host, card, {
 }
 
 // selection-panel.js
+function stepText(node, value) {
+  if (node.textContent === value) return;
+  if (node.firstChild?.nodeType === 3 && !node.firstChild.nextSibling) node.firstChild.data = value;
+  else node.textContent = value;
+}
 function captureProjectSelectionExtension(viewRoot) {
   const selection = viewRoot.querySelector("#atlas-selection");
   const body = selection.querySelector("#atlas-selection-body");
@@ -3160,7 +3163,7 @@ var SelectionPanelPresenter = class {
   }
   resetReadingPosition() {
     if (this.#disposed || !this.#attached) return;
-    this.#nodes.panel.scrollTop = 0;
+    if (!this.#nodes.panel.hidden) this.#nodes.panel.scrollTop = 0;
     const projectSteps = this.#nodes.body.querySelector("[data-atlas-project-route]");
     if (projectSteps) projectSteps.hidden = true;
   }
@@ -3174,7 +3177,22 @@ var SelectionPanelPresenter = class {
     if (this.#disposed || !this.#attached) return;
     this.#content.updateGuideNote(questId, this.#nodes.reference);
   }
-  render() {
+  #step(route, index) {
+    const nodes = this.#nodes, step = route.steps[index];
+    const label = step.letter === "board" ? "Board" : step.letter ? `Pin ${step.letter}` : "";
+    stepText(nodes.stepProgress, `Step ${index + 1} of ${route.steps.length}${label ? ` · ${label}` : ""}`);
+    stepText(nodes.stepText, step.text);
+    nodes.previous.disabled = index === 0;
+    nodes.next.disabled = index === route.steps.length - 1;
+    nodes.body.scrollTop = 0;
+    return true;
+  }
+  resetBodyScroll() {
+    if (this.#disposed || !this.#attached) return;
+    const { panel, body } = this.#nodes;
+    if (!panel.hidden && !body.hidden) body.scrollTop = 0;
+  }
+  render({ travelStep = false, deferBodyScroll = false } = {}) {
     if (this.#disposed || !this.#attached) return false;
     this.#content.releaseClusterChoices("panel");
     const nodes = this.#nodes, selection = this.#read.selection, filters = this.#read.filters, progress = this.#read.progress;
@@ -3185,6 +3203,17 @@ var SelectionPanelPresenter = class {
     nodes.panel.hidden = !route && !selection.place && !selection.cluster && !selection.location && !userPin;
     this.#surface.begin();
     if (this.#disposed) return false;
+    const routeMeta = (point2) => [
+      this.#typeName(route.type) ?? (selection.route && linkedRouteLabel),
+      point2 && byArea.get(point2.area)?.label,
+      route.window && `First window ${route.window}`
+    ].filter(Boolean).join(" · ");
+    if (travelStep && route && route === selection.travel && !route.planning) {
+      const index2 = selection.linkedRouteStep;
+      stepText(nodes.meta, routeMeta(route.locations[route.steps[index2].letter]));
+      if (nodes.meta.hidden !== !nodes.meta.textContent) nodes.meta.hidden = !nodes.meta.textContent;
+      return this.#step(route, index2);
+    }
     nodes.currentStep.hidden = !route || Boolean(selection.travel?.planning);
     nodes.stepControls.hidden = nodes.currentStep.hidden;
     nodes.reference.hidden = nodes.panel.hidden;
@@ -3210,10 +3239,10 @@ var SelectionPanelPresenter = class {
     const clusterName = this.#metadata.clusterName;
     const placeName = selection.collectibleEntry?.name ?? selection.place?.name;
     const name = selection.questSelection ? `#${route.id} ${route.name}` : route?.name ?? (card ? pinCardName(card, placeName) : placeName) ?? selection.location?.name ?? (selection.cluster && clusterName(selection.cluster)) ?? userPin?.title;
-    const label = step?.letter === "board" ? "Board" : step?.letter ? `Pin ${step.letter}` : "", point = route?.locations[step?.letter];
+    const point = route?.locations[step?.letter];
     const locationType = selection.location?.type;
     const locationTypeLabel = locationTypeLabels?.[locationType] ?? ({ street: "Street", district: "District", label: "Label" }[locationType] ?? "");
-    nodes.meta.textContent = route ? [this.#typeName(route.type) ?? (selection.route && linkedRouteLabel), point && byArea.get(point.area)?.label, route.window && `First window ${route.window}`].filter(Boolean).join(" · ") : card ? card.subtitle : selection.place ? this.#content.placeInfo(selection.place) : selection.location ? [locationTypeLabel, byArea.get(selection.location.area)?.label].filter(Boolean).join(" · ") : userPin ? ["My pin", byArea.get(userPin.area)?.label].filter(Boolean).join(" · ") : "";
+    nodes.meta.textContent = route ? routeMeta(point) : card ? card.subtitle : selection.place ? this.#content.placeInfo(selection.place) : selection.location ? [locationTypeLabel, byArea.get(selection.location.area)?.label].filter(Boolean).join(" · ") : userPin ? ["My pin", byArea.get(userPin.area)?.label].filter(Boolean).join(" · ") : "";
     nodes.meta.hidden = !nodes.meta.textContent;
     if (route && !selection.travel) {
       atlasAppendFacts(nodes.facts, step);
@@ -3249,8 +3278,9 @@ var SelectionPanelPresenter = class {
     } else if (selection.location?.type === "area") this.#content.appendArtwork(nodes.reference, selection.location);
     else if (selection.location) atlasAppendFacts(nodes.reference, selection.location);
     if (this.#disposed) return false;
-    nodes.showSteps.hidden = !route || Boolean(selection.travel);
-    nodes.showSteps.textContent = selection.route ? linkedRouteLabel + " steps" : "Quest steps";
+    const hideSteps = !route || Boolean(selection.travel);
+    if (nodes.showSteps.hidden !== hideSteps) nodes.showSteps.hidden = hideSteps;
+    stepText(nodes.showSteps, selection.route ? linkedRouteLabel + " steps" : "Quest steps");
     if (name && nodes.name.textContent !== name) nodes.name.textContent = name;
     if (this.#share.button) this.#share.button.setAttribute("aria-label", name ? `Copy link to ${name}` : "Copy link to selection");
     nodes.footer.hidden = !nodes.links.childNodes.length && !route;
@@ -3259,7 +3289,7 @@ var SelectionPanelPresenter = class {
     const scrollKey = userPin ? selection.userPin : void 0, keepScroll = scrollKey !== void 0 && scrollKey === this.#scrollKey;
     this.#scrollKey = scrollKey;
     if (!route) {
-      if (!keepScroll) nodes.body.scrollTop = 0;
+      if (!keepScroll && !deferBodyScroll) this.resetBodyScroll();
       this.#cardReader?.refresh();
       this.#surface.finish();
       return true;
@@ -3277,12 +3307,7 @@ var SelectionPanelPresenter = class {
       nodes.body.scrollTop = 0;
       return true;
     }
-    nodes.stepProgress.textContent = `Step ${index + 1} of ${route.steps.length}${label ? ` · ${label}` : ""}`;
-    nodes.stepText.textContent = step.text;
-    nodes.previous.disabled = index === 0;
-    nodes.next.disabled = index === route.steps.length - 1;
-    nodes.body.scrollTop = 0;
-    return true;
+    return this.#step(route, index);
   }
   bindControls() {
     if (this.#disposed || !this.#attached || this.#bound) return false;
@@ -4401,7 +4426,7 @@ var PhotoImageZoom = class {
   };
   #render() {
     if (this.#disposed) return;
-    this.#pose = clampPhotoPose(this.#pose, this.#stage.clientWidth, this.#stage.clientHeight);
+    this.#pose = this.#pose.scale === 1 ? { x: 0, y: 0, scale: 1 } : clampPhotoPose(this.#pose, this.#stage.clientWidth, this.#stage.clientHeight);
     const { x, y, scale } = this.#pose;
     this.#image.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
     this.#stage.toggleAttribute("data-zoomed", scale > 1);
@@ -4808,7 +4833,7 @@ var MobileSelectionSheet = class {
       this.#cancelDrag();
       this.#key = key;
       this.#state = expanded ? "expanded" : "peek";
-      if (!expanded) this.#body.scrollTop = 0;
+      if (!expanded && enabled && this.#compact.matches && !this.#panel.hidden) this.#body.scrollTop = 0;
     }
     this.#contentFit = contentFit;
     this.#hintRequested = hint;
@@ -4839,7 +4864,6 @@ var MobileSelectionSheet = class {
     const active = this.#compact.matches && this.#enabled && !panel.hidden;
     this.#restoreInert();
     panel.toggleAttribute("data-mobile-sheet", active);
-    this.#handle.hidden = !active;
     if (!active) {
       this.#cancelHint();
       this.#cancelDrag();
@@ -4847,6 +4871,7 @@ var MobileSelectionSheet = class {
       this.#changed();
       return;
     }
+    if (this.#handle.hidden) this.#handle.hidden = false;
     panel.dataset.sheetState = this.#state;
     const availableHeight = Math.max(0, Math.min(this.#viewport.clientHeight - 88, this.#viewport.clientHeight * 0.86));
     const header = panel.querySelector(".atlas-selection-header");
@@ -4926,11 +4951,15 @@ var MobileSelectionSheet = class {
     }, 400);
   }
   #cancelHint(consume = false) {
-    clearTimeout(this.#hintTimer);
-    this.#hintTimer = void 0;
-    this.#hintAnimation?.cancel();
-    this.#hintAnimation = void 0;
-    this.#panel?.removeAttribute("data-sheet-hinting");
+    if (this.#hintTimer !== void 0) {
+      clearTimeout(this.#hintTimer);
+      this.#hintTimer = void 0;
+    }
+    if (this.#hintAnimation) {
+      this.#hintAnimation.cancel();
+      this.#hintAnimation = void 0;
+      this.#panel?.removeAttribute("data-sheet-hinting");
+    }
     if (consume) this.#hintedKey = this.#key;
   }
   #makeInert(node) {
@@ -4960,7 +4989,7 @@ var MobileSelectionSheet = class {
     panel.removeAttribute("data-sheet-content-fit");
     for (const property of ["translate", "--atlas-sheet-height", "--atlas-choice-room", "--atlas-sheet-bottom-room"]) panel.style.removeProperty(property);
     delete panel.dataset.sheetOffset;
-    this.#handle.hidden = true;
+    if (!this.#handle.hidden) this.#handle.hidden = true;
   }
   destroy() {
     if (this.#disposed) return;
@@ -5316,6 +5345,8 @@ function travelLabelLayout(frame, pin, size, end, cue, approach, dot = false, pr
   const preferRight = cue ? cue.x - pin.x > Math.abs(cue.y - pin.y) : end.x < pin.x;
   const sides = preferRight ? [next, left] : [left, next];
   const columns = cue ? [...sides, middle] : [middle, ...sides];
+  const doorway = !cue && !dot && Math.abs(pin.x - end.x) >= 36 && Math.abs(pin.y - end.y) >= 50;
+  if (doorway) columns.unshift(pin.x > end.x ? Math.max(middle, end.x + 14) : Math.min(middle, end.x - w - 14));
   const onPath = Math.hypot(pin.x - end.x, pin.y - end.y) < 19;
   const horizontal = cue && Math.abs(cue.y - pin.y) < 1;
   const gap = horizontal ? turnGap : clearance + 11;
@@ -5548,7 +5579,7 @@ var SemanticMarkerModel = class {
   // current one. Closing a focused card, selecting another place or zooming
   // back often returns to one of them.
   #placeHistory = [];
-  #sharedPoints;
+  #sharedPoints = /* @__PURE__ */ new Map();
   #clusterScale;
   #dynamicRecords = [];
   #questOverview;
@@ -5718,15 +5749,17 @@ var SemanticMarkerModel = class {
   // whatever groupCoincidentMarkers joins, so both use one definition.
   #isolationKey(selectedPlace) {
     if (!selectedPlace) return void 0;
-    if (!this.#sharedPoints) {
-      const shared = /* @__PURE__ */ new Set();
-      const entries = this.#data.places.map((place) => ({ place, area: place.area, x: place.x, y: place.y }));
+    const area2 = String(selectedPlace.area);
+    let shared = this.#sharedPoints.get(area2);
+    if (!shared) {
+      shared = /* @__PURE__ */ new Set();
+      const entries = this.#data.places.filter((place) => String(place.area) === area2).map((place) => ({ place, area: place.area, x: place.x, y: place.y }));
       for (const group of groupCoincidentMarkers(entries)) {
         if (group.length > 1) for (const { place } of group) shared.add(place);
       }
-      this.#sharedPoints = shared;
+      this.#sharedPoints.set(area2, shared);
     }
-    return this.#sharedPoints.has(selectedPlace) ? selectedPlace : void 0;
+    return shared.has(selectedPlace) ? selectedPlace : void 0;
   }
   #adoptPlaceCache(cache) {
     this.#placeHistory = [cache, ...this.#placeHistory.filter((item) => item !== cache)].slice(0, placeHistoryLimit);
@@ -6224,13 +6257,324 @@ function createRouteReveal({ viewport, signal, reducedMotion, focus, camera, inv
   };
 }
 
-// travel-label.js
-function createTravelLabel({ stage, signal, worldPoint, project, frame, invalidate, redraw }) {
-  let label, key, name, observer, size, previous, last;
+// travel-flow-layout.js
+function travelFlowFrames(points, obstacles = []) {
+  const runs = [];
+  let length2 = 0, angle = 0, reverses = false;
+  for (let i = 1; i < points.length; i++) {
+    const a = points[i - 1], b = points[i];
+    const { x, y } = a;
+    const dx = b.x - a.x, dy = b.y - a.y;
+    const size = Math.hypot(dx, dy);
+    if (!size) continue;
+    const turn = Math.atan2(dy, dx) - angle;
+    const delta = Math.atan2(Math.sin(turn), Math.cos(turn));
+    if (runs.length && Math.abs(delta) > Math.PI - 1e-3) reverses = true;
+    angle += delta;
+    if (!runs.length || Math.abs(delta) > 1e-5) runs.push({ x, y, angle, d: length2 });
+    length2 += size;
+  }
+  if (length2 < 38) return;
+  const end = points.at(-1);
+  runs.push({ x: end.x, y: end.y, d: length2 });
+  const count3 = reverses ? 1 : Math.min(80, Math.max(1, Math.round(length2 / 82)));
+  const frames = [];
+  function frame(d, x, y, a, nearby) {
+    const edge = Math.min(d, length2 - d);
+    const alpha = Math.min(1, (edge - 13) / Math.min(12, length2 / 2 - 13));
+    let clear = 1;
+    for (const p of nearby) clear = Math.min(clear, (Math.hypot(x - p.x, y - p.y) - (p.radius ?? 16)) / 9);
+    frames.push({ d, x, y, angle: a, opacity: Math.max(0, Math.min(alpha, clear)) });
+  }
+  const fade = Math.min(25, length2 / 2);
+  for (let i = 0; i < runs.length - 1; i++) {
+    const a = runs[i], b = runs[i + 1], span = b.d - a.d;
+    const inset = Math.min(span / 3, 9);
+    const stops = [inset, span - inset, 13 - a.d, fade - a.d, length2 - fade - a.d, length2 - 13 - a.d];
+    const nearby = [];
+    for (const p of obstacles) {
+      const radius = p.radius ?? 16;
+      const along = ((p.x - a.x) * (b.x - a.x) + (p.y - a.y) * (b.y - a.y)) / span;
+      if (along < -radius - 9 || along > span + radius + 9) continue;
+      const normal = ((p.x - a.x) * (b.y - a.y) - (p.y - a.y) * (b.x - a.x)) / span;
+      if (Math.abs(normal) >= radius + 9) continue;
+      nearby.push(p);
+      for (const n of [-radius - 9, -radius, 0, radius, radius + 9]) stops.push(along + n);
+    }
+    frame(a.d, a.x, a.y, i ? (runs[i - 1].angle + a.angle) / 2 : a.angle, nearby);
+    for (const t of stops.sort((x, y) => x - y)) {
+      if (t <= 0 || t >= span) continue;
+      frame(a.d + t, a.x + (b.x - a.x) * t / span, a.y + (b.y - a.y) * t / span, a.angle, nearby);
+    }
+  }
+  const last = runs.at(-1);
+  frame(length2, last.x, last.y, runs.at(-2).angle, []);
+  return { frames, count: count3, spacing: length2 / count3 };
+}
+function sampleTravelArrows({ frames, count: count3, spacing }, elapsed, visit) {
+  const phase = (spacing / 2 + elapsed * 0.064) % spacing;
+  let j = 1;
+  for (let i = 0; i < count3; i++) {
+    const d = phase + i * spacing;
+    while (frames[j].d < d) j++;
+    const a = frames[j - 1], b = frames[j], t = (d - a.d) / (b.d - a.d);
+    visit(
+      a.x + (b.x - a.x) * t,
+      a.y + (b.y - a.y) * t,
+      a.angle + (b.angle - a.angle) * t,
+      a.opacity + (b.opacity - a.opacity) * t
+    );
+  }
+}
+function travelOriginLayout(bounds, start, size, path, avoid, ratio) {
+  const { w, h } = size, right = bounds.x + bounds.w, bottom = bounds.y + bounds.h;
+  if (start.x < bounds.x || start.x > right || start.y < bounds.y || start.y > bottom || w > bounds.w) return;
+  const first = path[1];
+  const below = first.y * ratio < -1;
+  for (const side of below ? [1, -1] : [-1, 1]) {
+    const y = side < 0 ? start.y - 20 - h : start.y + 20;
+    if (y < bounds.y || y + h > bottom) continue;
+    const offsets = first.x < 0 ? [20, w / 2, w - 20] : [w / 2, w - 20, 20];
+    for (const inset of offsets) {
+      const x = Math.max(bounds.x, Math.min(right - w, start.x - inset));
+      if (start.x - x < 13 || x + w - start.x < 13) continue;
+      const overlaps3 = (p) => {
+        const pad = p?.gap ?? 8;
+        return p && x < p.right + pad && x + w > p.left - pad && y < p.bottom + pad && y + h > p.top - pad;
+      };
+      if (bounds.obstacles?.some(overlaps3) || avoid.some(overlaps3)) continue;
+      const minX = (x - 8 - start.x) / ratio, maxX = (x + w + 8 - start.x) / ratio;
+      const minY = (y - 8 - start.y) / ratio, maxY = (y + h + 8 - start.y) / ratio;
+      if (path.some((b, i) => {
+        if (!i) return false;
+        const a = path[i - 1];
+        return minX < Math.max(a.x, b.x) && maxX > Math.min(a.x, b.x) && minY < Math.max(a.y, b.y) && maxY > Math.min(a.y, b.y);
+      })) continue;
+      return { x, y, side, pointer: start.x - x };
+    }
+  }
+}
+
+// travel-arrows.js
+function createTravelArrows(parent, palette) {
+  const view = parent.ownerDocument.defaultView;
+  const canvas = parent.ownerDocument.createElement("canvas");
+  canvas.className = "atlas-travel-arrows";
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  const glyph = new view.Path2D("M-3 -6L3 0L-3 6");
+  let motion, extent, left, top, width, height, density;
+  let frame, last, elapsed = 0;
+  function mark(x, y, angle, opacity) {
+    x -= left;
+    y -= top;
+    if (opacity <= 0 || x < -10 || x > width + 10 || y < -10 || y > height + 10) return;
+    const c = Math.cos(angle) * density, s = Math.sin(angle) * density;
+    ctx.setTransform(c, s, -s, c, x * density, y * density);
+    ctx.globalAlpha = opacity;
+    ctx.strokeStyle = palette.outlineColor;
+    ctx.lineWidth = 7;
+    ctx.stroke(glyph);
+    ctx.strokeStyle = palette.color;
+    ctx.lineWidth = 3.8;
+    ctx.stroke(glyph);
+  }
+  function paint() {
+    ctx.resetTransform();
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.lineJoin = ctx.lineCap = "round";
+    sampleTravelArrows(motion, elapsed, mark);
+  }
+  function tick(now) {
+    if (last === void 0 || now - last >= 15) {
+      elapsed += last === void 0 ? 0 : now - last;
+      last = now;
+      paint();
+    }
+    frame = view.requestAnimationFrame(tick);
+  }
+  function playback(run2, reset = false) {
+    if (!run2) {
+      if (frame !== void 0) view.cancelAnimationFrame(frame);
+      frame = last = void 0;
+      if (reset && elapsed) {
+        elapsed = 0;
+        if (motion) paint();
+      }
+    } else if (motion && frame === void 0) frame = view.requestAnimationFrame(tick);
+  }
+  function setPath(next) {
+    motion = next;
+    if (!next) {
+      canvas.remove();
+      playback(false);
+      return;
+    }
+    extent = { x: Infinity, y: Infinity, right: -Infinity, bottom: -Infinity };
+    for (const { x, y } of next.frames) {
+      extent.x = Math.min(extent.x, Math.floor(x) - 11);
+      extent.y = Math.min(extent.y, Math.floor(y) - 11);
+      extent.right = Math.max(extent.right, Math.ceil(x) + 11);
+      extent.bottom = Math.max(extent.bottom, Math.ceil(y) + 11);
+    }
+    left = top = void 0;
+    if (!canvas.parentNode) parent.append(canvas);
+  }
+  function position2(bounds, start, ratio) {
+    if (!motion) return;
+    const x = (bounds.x - start.x) / ratio, y = (bounds.y - start.y) / ratio;
+    const w = bounds.w / ratio, h = bounds.h / ratio;
+    const fits = left !== void 0 && (x >= left || left === extent.x) && (y >= top || top === extent.y) && (x + w <= left + width || left + width >= extent.right) && (y + h <= top + height || top + height >= extent.bottom);
+    if (!fits) {
+      width = Math.min(extent.right - extent.x, Math.ceil(w) + 256);
+      height = Math.min(extent.bottom - extent.y, Math.ceil(h) + 256);
+      left = Math.max(extent.x, Math.min(extent.right - width, Math.floor(x) - 128));
+      top = Math.max(extent.y, Math.min(extent.bottom - height, Math.floor(y) - 128));
+      density = Math.min(view.devicePixelRatio || 1, 2, 4096 / Math.max(width, height), Math.sqrt(24e5 / (width * height)));
+      const pixels = Math.ceil(width * density), rows = Math.ceil(height * density);
+      if (canvas.width !== pixels) canvas.width = pixels;
+      if (canvas.height !== rows) canvas.height = rows;
+      canvas.style.width = width + "px";
+      canvas.style.height = height + "px";
+      paint();
+    }
+    const transform = "translate(" + left * ratio + "px," + top * ratio + "px) scale(" + ratio + ")";
+    if (canvas.style.transform !== transform) canvas.style.transform = transform;
+  }
+  function destroy() {
+    playback(false);
+    canvas.remove();
+    canvas.width = canvas.height = 0;
+  }
+  return { setPath, position: position2, playback, destroy };
+}
+
+// travel-flow.js
+function createTravelFlow({ stage, signal, worldPoint, palette, places, reducedMotion, scale, zooming }) {
+  const doc = stage.ownerDocument;
+  let step, points, pins, root, arrows2, origin, size, path, nearStart, zoom, observer;
+  let onScreen = false, inView = false;
+  function playback() {
+    arrows2?.playback(!reducedMotion.matches && !doc.hidden && onScreen && inView, reducedMotion.matches);
+  }
   function clear() {
+    if (!root) return;
+    arrows2?.destroy();
+    observer.disconnect();
+    root.remove();
+    step = points = pins = root = arrows2 = origin = size = path = nearStart = zoom = observer = void 0;
+    onScreen = inView = false;
+  }
+  reducedMotion.addEventListener("change", playback, { signal });
+  doc.addEventListener("visibilitychange", playback, { signal });
+  signal.addEventListener("abort", clear, { once: true });
+  function select(next, track, viewport) {
+    if (step === next) return;
+    if (!next || next.fit.length < 2) return clear();
+    if (!root) mount(track, viewport);
+    else {
+      root.style.visibility = "hidden";
+      arrows2?.playback(false);
+      onScreen = false;
+      zoom = path = void 0;
+    }
+    step = next;
+    const first = worldPoint(step.fit[0]);
+    const relative = (point) => {
+      const p = worldPoint(point);
+      return { x: p.x - first.x, y: p.y - first.y };
+    };
+    points = step.fit.map(relative);
+    pins = places.filter((place) => place.area === step.fit[0].area).map(relative);
+    if (origin && !step.originLabel) {
+      origin.remove();
+      origin = size = void 0;
+    } else if (step.originLabel && !origin) {
+      origin = doc.createElement("div");
+      origin.className = "atlas-travel-origin";
+      const name = doc.createElement("span");
+      name.textContent = step.originLabel;
+      origin.append(name);
+      root.append(origin);
+    } else if (origin && origin.textContent !== step.originLabel) {
+      origin.firstChild.firstChild.data = step.originLabel;
+      size = void 0;
+    }
+  }
+  function mount(track, viewport) {
+    root = doc.createElement("div");
+    root.className = "atlas-travel-flow";
+    root.style.visibility = "hidden";
+    root.setAttribute("aria-hidden", "true");
+    arrows2 = createTravelArrows(root, palette);
+    track.append(root);
+    const mounted = root;
+    observer = new IntersectionObserver(([entry]) => {
+      if (root !== mounted) return;
+      inView = entry.isIntersecting;
+      playback();
+    });
+    observer.observe(viewport);
+  }
+  function build(start, cue, nextZoom) {
+    zoom = nextZoom;
+    const scaled = (p) => ({ x: p.x * zoom, y: p.y * zoom });
+    path = points.map(scaled);
+    const obstacles = pins.map(scaled);
+    nearStart = obstacles.filter((p) => Math.abs(p.x) < 250 && Math.abs(p.y) < 85);
+    if (cue) obstacles.push({ x: cue.x - start.x, y: cue.y - start.y, radius: 32 });
+    arrows2?.setPath(travelFlowFrames(path, obstacles));
+    playback();
+  }
+  function position2(bounds, start, end, pin, cue, label, measure) {
+    if (!root) return;
+    if (measure && origin && !size) size = { w: origin.offsetWidth, h: origin.offsetHeight };
+    const now = scale();
+    if (!path && (!measure || zooming())) return;
+    const visible = points.some((p, i) => {
+      if (!i) return false;
+      const a = points[i - 1];
+      return start.x + Math.max(p.x, a.x) * now >= bounds.x && start.y + Math.max(p.y, a.y) * now >= bounds.y && start.x + Math.min(p.x, a.x) * now <= bounds.x + bounds.w && start.y + Math.min(p.y, a.y) * now <= bounds.y + bounds.h;
+    });
+    if (visible !== onScreen) {
+      onScreen = visible;
+      root.style.visibility = visible ? "" : "hidden";
+      playback();
+    }
+    if (!visible) return;
+    if (measure && (!zoom || Math.abs(zoom / now - 1) > (zooming() ? 0.25 : 1e-5))) build(start, cue, now);
+    if (!path) return;
+    const ratio = now / zoom;
+    arrows2?.position(bounds, start, ratio);
+    if (!origin) return;
+    const box2 = (p, r, gap) => p && { left: p.x - r, top: p.y - r, right: p.x + r, bottom: p.y + r, gap };
+    const placement = Math.hypot(end.x - start.x, end.y - start.y) > 65 && travelOriginLayout(bounds, start, size, path, [
+      label,
+      box2(pin, 22),
+      box2(end, 11),
+      box2(cue, 34),
+      ...nearStart.map((p) => box2({ x: start.x + p.x * ratio, y: start.y + p.y * ratio }, 11, 1))
+    ], ratio);
+    origin.style.visibility = placement ? "" : "hidden";
+    if (placement) {
+      origin.style.transform = `translate(${(placement.x - start.x).toFixed(5)}px, ${(placement.y - start.y).toFixed(5)}px)`;
+      origin.style.setProperty("--tip", placement.pointer.toFixed(5) + "px");
+      origin.toggleAttribute("data-below", placement.side > 0);
+    }
+  }
+  return { select, position: position2, clear };
+}
+
+// travel-label.js
+function createTravelLabel({ stage, signal, worldPoint, project, frame, invalidate, redraw, palette, places, reducedMotion, scale, zooming }) {
+  const flow = palette?.followStep ? createTravelFlow({ stage, signal, worldPoint, palette, places, reducedMotion, scale, zooming }) : void 0;
+  let viewport, track, label, key, name, observer, size, previous, last;
+  function clear() {
+    flow?.clear();
     if (!label) return;
     observer?.disconnect();
-    label.remove();
+    (viewport ?? label).remove();
+    viewport = track = void 0;
     label = key = name = observer = size = previous = last = void 0;
     if (!signal.aborted) invalidate("content");
   }
@@ -6244,16 +6588,27 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
     key.className = "atlas-travel-letter";
     label.setAttribute("aria-hidden", "true");
     label.append(key, name);
-    stage.append(label);
-    observer = new ResizeObserver(() => {
-      if (!signal.aborted && label && !label.hidden) {
+    if (flow) {
+      viewport = doc.createElement("div");
+      viewport.className = "atlas-travel-viewport";
+      track = doc.createElement("div");
+      track.className = "atlas-travel-track";
+      viewport.append(track);
+      stage.append(viewport);
+    }
+    (track ?? stage).append(label);
+    invalidate("content");
+    observer = new ResizeObserver(([entry]) => {
+      const box2 = entry.borderBoxSize?.[0];
+      if (box2 && size && Math.round(box2.inlineSize) === size.w && Math.round(box2.blockSize) === size.h) return;
+      if (!signal.aborted && label) {
         size = void 0;
         redraw();
       }
     });
-    observer.observe(label);
+    observer.observe(label, { box: "border-box" });
   }
-  function update(selection) {
+  function update(selection, activePath) {
     const route = selection.travel;
     if (!route?.pinLabels) return clear();
     const step = route.steps[selection.linkedRouteStep];
@@ -6262,10 +6617,13 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
     const bounds = frame();
     if (!label) mount();
     const newStep = previous?.route !== route || previous.step !== step;
-    const changed = newStep || label.hidden;
+    const changed = newStep || label.style.visibility === "hidden";
     if (newStep) {
-      key.textContent = step.letter;
-      name.textContent = step.pinLabel ?? target.name;
+      const title = step.pinLabel ?? target.name;
+      if (key.firstChild) key.firstChild.data = step.letter;
+      else key.textContent = step.letter;
+      if (name.firstChild) name.firstChild.data = title;
+      else name.textContent = title;
       const next = route.steps[selection.linkedRouteStep + 1];
       const turn = step.cue && turnLabelPath(step.fit, next?.fit).map((p) => worldPoint(p));
       previous = { route, step, turn };
@@ -6276,26 +6634,26 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       label.style.maxWidth = maxWidth;
       size = void 0;
     }
+    flow?.select(activePath === step.fit ? step : void 0, track, viewport);
     if (!size) {
-      label.hidden = false;
       size = { w: label.offsetWidth, h: label.offsetHeight };
     }
-    position2(selection, step, target, bounds, changed);
+    position2(selection, step, target, bounds, changed, true);
   }
   function move(selection) {
     const route = selection.travel;
     if (!size || previous.route !== route || previous.step !== route.steps[selection.linkedRouteStep]) return;
-    position2(selection, previous.step, travelPlace(selection), frame(), label.hidden);
+    position2(selection, previous.step, travelPlace(selection), frame(), label.style.visibility === "hidden");
   }
-  function position2(selection, step, target, bounds, changed) {
+  function position2(selection, step, target, bounds, changed, measure = false) {
     const route = selection.travel;
     const end = project(worldPoint(route.locations[step.letter]));
     const pin = target ? project(worldPoint(target)) : end;
     let cue;
     if (step.cue) {
       const point = project(worldPoint(step.cue));
-      const { dx, dy } = travelCueOffset(point, end, 1, true);
-      cue = { x: point.x + dx, y: point.y + dy };
+      const { dx: dx2, dy: dy2 } = travelCueOffset(point, end, 1, true);
+      cue = { x: point.x + dx2, y: point.y + dy2 };
     }
     const approach = !cue && step.fit.length > 1 ? project(worldPoint(step.fit.at(-2))) : void 0;
     const placement = travelLabelLayout(
@@ -6309,25 +6667,37 @@ function createTravelLabel({ stage, signal, worldPoint, project, frame, invalida
       changed ? void 0 : last?.side,
       previous.turn?.map(project)
     );
+    const start = track ? project(worldPoint(step.fit[0])) : { x: 0, y: 0 };
+    const translated = track && (previous.x !== start.x || previous.y !== start.y);
+    if (translated) {
+      previous.x = start.x;
+      previous.y = start.y;
+      track.style.transform = `translate(${start.x}px, ${start.y}px)`;
+    }
+    flow?.position(bounds, start, end, pin, cue, placement && {
+      left: placement.x,
+      top: placement.y,
+      right: placement.x + size.w,
+      bottom: placement.y + size.h
+    }, measure);
     if (!placement) {
-      if (!label.hidden) {
-        label.hidden = true;
-        invalidate("content");
-      }
+      if (label.style.visibility !== "hidden") label.style.visibility = "hidden";
       return;
     }
     const { x, y, pointer: pointer2 } = placement;
-    const moved2 = last?.x !== x || last.y !== y;
-    if (!changed && !moved2 && last.pinX === pin.x && last.pinY === pin.y && last.size === size) return;
-    last = { x, y, pinX: pin.x, pinY: pin.y, size, side: placement.side };
-    label.hidden = false;
-    label.style.transform = `translate(${x}px, ${y}px)`;
+    const left = x - start.x, top = y - start.y, dx = pin.x - x, dy = pin.y - y;
+    if (!changed && last?.size === size && Math.abs(last.left - left) < 1e-6 && Math.abs(last.top - top) < 1e-6 && Math.abs(last.dx - dx) < 1e-6 && Math.abs(last.dy - dy) < 1e-6) {
+      if (translated) invalidate("overlay", { x, y, w: size.w, h: size.h });
+      return;
+    }
+    last = { left, top, dx, dy, size, side: placement.side };
+    if (label.style.visibility) label.style.visibility = "";
+    label.style.transform = `translate(${left}px, ${top}px)`;
     label.style.setProperty("--pointer-length", pointer2.length + "px");
     label.style.setProperty(
       "--pointer-transform",
       `translate(${pointer2.x}px, ${pointer2.y}px) rotate(${pointer2.angle}rad)`
     );
-    if (changed || moved2) invalidate(changed ? "content" : "panels");
   }
   return { update, move, clear };
 }
@@ -6366,6 +6736,15 @@ function createPlaceOverlay({ lookup, stage, panel, signal, worldPoint, project 
   return {
     covers: (place) => Boolean(definition(place)),
     select,
+    // Let the host's selection-change microtasks finish building the card
+    // before measuring it. A new mount or teardown cancels this fit.
+    afterMount(place, fit) {
+      const session = active;
+      if (!session || session.place !== place || session.travel) return;
+      queueMicrotask(() => {
+        if (active === session) fit(session.fit);
+      });
+    },
     get fit() {
       return active?.fit;
     },
@@ -6378,7 +6757,7 @@ function createPlaceOverlay({ lookup, stage, panel, signal, worldPoint, project 
 }
 
 // camera-flight.js
-function planCameraFlight(start, destination, viewport, minimumFitScale, { fly = false, stepZoomRatio } = {}) {
+function planCameraFlight(start, destination, viewport, minimumFitScale, { fly = false, stepZoomRatio, quick = false } = {}) {
   const viewportWidth = viewport.width, viewportHeight = viewport.height;
   const centerX = viewportWidth / 2;
   const centerY = viewportHeight / 2;
@@ -6400,6 +6779,7 @@ function planCameraFlight(start, destination, viewport, minimumFitScale, { fly =
     const turn = 0.33 + 0.14 * levelsOut / (levelsOut + levelsIn);
     flight = { scale: widestScale, turn };
   }
+  if (quick && !fly && !flight) duration = Math.min(380, baseDuration * 0.4);
   return { duration, flight };
 }
 function sampleCameraFlight({ start, destination, duration, flight }, elapsed, viewport) {
@@ -6491,7 +6871,6 @@ var CameraController = class {
   }
   moveTo(destination, animate, options = {}) {
     if (this.#disposed) return false;
-    const { fly = false, stepZoomRatio } = options;
     this.#constrain(destination);
     if (!this.#port) {
       this.#motion = void 0;
@@ -6511,7 +6890,7 @@ var CameraController = class {
         destination,
         { width: this.#viewport.width, height: this.#viewport.height },
         worldFitScale(this.#world, { width: this.#viewport.width, height: this.#viewport.height }),
-        { fly, stepZoomRatio }
+        options
       );
       const time = this.#now();
       if (this.#disposed) return false;
@@ -7080,7 +7459,7 @@ var ClickSelectionSurface = class {
     const nodes = this.#nodes;
     this.#naturalSize = void 0;
     this.#hold = this.#placed = void 0;
-    if (nodes.pointer) nodes.pointer.setAttribute("hidden", "");
+    if (nodes.pointer && !nodes.pointer.hasAttribute("hidden")) nodes.pointer.setAttribute("hidden", "");
     nodes.mapShell.dispatchEvent(new this.#document.defaultView.CustomEvent("atlas-selection-change", {
       bubbles: true,
       detail: {
@@ -7092,7 +7471,8 @@ var ClickSelectionSurface = class {
     }));
     if (!this.#active()) return;
     this.#popover = !nodes.panel.hidden && !this.hasSteps() && !this.#metadata.panelForPlace?.(this.#selection.place);
-    nodes.panel.dataset.presentation = this.#popover ? "popover" : "left";
+    const presentation = this.#popover ? "popover" : "left";
+    if (nodes.panel.dataset.presentation !== presentation) nodes.panel.dataset.presentation = presentation;
     nodes.panel.setAttribute("role", this.#popover ? "dialog" : "region");
     const closeLabel = this.#selection.travel ? this.#metadata.clearTravelOnClose ? "Clear and close directions" : "Close directions" : this.#popover ? "Close pin details" : "Clear selection";
     nodes.clear.setAttribute("aria-label", closeLabel);
@@ -7103,7 +7483,7 @@ var ClickSelectionSurface = class {
       nodes.panel.style.removeProperty("--atlas-popover-photo-room");
       nodes.panel.removeAttribute("data-popover-scroll-card");
     }
-    if (nodes.photo) {
+    if (nodes.photo && (!nodes.photo.hidden || nodes.photo.firstChild)) {
       nodes.photo.replaceChildren();
       nodes.photo.hidden = true;
     }
@@ -7964,10 +8344,11 @@ function chevronLines(points, project) {
   }
   return lines;
 }
-function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor, chevrons, alternative, destinationHighlight } = {}) {
+function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast = false, outlineColor, chevrons, alternative, destinationHighlight, activePath } = {}) {
   const routeFeatures = [];
   const validColor = (color2) => typeof color2 === "string" && /^#[0-9a-f]{6}$/i.test(color2);
   const showDirection = highContrast && validColor(chevrons?.color) && validColor(chevrons?.outlineColor);
+  const focus = showDirection && routes?.length && activePath?.length ? activePath.map(({ area: area2, x, y }) => toAreaWorld(area2, [x, y])) : void 0;
   const appearance = prepareAtlasRouteAppearance(routes);
   const routeGeometry = {
     perRouteVertexLimit: 4096,
@@ -8024,9 +8405,13 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
       routeFeatures.push(atlasSceneFeature(
         "travel-route:" + index,
         { type: "LineString", coordinates: points.map(toLngLat) },
-        { atlasKind: "route-path", atlasLayer: "routes", routeLineColor: override?.lineColor ?? "#50eaff" }
+        {
+          atlasKind: focus ? "route-context" : "route-path",
+          atlasLayer: "routes",
+          routeLineColor: focus && validColor(chevrons.contextColor) ? chevrons.contextColor : override?.lineColor ?? "#50eaff"
+        }
       ));
-      if (showDirection && route.oneWay) {
+      if (!focus && showDirection && route.oneWay) {
         const lines = chevronLines(points, toLngLat);
         if (lines.length) routeFeatures.push(atlasSceneFeature(
           "travel-chevrons:" + index,
@@ -8039,7 +8424,7 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
       worldDashed ? { type: "MultiLineString", coordinates: prepared.lines.map((line) => line.map(toLngLat)) } : { type: "LineString", coordinates: points.map(toLngLat) },
       properties
     ));
-    const ends = highContrast && start[0] === end[0] && start[1] === end[1] ? [start] : [start, end];
+    const ends = focus ? [] : highContrast && start[0] === end[0] && start[1] === end[1] ? [start] : [start, end];
     for (const [p, point] of ends.entries()) routeFeatures.push(atlasSceneFeature(
       `route-end:${index}:${p}`,
       { type: "Point", coordinates: toLngLat(point) },
@@ -8059,6 +8444,26 @@ function prepareAtlasTravelRoutes(routes, toAreaWorld, toLngLat, { highContrast 
         angle: Math.atan2(end[1] - previous[1], end[0] - previous[0]) * 180 / Math.PI
       }));
     }
+  }
+  if (focus) {
+    const first = focus[0], last = focus.at(-1);
+    if (focus.length > 1) {
+      routeFeatures.push(atlasSceneFeature(
+        "travel-active",
+        { type: "LineString", coordinates: focus.map(toLngLat) },
+        { atlasKind: "route-path", atlasLayer: "routes", routeLineColor: appearance.overrides[0]?.lineColor ?? "#50eaff" }
+      ));
+      routeFeatures.push(atlasSceneFeature(
+        "travel-start",
+        { type: "Point", coordinates: toLngLat(first) },
+        { atlasKind: "route-dot", atlasLayer: "routes" }
+      ));
+    }
+    routeFeatures.push(atlasSceneFeature(
+      "travel-stop",
+      { type: "Point", coordinates: toLngLat(last) },
+      { atlasKind: "route-dot", atlasLayer: "routes", routeEndpointColor: validColor(chevrons.stopColor) ? chevrons.stopColor : "#fff" }
+    ));
   }
   const result = { features: routeFeatures, routeGeometry };
   if (appearance.lineColor || appearance.endpointColor || appearance.patterns.length) {
@@ -22208,7 +22613,7 @@ var intersects = (a, b, margin = 0) => a.x + a.w > b.x - margin && a.x < b.x + b
 function passingZoom(scale, previous, touch) {
   if (!(previous > 0)) return false;
   const delta = (scale - previous) / previous;
-  return delta < -1e-9 || !!touch && delta > 1e-9;
+  return delta < -1e-9 || delta > (touch ? 1e-9 : 0.01);
 }
 function subtractRectangles(rectangle, cutouts) {
   let pieces = [{ ...rectangle }];
@@ -22453,6 +22858,8 @@ var maxUploads = 2;
 var hardBudget = 256 * 1024 * 1024;
 var bandPixels = 384 * 1024;
 var minBandBytes = 2 * 1024 * 1024;
+var largeImageBytes = 8 * 1024 * 1024;
+var stationaryUploadMs = 2;
 var ArtworkResidency = class {
   #decoder = new ArtworkDecoder();
   #imageBase;
@@ -22461,12 +22868,13 @@ var ArtworkResidency = class {
   #repaintPort;
   #gl;
   #resources = /* @__PURE__ */ new Map();
+  #resolvedSources = /* @__PURE__ */ new Map();
   #queue = /* @__PURE__ */ new Set();
   #recordsByHandle = /* @__PURE__ */ new WeakMap();
   #maximumTextureEdge = 4096;
   #activeDecodes = 0;
-  #pacePan = false;
-  #bandUploads = isAppleWebKit();
+  #paceLoads = false;
+  #bandUploads = true;
   #staged;
   #textureBytes = 0;
   #decodedBytes = 0;
@@ -22503,7 +22911,13 @@ var ArtworkResidency = class {
     return typeof performance === "object" ? performance.now() : Date.now();
   }
   #absolute(source) {
-    return new URL(source, this.#imageBase).href;
+    if (typeof source !== "string" || typeof this.#imageBase !== "string") return new URL(source, this.#imageBase).href;
+    const known = this.#resolvedSources.get(source);
+    if (known !== void 0) return known;
+    const url = new URL(source, this.#imageBase).href;
+    if (this.#resolvedSources.size >= 2048) this.#resolvedSources.clear();
+    this.#resolvedSources.set(source, url);
+    return url;
   }
   #announce(status) {
     const announce = this.#announcePort;
@@ -22557,8 +22971,8 @@ var ArtworkResidency = class {
     resource.lastUsed = this.#now();
     resource.rank = Math.min(resource.rank, 2.5);
   }
-  endPlan(pacePan = false) {
-    this.#pacePan = pacePan;
+  endPlan(paceLoads = false) {
+    this.#paceLoads = paceLoads;
     for (const resource of this.#resources.values()) {
       if (resource.wanted) continue;
       if (resource.state === "queued") {
@@ -22576,9 +22990,12 @@ var ArtworkResidency = class {
       if (!resource.wanted && !resource.texture && !resource.bitmap && ["idle", "deferred"].includes(resource.state)) this.#resources.delete(resource.url);
     }
     this.#finishPlanAdmission();
-    clearTimeout(this.#retryTimer);
+    if (this.#retryTimer !== void 0) {
+      clearTimeout(this.#retryTimer);
+      this.#retryTimer = void 0;
+    }
     let earliest = Infinity;
-    for (const resource of this.#resources.values()) if (resource.wanted && resource.retryAt > this.#now()) earliest = Math.min(earliest, resource.retryAt);
+    for (const resource of this.#resources.values()) if (resource.wanted && resource.retryAt && resource.retryAt > this.#now()) earliest = Math.min(earliest, resource.retryAt);
     if (Number.isFinite(earliest)) this.#retryTimer = setTimeout(this.#repaintPort, Math.max(1, earliest - this.#now()));
     this.#pump();
   }
@@ -22670,10 +23087,12 @@ var ArtworkResidency = class {
   #finishPlanAdmission() {
     const protectedTotal = this.#protectedBytes();
     const target = Math.min(hardBudget, Math.max(this.#desiredBudget, protectedTotal));
-    const candidates = [...this.#resources.values()].filter((resource) => resource.texture && !(resource.wanted && resource.coverageProtected)).sort((a, b) => Number(a.wanted) - Number(b.wanted) || b.rank - a.rank || b.distance - a.distance || a.lastUsed - b.lastUsed);
-    for (const resource of candidates) {
-      if (this.#textureBytes <= target) break;
-      this.#evict(resource);
+    if (this.#textureBytes > target) {
+      const candidates = [...this.#resources.values()].filter((resource) => resource.texture && !(resource.wanted && resource.coverageProtected)).sort((a, b) => Number(a.wanted) - Number(b.wanted) || b.rank - a.rank || b.distance - a.distance || a.lastUsed - b.lastUsed);
+      for (const resource of candidates) {
+        if (this.#textureBytes <= target) break;
+        this.#evict(resource);
+      }
     }
     this.#budget = Math.min(hardBudget, Math.max(this.#desiredBudget, this.#textureBytes));
     for (const resource of this.#resources.values()) if (resource.wanted && resource.state === "deferred") {
@@ -22703,7 +23122,7 @@ var ArtworkResidency = class {
         decodeOptions.resizeQuality = "high";
         resource.downsampled = true;
       }
-      const bands = this.#canBand() ? {
+      const bands = this.#paceLoads && this.#canBand() ? {
         edge: maximumEdge,
         maxBytes: maximumImageBytes,
         minBytes: minBandBytes,
@@ -22780,7 +23199,7 @@ var ArtworkResidency = class {
   }
   #pump() {
     if (this.#lifetime.disposed || this.#lifetime.contextLost) return;
-    const limit = this.#pacePan ? 1 : maxDecodes;
+    const limit = this.#paceLoads ? 1 : maxDecodes;
     while (this.#queue.size && this.#activeDecodes < limit && this.#decodedBytes < Math.max(8 * 1024 * 1024, this.#samplingBudget * 0.35)) {
       let chosen;
       for (const resource of this.#queue) if (!chosen || resource.rank < chosen.rank || resource.rank === chosen.rank && resource.distance < chosen.distance) chosen = resource;
@@ -22794,13 +23213,14 @@ var ArtworkResidency = class {
   }
   #canBand() {
     const gl = this.#gl;
-    return this.#pacePan && this.#bandUploads && gl?.texStorage2D && gl.texSubImage2D && gl.UNPACK_SKIP_ROWS !== void 0;
+    return this.#bandUploads && gl?.texStorage2D && gl.texSubImage2D && gl.UNPACK_SKIP_ROWS !== void 0;
   }
   #uploadRows(resource) {
     if (resource.bitmap.strips) return resource.bitmap.strips[this.#staged?.nextStrip ?? 0].height;
-    if (!this.#staged && (!this.#canBand() || resource.bitmapBytes <= minBandBytes)) return 0;
+    const threshold = this.#paceLoads ? minBandBytes : largeImageBytes;
+    if (!this.#staged && (resource.bitmapBytes <= threshold || !this.#canBand())) return 0;
     const remaining = resource.bitmap.height - (this.#staged?.y ?? 0);
-    const pixels = this.#pacePan ? bandPixels : bandPixels * 2;
+    const pixels = this.#paceLoads ? bandPixels : bandPixels * 2;
     return Math.min(remaining, Math.max(1, Math.floor(pixels / resource.bitmap.width)));
   }
   // Charge the complete allocation up front. A partial texture stays private
@@ -22867,7 +23287,12 @@ var ArtworkResidency = class {
       }
       let partial = false;
       try {
+        const batch = rows && !this.#paceLoads && bytes > largeImageBytes && !resource.bitmap.strips;
+        const deadline = batch ? this.#now() + stationaryUploadMs : 0;
         partial = !this.#uploadPiece(resource, rows);
+        while (partial && batch && this.#now() < deadline) {
+          partial = !this.#uploadPiece(resource, this.#uploadRows(resource));
+        }
         if (partial) break;
         resource.state = "ready";
         resource.lastUsed = this.#now();
@@ -22919,6 +23344,7 @@ var ArtworkResidency = class {
       this.#releaseTexture(resource);
     }
     this.#resources.clear();
+    this.#resolvedSources.clear();
   }
   finishCleanup() {
     this.#textureBytes = 0;
@@ -23711,7 +24137,7 @@ var ArtworkPlanner = class {
       h: (height + 2 * margin) / camera.scale
     };
   }
-  plan(worldCamera, viewportWidth, viewportHeight, ratio, deferDetail = false, pacePan = false) {
+  plan(worldCamera, viewportWidth, viewportHeight, ratio, deferDetail = false, paceLoads = false) {
     if (this.#readArtwork) this.#syncArtwork();
     const worldView = this.#viewportRectangle(worldCamera, viewportWidth, viewportHeight, 96);
     const worldViewport = this.#viewportRectangle(worldCamera, viewportWidth, viewportHeight);
@@ -23805,7 +24231,7 @@ var ArtworkPlanner = class {
         if (detail.resource?.texture && detail.resource !== fallback.resource) materials.push(detail);
       }
     }
-    this.#residency.endPlan(pacePan && Boolean(overview));
+    this.#residency.endPlan(paceLoads && Boolean(overview));
     return { overview, areaMaterials, placements };
   }
 };
@@ -23952,8 +24378,10 @@ var ArtworkMesh = class {
       if (!texture) continue;
       const sampling = command.sampling;
       if (sampling !== void 0) return this.#drawSampled(i, texture, sampling);
+      const start = i;
+      while (this.#commands[i + 1]?.resource === command.resource && this.#commands[i + 1].sampling === void 0) i++;
       this.#gl.bindTexture(this.#gl.TEXTURE_2D, texture);
-      this.#gl.drawArrays(this.#gl.TRIANGLES, i * 6, 6);
+      this.#gl.drawArrays(this.#gl.TRIANGLES, start * 6, (i - start + 1) * 6);
       this.#draws++;
     }
     this.#gl.bindVertexArray(null);
@@ -24193,9 +24621,9 @@ function createAtlasSceneRasterLayer(scene, options = {}) {
       if (!(camera.scale > 0) || ![camera.x, camera.y, camera.scale].every(Number.isFinite)) return;
       const previousScale = lastFrame?.camera.scale;
       const deferDetail = motion?.zooming && passingZoom(camera.scale, previousScale, touch?.matches);
-      const pacePan = touch?.matches && motion.moving && !motion.zooming && map.isMoving?.();
-      let framePlan = planner.plan(camera, width, height, ratio, deferDetail, pacePan);
-      if (residency.uploadReady()) framePlan = planner.plan(camera, width, height, ratio, deferDetail, pacePan);
+      const paceLoads = motion?.zooming ? !touch?.matches : motion?.moving && map.isMoving?.();
+      let framePlan = planner.plan(camera, width, height, ratio, deferDetail, paceLoads);
+      if (residency.uploadReady()) framePlan = planner.plan(camera, width, height, ratio, deferDetail, paceLoads);
       if (deferDetail && framePlan.overview) repaint();
       mesh.updateGeometry(framePlan);
       lastFrame = { camera, width, height, ratio };
@@ -24369,16 +24797,15 @@ function bevelForShape({ radii, w, h }, optics = ATLAS_GLASS_OPTICS) {
   const half = Math.max(0, Math.min(w, h) / 2), clamped = radii.map((radius) => Math.min(Math.max(0, radius), half));
   return { radii: clamped, ...bevelFor({ corner: Math.max(...clamped), w, h }, optics) };
 }
-function squircle(x) {
-  return Math.pow(1 - Math.pow(1 - x, 4), 0.25);
-}
 function squircleSlope(x) {
   const r = 1 - x;
   return Math.pow(Math.max(1 - r * r * r * r, GLASS_SLOPE_FLOOR), -0.75) * r * r * r;
 }
-function snellSample(x, { bevel, thickness }, n = ATLAS_GLASS_OPTICS.n) {
-  const t1 = Math.atan(thickness / bevel * squircleSlope(x)), t2 = Math.asin(Math.sin(t1) / n);
-  return { t1, shift: thickness * squircle(x) * Math.tan(t1 - t2), steep: 1 - Math.cos(t1) };
+function bevelTilt(x, { bevel, thickness }) {
+  return Math.atan(thickness / bevel * squircleSlope(x));
+}
+function bevelSteepness(x, shape) {
+  return 1 - Math.cos(bevelTilt(x, shape));
 }
 function lightDirection(angle = ATLAS_GLASS_OPTICS.lightAngle) {
   const radians = angle * Math.PI / 180;
@@ -24596,6 +25023,7 @@ var GlassPasses = class {
   #format = 0;
   #maxTexture = 0;
   #budget;
+  #layout;
   #chains = /* @__PURE__ */ new Map();
   // surface id -> { key, levels, spare, separate }
   #checked = /* @__PURE__ */ new Set();
@@ -24644,12 +25072,8 @@ var GlassPasses = class {
   draw(framebuffer, plan, canvas) {
     const gl = this.#gl;
     if (!this.#programs || !gl || gl.isContextLost()) return [];
-    const surfaces = /* @__PURE__ */ new Map();
-    for (const surface of plan?.surfaces ?? []) if (!surfaces.has(surface.id)) surfaces.set(surface.id, surface);
-    const entries = planRegions([...surfaces.values()], canvas, { maxTexture: this.#maxTexture, budgetBytes: this.#budget });
-    const planned = new Set(entries.filter((entry) => entry.region).map((entry) => entry.id));
-    for (const id of [...this.#chains.keys()]) if (!planned.has(id)) this.#releaseChain(id);
-    if (!planned.size) return [];
+    const entries = this.#regions(plan?.surfaces, canvas);
+    if (!entries.length) return [];
     const optics = plan.optics ?? ATLAS_GLASS_OPTICS, backdrop = plan.backdrop ?? NO_BACKDROP, drawn = [];
     gl.disable(gl.BLEND);
     gl.disable(gl.DEPTH_TEST);
@@ -24660,11 +25084,10 @@ var GlassPasses = class {
     gl.bindSampler(1, null);
     gl.bindVertexArray(this.#vertexArray);
     try {
-      for (const { id, region } of entries) {
-        if (!region) continue;
+      for (const { id, surface, region } of entries) {
         const chain = this.#chainFor(id, region);
         if (!chain) continue;
-        this.#drawSurface(framebuffer, surfaces.get(id), region, chain, backdrop, canvas, optics);
+        this.#drawSurface(framebuffer, surface, region, chain, canvas, optics, drawn.length === 0 ? backdrop : null);
         drawn.push(id);
       }
     } finally {
@@ -24680,8 +25103,27 @@ var GlassPasses = class {
     }
     return drawn;
   }
+  // A camera move changes the pixels behind the glass, not its footprint.
+  // Reuse the region and Gaussian calculations for the view's frozen list.
+  // Custom ports can still reuse and mutate their input between draws.
+  #regions(list, canvas) {
+    const last = this.#layout, { width, height, ratio } = canvas;
+    if (last && last.list === list && last.width === width && last.height === height && last.ratio === ratio) return last.entries;
+    this.#layout = void 0;
+    const surfaces = /* @__PURE__ */ new Map();
+    for (const surface of list ?? []) if (!surfaces.has(surface.id)) surfaces.set(surface.id, surface);
+    const regions = planRegions([...surfaces.values()], canvas, { maxTexture: this.#maxTexture, budgetBytes: this.#budget });
+    const entries = regions.filter((entry) => entry.region).map(({ id, region }) => ({ id, region, surface: surfaces.get(id) }));
+    const planned = new Set(entries.map((entry) => entry.id));
+    for (const id of this.#chains.keys()) if (!planned.has(id)) this.#releaseChain(id);
+    if (list?.length && Object.isFrozen(list) && list.every((surface) => Object.isFrozen(surface) && Object.isFrozen(surface.box) && Object.isFrozen(surface.clip))) {
+      this.#layout = { list, width, height, ratio, entries };
+    }
+    return entries;
+  }
   /** Drops every handle without deleting: the context was lost. */
   forget() {
+    this.#layout = void 0;
     this.#gl = this.#programs = this.#vertexArray = null;
     this.#chains.clear();
     this.#checked.clear();
@@ -24748,7 +25190,7 @@ var GlassPasses = class {
   }
   // The four passes for one surface, with the values GLASS_UNIFORM_VALUES
   // (glass-shaders.js) requires, so every read stays inside what was written.
-  #drawSurface(framebuffer, surface, { rect, scissor, region, valid, plan }, chain, backdrop, canvas, optics) {
+  #drawSurface(framebuffer, surface, { rect, scissor, region, valid, plan }, chain, canvas, optics, firstBackdrop) {
     const gl = this.#gl, { downsample, gaussian, final } = this.#programs, levels = plan.levels;
     const size = (level) => [region.w >> level, region.h >> level];
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
@@ -24786,7 +25228,7 @@ var GlassPasses = class {
       blurred = target;
     }
     const u = final.uniforms, ratio = canvas.ratio, box2 = surface.box;
-    const shape = bevelForShape({ radii: surface.radii, w: box2.w, h: box2.h }, optics), light = lightDirection(optics.lightAngle);
+    const shape = bevelForShape({ radii: surface.radii, w: box2.w, h: box2.h }, optics);
     const tone = surface.tone ?? IDENTITY_TONE, edgeTone = surface.edgeTone ?? tone;
     gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
     gl.viewport(0, 0, canvas.width, canvas.height);
@@ -24797,8 +25239,7 @@ var GlassPasses = class {
     gl.bindTexture(gl.TEXTURE_2D, chain.levels[0].texture);
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, blurred.texture);
-    gl.uniform1i(u.u_blur, 0);
-    gl.uniform1i(u.u_original, 1);
+    if (firstBackdrop) this.#frameUniforms(u, firstBackdrop, canvas, optics);
     gl.uniform1i(u.u_smooth, levels ? 1 : 0);
     gl.uniform1f(u.u_step, plan.step);
     gl.uniform2f(u.u_origin, region.x, region.y);
@@ -24808,25 +25249,30 @@ var GlassPasses = class {
     gl.uniform1f(u.u_opacity, surface.opacity ?? 1);
     gl.uniformMatrix3fv(u.u_tone, false, tone.mat);
     gl.uniform3fv(u.u_toneOffset, tone.offset);
+    gl.uniform1i(u.u_refract, surface.refract ? 1 : 0);
+    gl.uniform1f(u.u_bezel, shape.bevel * ratio);
+    gl.uniform1f(u.u_thickness, shape.thickness * ratio);
+    gl.uniformMatrix3fv(u.u_edgeTone, false, edgeTone.mat);
+    gl.uniform3fv(u.u_edgeToneOffset, edgeTone.offset);
+    gl.uniform4fv(u.u_tint, surface.refract && surface.tint ? surface.tint : CLEAR);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    gl.disable(gl.SCISSOR_TEST);
+  }
+  #frameUniforms(u, backdrop, { height, ratio }, optics) {
+    const gl = this.#gl, light = lightDirection(optics.lightAngle);
+    gl.uniform1i(u.u_blur, 0);
+    gl.uniform1i(u.u_original, 1);
     gl.uniform4fv(u.u_over, backdrop.over);
     gl.uniform4fv(u.u_base0, backdrop.base0);
     gl.uniform4fv(u.u_base1, backdrop.base1);
     gl.uniform1i(u.u_radial, backdrop.radial ? 1 : 0);
-    gl.uniform2f(u.u_center, backdrop.cx * ratio, canvas.height - backdrop.cy * ratio);
+    gl.uniform2f(u.u_center, backdrop.cx * ratio, height - backdrop.cy * ratio);
     gl.uniform2f(u.u_ellipse, backdrop.rx * ratio, backdrop.ry * ratio);
-    gl.uniform1i(u.u_refract, surface.refract ? 1 : 0);
-    gl.uniform1f(u.u_bezel, shape.bevel * ratio);
-    gl.uniform1f(u.u_thickness, shape.thickness * ratio);
     gl.uniform1f(u.u_index, optics.n);
     gl.uniform1f(u.u_clarity, Math.max(0.01, optics.clarity));
-    gl.uniformMatrix3fv(u.u_edgeTone, false, edgeTone.mat);
-    gl.uniform3fv(u.u_edgeToneOffset, edgeTone.offset);
-    gl.uniform4fv(u.u_tint, surface.refract && surface.tint ? surface.tint : CLEAR);
     gl.uniform1f(u.u_rim, optics.rim);
     gl.uniform1f(u.u_clearRim, optics.clearRim);
     gl.uniform2f(u.u_light, light.x, -light.y);
-    gl.drawArrays(gl.TRIANGLES, 0, 3);
-    gl.disable(gl.SCISSOR_TEST);
   }
 };
 function compile(gl, name, source) {
@@ -25172,14 +25618,28 @@ function atlasPaintStyledPin(pen, path, style, strokeScale) {
     pen.stroke(path);
   }
 }
-function atlasCanvasPinImage(style, icon) {
-  const ratio = 2, padding = style.padding;
-  const width = style.width + padding * 2, height = style.height + padding * 2;
+function pinContext(width, height, scratch) {
+  const key = width + "x" + height;
+  const previous = scratch?.get(key);
+  if (previous) {
+    previous.reset();
+    return previous;
+  }
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil(width * ratio);
-  canvas.height = Math.ceil(height * ratio);
+  canvas.width = width;
+  canvas.height = height;
   const pen = canvas.getContext("2d", { willReadFrequently: true });
   if (!pen) throw new Error("Canvas icon generation is unavailable.");
+  if (scratch && scratch.size < 6 && width <= 128 && height <= 160 && typeof pen.reset === "function") {
+    scratch.set(key, pen);
+  }
+  return pen;
+}
+function atlasCanvasPinImage(style, icon, scratch) {
+  const ratio = 2, padding = style.padding;
+  const width = style.width + padding * 2, height = style.height + padding * 2;
+  const pixelWidth = Math.ceil(width * ratio), pixelHeight = Math.ceil(height * ratio);
+  const pen = pinContext(pixelWidth, pixelHeight, scratch);
   pen.scale(ratio, ratio);
   const teardrop = style.shape === "teardrop", bubble = style.shape === "bubble";
   const outline = teardrop ? atlasTeardrop : bubble ? atlasBubble : void 0;
@@ -25238,7 +25698,7 @@ function atlasCanvasPinImage(style, icon) {
     }
     pen.fillText(style.text, x, y + 0.4);
   }
-  return pen.getImageData(0, 0, canvas.width, canvas.height);
+  return pen.getImageData(0, 0, pixelWidth, pixelHeight);
 }
 function atlasCanvasRouteArrowImage() {
   const canvas = document.createElement("canvas");
@@ -26009,6 +26469,19 @@ var SceneRecordIndex = class {
 // place-tiles.js
 var registrations = /* @__PURE__ */ new WeakMap();
 var placeTileType = "atlas-place-tiles-v1";
+function selectionMayTouchTile(data, { canonical }, margin) {
+  if (!canonical || data?.type !== "FeatureCollection" || data.features.length > 12) return true;
+  const { z, x, y } = canonical;
+  const scale = 2 ** z / 180;
+  for (const { geometry } of data.features) {
+    if (geometry?.type !== "Point") return true;
+    const [lng, lat] = geometry.coordinates;
+    const dx = (lng + 90) * scale - x;
+    const dy = (90 - lat) * scale - y;
+    if (!(dx < -margin || dx > 1 + margin || dy < -margin || dy > 1 + margin)) return true;
+  }
+  return false;
+}
 function placeTiles(GeoJSONSource) {
   return class PlaceTiles extends GeoJSONSource {
     #motion;
@@ -26018,6 +26491,18 @@ function placeTiles(GeoJSONSource) {
     constructor(id, { motion, ...options }, dispatcher, parent) {
       super(id, { ...options, type: "geojson" }, dispatcher, parent);
       this.#motion = motion;
+      this.idleZoomOut = Boolean(motion);
+      if (id === "atlas-geometry-selection" || id === "atlas-marker-selection") {
+        const margin = ((options.buffer ?? 128) + 1) / 512;
+        this.hasTile = (tile) => !this.#closed && selectionMayTouchTile(this.serialize().data, tile, margin);
+      }
+    }
+    // Check once per source, before calculating the viewport's tile cover.
+    // Read the current snapshot so setData needs no mirrored count.
+    hasTileData() {
+      if (this.#closed) return false;
+      const { data } = this.serialize();
+      return data?.type !== "FeatureCollection" || data.features.length !== 0;
     }
     loadTile(tile) {
       if (this.#closed) return Promise.resolve();
@@ -26029,7 +26514,7 @@ function placeTiles(GeoJSONSource) {
         release = resolve;
       });
       this.#pending.set(tile, { promise, release });
-      if (this.#timer === void 0) this.#dispatch();
+      if (this.#timer === void 0) this.#timer = setTimeout(this.#dispatch, 0);
       return promise;
     }
     #dispatch = () => {
@@ -26071,6 +26556,7 @@ var collection = (features) => ({ type: "FeatureCollection", features });
 var SceneSources = class {
   #map;
   #canWrite;
+  #geoJSONType;
   #disposed = false;
   #signatures = /* @__PURE__ */ new Map();
   #semanticIds = /* @__PURE__ */ new Set();
@@ -26078,14 +26564,15 @@ var SceneSources = class {
   #skips = /* @__PURE__ */ new Map();
   #totalWrites = 0;
   #totalSkips = 0;
-  constructor({ map, canWrite }) {
+  constructor({ map, canWrite, geoJSONType = "geojson" }) {
     this.#map = map;
     this.#canWrite = canWrite;
+    this.#geoJSONType = geoJSONType;
   }
   add(id, features = [], options = {}) {
     if (this.#disposed) return;
     this.#map.addSource(id, {
-      type: "geojson",
+      type: this.#geoJSONType,
       data: collection(features),
       promoteId: "atlasId",
       maxzoom: 24,
@@ -27591,9 +28078,9 @@ var GeometryScene = class {
     this.#geometryLayers("atlas-geometry");
     this.#addAreaNames("atlas-geometry", "", this.#textPaint, false, {});
   }
-  installNormal() {
+  installNormal(baseTileOptions) {
     if (!this.#active()) return;
-    this.#sources.add("atlas-geometry", this.#geometry);
+    this.#sources.add("atlas-geometry", this.#geometry, baseTileOptions);
     this.#sources.add("atlas-geometry-selection");
     this.#normalLayers();
   }
@@ -27609,13 +28096,15 @@ var GeometryScene = class {
   }
   applyVisibility() {
     if (!this.#active()) return;
+    const showLabels = this.#state.labelsVisible && (this.#editing || this.#geometry.some((feature) => feature.properties.atlasKind !== "area-name"));
+    const showShapes = showLabels && (this.#editing || this.#geometry.some((feature) => feature.geometry.type !== "Point"));
     for (const { id, filter } of this.#shapeLayers) {
       this.#map.setFilter(id, this.#geometryFilter(filter));
-      this.#map.setLayoutProperty(id, "visibility", this.#state.labelsVisible ? "visible" : "none");
+      this.#map.setLayoutProperty(id, "visibility", showShapes ? "visible" : "none");
     }
     for (const { id, filter, visibility } of this.#labelLayers) {
       this.#map.setFilter(id, this.#geometryFilter(filter));
-      this.#map.setLayoutProperty(id, "visibility", (visibility === "areas" ? this.#state.areaNamesVisible : this.#state.labelsVisible) ? "visible" : "none");
+      this.#map.setLayoutProperty(id, "visibility", (visibility === "areas" ? this.#state.areaNamesVisible : showLabels) ? "visible" : "none");
     }
   }
   // Retain feature/version/layer observations and the caption owner's retired
@@ -27888,7 +28377,7 @@ var MarkerScene = class {
   installBase(placeOptions) {
     if (!this.#active()) return false;
     for (const id of ["atlas-places", "atlas-dynamic-markers", "atlas-marker-selection", "atlas-marker-connectors"]) {
-      if (id === "atlas-places" && placeOptions) this.#sources.add(id, [], placeOptions);
+      if (id === "atlas-places" && placeOptions) this.#sources.add(id, [], { ...placeOptions, buffer: 1 });
       else this.#sources.add(id);
       if (!this.#active()) return false;
     }
@@ -28257,6 +28746,67 @@ var IdleTask = class {
   }
 };
 
+// sprite-requests.js
+var SpriteRequests = class {
+  #paint;
+  #scheduler;
+  #now;
+  #pending = /* @__PURE__ */ new Map();
+  #deadline;
+  #controller = new AbortController();
+  constructor(paint, scheduler, now = () => performance.now()) {
+    this.#paint = paint;
+    this.#scheduler = scheduler;
+    this.#now = now;
+  }
+  request(id) {
+    if (!this.#paint) return;
+    const prior = this.#pending.get(id);
+    if (prior) return prior.promise;
+    if (!this.#pending.size) {
+      const now = this.#now();
+      if (this.#deadline === void 0) {
+        this.#deadline = now + 2;
+        queueMicrotask(() => {
+          this.#deadline = void 0;
+        });
+      }
+      if (now < this.#deadline) return this.#paint(id);
+    }
+    const job = {};
+    job.promise = new Promise((resolve, reject) => {
+      job.resolve = resolve;
+      job.reject = reject;
+    });
+    this.#pending.set(id, job);
+    if (this.#pending.size === 1) this.#schedule();
+    return job.promise;
+  }
+  #schedule() {
+    this.#scheduler.postTask(() => this.#flush(), { signal: this.#controller.signal }).catch(() => this.#flush(true));
+  }
+  #flush(fallback = false) {
+    if (!this.#pending.size) return;
+    const end = this.#now() + 2;
+    for (const [id, job] of this.#pending) {
+      try {
+        job.resolve(this.#paint(id));
+      } catch (error) {
+        job.reject(error);
+      }
+      this.#pending.delete(id);
+      if (!fallback && this.#now() >= end) break;
+    }
+    if (this.#pending.size) this.#schedule();
+  }
+  destroy() {
+    this.#controller.abort();
+    for (const job of this.#pending.values()) job.resolve();
+    this.#pending.clear();
+    this.#paint = this.#scheduler = void 0;
+  }
+};
+
 // sprite-atlas.js
 var styledSlotPrefix = "atlas-styled-sprite-";
 var inactiveStyledBudget = 128;
@@ -28279,10 +28829,18 @@ var SpriteAtlas = class {
   #cancels = /* @__PURE__ */ new Set();
   #imageErrors = 0;
   #warmup;
+  #requests;
+  #pinContexts;
   #motion;
   #cancelled = false;
   #disposed = false;
-  #resolver = (id) => this.#ensureImage(id);
+  #resolver = (id) => {
+    if (this.#requests && this.#motion?.moving) {
+      const style = this.#definitions.get(id);
+      if (style?.iconURL && !style.variant) return this.#requests.request(id);
+    }
+    return this.#ensureImage(id);
+  };
   #pruneStyled = () => {
     this.#pruneQueued = false;
     if (this.#closed() || this.#availability.contextLost) return;
@@ -28364,14 +28922,20 @@ var SpriteAtlas = class {
   }
   // A zoom-out can request most of a dense map's icons in one worker
   // reply. Prepare a bounded set of shared local images in idle slices.
-  // Visible icons still resolve immediately via the usual missing-image path.
+  // Visible icons take priority over speculative work.
   #warmOverview() {
+    this.#pinContexts = /* @__PURE__ */ new Map();
+    if (globalThis.scheduler?.postTask) {
+      this.#requests = new SpriteRequests((id) => this.#ensureImage(id), globalThis.scheduler);
+    }
     const styles = this.#definitions.entries();
-    let remaining = 96;
-    this.#warmup = new IdleTask({ signal: this.#signal, minimumIdleMs: 4, fallbackDelayMs: 80, run: () => {
+    let remaining = 160;
+    this.#warmup = new IdleTask({ signal: this.#signal, minimumIdleMs: 2, timeoutMs: 8, fallbackDelayMs: 80, run: () => {
       if (this.#closed() || this.#availability.contextLost) return;
       if (this.#motion.moving) return false;
+      const deadline = performance.now() + 2;
       for (let i = 0; i < 4 && remaining > 0; i++, remaining--) {
+        if (i && performance.now() >= deadline) break;
         const entry = styles.next();
         if (entry.done) return;
         const [id, style] = entry.value;
@@ -28412,20 +28976,24 @@ var SpriteAtlas = class {
     if (this.#closed() || this.#availability.contextLost || this.#map.hasImage(id)) return;
     const style = this.#definitions.get(id);
     if (!style) return;
-    this.#map.addImage(id, atlasCanvasPinImage(style), { pixelRatio: 2 });
-    if (this.#closed()) return;
-    if (style.iconURL && !this.#spriteJobs.has(id)) {
+    const needsIcon = style.iconURL && !this.#spriteJobs.has(id);
+    const probe = needsIcon && this.#pinContexts ? {} : void 0;
+    const pending = probe && this.#loadIcon(style.iconURL, probe);
+    if (this.#closed() || this.#availability.contextLost) return;
+    this.#map.addImage(id, atlasCanvasPinImage(style, probe?.ready, this.#pinContexts), { pixelRatio: 2 });
+    if (this.#closed() || probe?.ready) return;
+    if (needsIcon) {
       const jobs = this.#spriteJobs;
       const preparation = (async () => {
-        const icon = await this.#loadIcon(style.iconURL);
+        const icon = await (pending ?? this.#loadIcon(style.iconURL));
         if (!icon || this.#closed() || this.#availability.contextLost || this.#signal?.aborted || !this.#map.hasImage(id)) return;
-        const image = atlasCanvasPinImage(style, icon);
+        const image = atlasCanvasPinImage(style, icon, this.#pinContexts);
         this.#map.updateImage(id, image);
       })().finally(() => jobs.delete(id));
       if (!this.#closed()) jobs.set(id, preparation);
     }
   }
-  async #loadIcon(source) {
+  async #loadIcon(source, probe) {
     if (!source || this.#closed()) return void 0;
     const readBaseURL = this.#readBaseURL;
     const url = new URL(source, readBaseURL());
@@ -28433,6 +29001,7 @@ var SpriteAtlas = class {
     const jobs = this.#iconJobs;
     if (!jobs.has(url.href)) {
       const signal = this.#signal, cancels = this.#cancels;
+      const job2 = {};
       const preparation = new Promise((resolve) => {
         const image = new Image();
         if (this.#closed()) {
@@ -28452,6 +29021,7 @@ var SpriteAtlas = class {
           if (done) return;
           done = true;
           cleanup(false);
+          job2.ready = result;
           resolve(result);
         };
         const cancel = () => {
@@ -28483,7 +29053,7 @@ var SpriteAtlas = class {
           if (this.#closed() || signal?.aborted) {
             cleanup(true);
             finish(void 0);
-          }
+          } else if (probe && !done && image.complete && image.naturalWidth && image.naturalHeight) finish(image);
         } catch (error) {
           if (!done || this.#closed() || signal?.aborted) {
             done = true;
@@ -28495,10 +29065,13 @@ var SpriteAtlas = class {
           throw error;
         }
       });
-      if (!this.#closed()) jobs.set(url.href, preparation);
+      job2.preparation = preparation;
+      if (!this.#closed()) jobs.set(url.href, job2);
       else return preparation;
     }
-    return jobs.get(url.href);
+    const job = jobs.get(url.href);
+    if (probe) probe.ready = job.ready;
+    return job.preparation;
   }
   // This phase precedes native listener/artwork/map teardown. Parent destroyed
   // is already true, so only this operation's own flag controls idempotence.
@@ -28506,6 +29079,8 @@ var SpriteAtlas = class {
     if (this.#cancelled) return;
     this.#cancelled = true;
     this.#warmup?.destroy();
+    this.#requests?.destroy();
+    this.#pinContexts = void 0;
     this.#motion = void 0;
     if (this.#pruneQueued) this.#map.off("idle", this.#pruneStyled);
     this.#pruneQueued = false;
@@ -28946,7 +29521,7 @@ var ScenePicking = class {
     for (const item of features) {
       if (item.source === "atlas-routes") {
         if (item.properties?.atlasKind === "route-alternative") alternative = true;
-        if (item.properties?.atlasKind === "route-path") selectedPath = true;
+        if (item.properties?.atlasKind === "route-path" || item.properties?.atlasKind === "route-context") selectedPath = true;
         continue;
       }
       if (geometry.acceptsNativeCaptionHit?.(item.properties) === false) continue;
@@ -29129,6 +29704,7 @@ var atlasTravelRouteLayerIds = Object.freeze([
   "atlas-travel-story-routes",
   "atlas-travel-routes-fallback",
   "atlas-travel-story-routes-fallback",
+  "atlas-travel-context",
   "atlas-travel-alt-casing",
   "atlas-travel-alt-path",
   "atlas-travel-casing",
@@ -29371,7 +29947,7 @@ async function createAtlasCanvasRenderer(options) {
         } }, before2 ?? "atlas-travel-routes");
       }
     }, publishRoutes = function() {
-      for (const id of ["atlas-travel-alt-casing", "atlas-travel-casing"]) {
+      for (const id of ["atlas-travel-alt-casing", "atlas-travel-casing", "atlas-travel-context"]) {
         if (routeGeometry.alternativeSegments) picking.registerLayer(id);
         else picking.forgetLayer(id);
       }
@@ -29438,7 +30014,7 @@ async function createAtlasCanvasRenderer(options) {
     }, queryPoint = function(point, radius = 3) {
       return picking.query(point, radius);
     };
-    sources = new SceneSources({ map, canWrite: () => !destroyed && !contextLost });
+    sources = new SceneSources({ map, canWrite: () => !destroyed && !contextLost, geoJSONType: placeType });
     map.touchZoomRotate.disableRotation();
     watchPixelRatio();
     window.addEventListener("resize", syncPixelRatio);
@@ -29592,8 +30168,9 @@ async function createAtlasCanvasRenderer(options) {
     });
     const { textPaint, textLayout } = geometryScene;
     const panelStyle = atlasPanelStyle({ titleColor: labelStyle?.textColor, ...scene.config?.panelStyle });
+    const baseTileOptions = placeType ? { motion: nativeCamera.motionFlags } : void 0;
     const panelFeatures = prepareAtlasPanels(scene.panels, worldToLngLat, panelStyle);
-    addSource("atlas-panels", panelFeatures);
+    addSource("atlas-panels", panelFeatures, baseTileOptions);
     addLayer({
       id: "atlas-panels-fill",
       type: "fill",
@@ -29659,7 +30236,7 @@ async function createAtlasCanvasRenderer(options) {
     geometryScene.initializeLocations(scene);
     const captions = await geometryScene.beginCaptions();
     if (!geometryScene.adoptCaptions(captions)) throw abortError2();
-    geometryScene.installNormal();
+    geometryScene.installNormal(baseTileOptions);
     let shading = [];
     let { features: routeFeatures, routeGeometry, appearance: routeAppearance } = prepareAtlasTravelRoutes(scene.routes, localWorld, worldToLngLat);
     addSource("atlas-routes", routeFeatures, { tolerance: 0 });
@@ -29713,6 +30290,14 @@ async function createAtlasCanvasRenderer(options) {
       large
     ];
     const rim = "#0086a1";
+    addLayer({
+      id: "atlas-travel-context",
+      source: "atlas-routes",
+      type: "line",
+      filter: atlasSceneKindFilter("route-context"),
+      layout: { "line-cap": "round", "line-join": "round" },
+      paint: { "line-color": ["get", "routeLineColor"], "line-width": routeSize(4, 7), "line-opacity": 0.6 }
+    });
     addLayer({
       id: "atlas-travel-alt-casing",
       source: "atlas-routes",
@@ -29833,8 +30418,7 @@ async function createAtlasCanvasRenderer(options) {
       readCameraScale: () => getCamera().scale,
       readBaseURL: () => document.baseURI
     });
-    const placeOptions = placeType ? { type: placeType, motion: nativeCamera.motionFlags } : void 0;
-    if (!markerScene.installBase(placeOptions)) throw abortError2();
+    if (!markerScene.installBase(baseTileOptions)) throw abortError2();
     map.addImage("atlas-route-destination", destinationImage(), { pixelRatio: 2 });
     addLayer({
       id: "atlas-travel-destination",
@@ -32144,6 +32728,7 @@ function fillShapePixels({ w, h, radii, dpr }, { rim, bevel }, optics = ATLAS_GL
   const shape = bevelForShape({ radii, w, h }, optics);
   const band = shape.bevel * dpr, light = lightDirection(optics.lightAngle), hw = width / 2, hh = height / 2;
   const corners = shape.radii.map((radius) => Math.min(radius * dpr, hw, hh));
+  let lastU, lastFacing, rimByte, bevelByte;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     const i = (y * width + x) * 4, px = x + 0.5 - hw, py = y + 0.5 - hh;
     const r = corners[py < 0 ? px < 0 ? 0 : 1 : px < 0 ? 3 : 2];
@@ -32167,9 +32752,16 @@ function fillShapePixels({ w, h, radii, dpr }, { rim, bevel }, optics = ATLAS_GL
     bevel[i + 3] = 0;
     const u = -distance / band;
     if (u < 0 || u >= 1) continue;
-    const { steep } = snellSample(u, shape, optics.n);
-    rim[i + 3] = Math.round(255 * rimAlpha(nx * light.x + ny * light.y, steep, optics.rim));
-    bevel[i + 3] = Math.round(255 * bevelAlpha(steep));
+    const facing = nx * light.x + ny * light.y;
+    if (u !== lastU || facing !== lastFacing) {
+      const steep = bevelSteepness(u, shape);
+      rimByte = Math.round(255 * rimAlpha(facing, steep, optics.rim));
+      bevelByte = Math.round(255 * bevelAlpha(steep));
+      lastU = u;
+      lastFacing = facing;
+    }
+    rim[i + 3] = rimByte;
+    bevel[i + 3] = bevelByte;
   }
 }
 
@@ -32287,7 +32879,7 @@ var GlassImages = class {
       const { width, height } = shapeSize(shape);
       this.#canvas.width = width;
       this.#canvas.height = height;
-      const context = this.#canvas.getContext("2d");
+      const context = this.#canvas.getContext("2d", { willReadFrequently: true });
       if (!context) return null;
       const rim = context.createImageData(width, height), bevel = context.createImageData(width, height);
       fillShapePixels(shape, { rim: rim.data, bevel: bevel.data });
@@ -32502,6 +33094,10 @@ var area = ({ x, y, w, h }) => Object.freeze({ x, y, w, h });
 var overlaps2 = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
 var shift = (rect, { left, top }) => area({ x: rect.x - left, y: rect.y - top, w: rect.w, h: rect.h });
 var showing = ({ shown, opacity }) => shown && opacity >= FAINT;
+function overlayMayChangeGlass(snapshot, { x, y, w, h }) {
+  const padded = { x: x - 1, y: y - 1, w: w + 2, h: h + 2 };
+  return snapshot.left.some((entry) => entry.reason === "stacked") || snapshot.surfaces.some((surface) => overlaps2(padded, surface.box));
+}
 function footprint(thing) {
   const { rect, clip: clip2 } = thing;
   if (!showing(thing) || !rect || !(rect.w > 0 && rect.h > 0)) return null;
@@ -32650,6 +33246,7 @@ var GlassSurfaces = class {
   #count = 0;
   #gathered = null;
   #snapshot = null;
+  #placement = null;
   constructor({ shell, view = globalThis, parseColour }) {
     this.#shell = shell;
     this.#view = view;
@@ -32683,6 +33280,7 @@ var GlassSurfaces = class {
     const inside = (surface) => Object.freeze(found.filter((outer) => outer !== surface && outer.element.contains(surface.element)).map((outer) => outer.id));
     const canvas = this.#shell.querySelector(CANVAS);
     this.#snapshot = null;
+    this.#placement = null;
     return this.#gathered = Object.freeze({
       surfaces: Object.freeze(found.map((surface, i) => Object.freeze({ ...surface, paint: keys[i], inside: inside(surface) }))),
       overlays: Object.freeze(overlays.map((element2, i) => Object.freeze({ element: element2, paint: keys[found.length + i] }))),
@@ -32709,17 +33307,22 @@ var GlassSurfaces = class {
    * snapshot: `{ canvas: { width, height, ratio }, surfaces, left, backdrop }`,
    * with the canvas's size in device pixels and the ratio it was drawn at
    * (its width over the CSS width MapLibre writes), and the rest from
-   * `planSurfaces`. Null before a gather, or with no canvas in the page. */
-  place() {
+   * `planSurfaces`. Null before a gather, or with no canvas in the page.
+   * Only a settled, overlay-only change can borrow panel measurements.
+   * Always place the overlays and recompute stacking against the panels. */
+  place({ overlaysOnly = false } = {}) {
     const gathered = this.#gathered, canvas = gathered?.canvas;
-    if (!canvas?.isConnected) return this.#snapshot = null;
+    if (!canvas?.isConnected) return this.#placement = this.#snapshot = null;
     const frame = canvas.getBoundingClientRect(), cssWidth = Number.parseFloat(canvas.style?.width);
     const ratio = canvas.width > 0 && cssWidth > 0 ? canvas.width / cssWidth : this.#view.devicePixelRatio ?? 1;
     const fades = /* @__PURE__ */ new Map();
-    const placed = gathered.surfaces.map((surface) => Object.freeze({ ...surface, ...this.#place(surface.element, surface.pseudo, fades) }));
+    const prior = this.#placement, size = this.#snapshot?.canvas;
+    if (!overlaysOnly || !prior || size?.width !== canvas.width || size.height !== canvas.height || size.ratio !== ratio || prior.frame.left !== frame.left || prior.frame.top !== frame.top || prior.frame.width !== frame.width || prior.frame.height !== frame.height) {
+      this.#placement = { frame, surfaces: gathered.surfaces.map((surface) => Object.freeze({ ...surface, ...this.#place(surface.element, surface.pseudo, fades) })) };
+    }
     const overlays = gathered.overlays.map((overlay) => Object.freeze({ paint: overlay.paint, ...this.#place(overlay.element, null, fades) }));
     const plan = planSurfaces({
-      surfaces: placed,
+      surfaces: this.#placement.surfaces,
       overlays,
       backdrop: gathered.backdrop,
       canvas: { left: frame.left, top: frame.top, width: frame.width, height: frame.height }
@@ -32881,7 +33484,10 @@ var GlassWatch = class {
   #resize = null;
   #mutations = null;
   #observed = /* @__PURE__ */ new Map();
-  // element -> its size when last seen
+  // element -> last ResizeObserver size, or first measurement
+  #card;
+  #unconfirmed = /* @__PURE__ */ new Map();
+  // sizes already gathered ahead of ResizeObserver
   #media = null;
   #onResolution = () => {
     this.#watchResolution();
@@ -32906,6 +33512,7 @@ var GlassWatch = class {
     this.#shell = shell;
     this.#drawn = drawn;
     if (signal.aborted) return;
+    this.#card = shell.querySelector?.(CARD);
     if (typeof view.ResizeObserver === "function") this.#resize = new view.ResizeObserver((entries) => this.#resized(entries));
     if (typeof view.MutationObserver === "function") {
       this.#mutations = new view.MutationObserver((records) => this.#mutated(records));
@@ -32924,26 +33531,33 @@ var GlassWatch = class {
    * Called after a gather, so their sizes are the ones it read. Returns true
    * when one of them has a size the observer has not reported: a size set
    * and undone between animation-frame callbacks is never reported, so the
-   * caller gathers once more to confirm it. */
+   * caller checks those elements again before using that placement. */
   watch(elements, { surfaces = [], candidates = surfaces, overlays = [] } = {}) {
     if (this.#signal.aborted) return false;
     if (this.#drawn) this.#watchStates(surfaces, candidates, overlays);
     if (!this.#resize) return false;
     const next = /* @__PURE__ */ new Set([...elements, ...surfaces, ...overlays]);
-    let unconfirmed = false;
+    this.#unconfirmed.clear();
     for (const element2 of this.#observed.keys()) if (!next.has(element2)) {
       this.#resize.unobserve(element2);
       this.#observed.delete(element2);
     }
     for (const element2 of next) {
+      const size = sizeOf(element2);
       if (this.#observed.has(element2)) {
-        unconfirmed ||= this.#observed.get(element2) !== sizeOf(element2);
+        if (this.#observed.get(element2) !== size) this.#unconfirmed.set(element2, size);
         continue;
       }
-      this.#observed.set(element2, sizeOf(element2));
+      this.#observed.set(element2, size);
       this.#resize.observe(element2, { box: "border-box" });
     }
-    return unconfirmed;
+    return this.#unconfirmed.size > 0;
+  }
+  // A size set and undone within a frame never reaches ResizeObserver.
+  // Only that reversal (or a further change) needs a fresh gather.
+  sizesChanged() {
+    for (const [element2, size] of this.#unconfirmed) if (sizeOf(element2) !== size) return true;
+    return false;
   }
   /** Whether drawn glass is moving now: a gesture, a motion that moves or
    * shows a surface (confirmed running with getAnimations where there is one,
@@ -32966,25 +33580,38 @@ var GlassWatch = class {
     for (const { target } of entries) {
       if (!this.#observed.has(target)) continue;
       const size = sizeOf(target);
-      if (this.#observed.get(target) === size) continue;
+      const measured = this.#unconfirmed.get(target) ?? this.#observed.get(target);
+      this.#unconfirmed.delete(target);
       this.#observed.set(target, size);
+      if (measured === size || this.#inClosedCard(target)) continue;
       if (this.#overlays.has(target)) overlay = true;
       else glass = true;
     }
     if (glass) this.#invalidate("size");
     if (overlay) this.#invalidate("overlay");
   }
+  // Closing a card at the start of a drag changes its footprint. Its hidden
+  // contents need no material reads until reopening (which always gathers).
+  // If a watched control was removed, gather now to release its marks.
+  #inClosedCard(target) {
+    return this.#drawn && this.#card?.hidden && this.#card.contains(target);
+  }
   // Container content, the shell's state and its gestures share one observer.
   // An overlay's own `hidden` is its observer's (a placement), not the shell's.
   #mutated(records) {
-    let content = false, shell = false, gesture = false;
+    let content = false, shell = false, gesture = false, closed = false;
     for (const record of records) {
-      if (record.type === "childList") content = true;
+      if (this.#inClosedCard(record.target)) closed = true;
+      else if (record.type === "childList") content = true;
       else if (GESTURES.includes(record.attributeName)) gesture = true;
       else if (!this.#overlays.has(record.target)) shell = true;
     }
     if (content) this.#invalidate("content");
     if (shell) this.#invalidate("shell");
+    if (closed && !content && !shell) {
+      const removed = Array.from(this.#observed.keys()).some((element2) => !element2.isConnected);
+      this.#invalidate(removed ? "content" : "panels");
+    }
     if (gesture) {
       const was = this.#gesture, shellElement = this.#shell;
       this.#gesture = Boolean(shellElement.matches?.(GESTURE) || shellElement.querySelector(GESTURE));
@@ -32997,7 +33624,7 @@ var GlassWatch = class {
     if (typeof view.MutationObserver === "function") {
       this.#states = new view.MutationObserver((records) => {
         if (records.some((record) => this.#overlays.has(record.target))) this.#invalidate("overlay");
-        if (records.some((record) => !this.#overlays.has(record.target))) this.#invalidate("surface");
+        if (records.some((record) => !this.#overlays.has(record.target) && !this.#inClosedCard(record.target))) this.#invalidate("surface");
       });
       const page = new view.MutationObserver((records) => {
         if (records.some((record) => record.attributeName !== "style")) this.#invalidate("theme");
@@ -33070,9 +33697,11 @@ var GlassWatch = class {
     this.#media?.removeEventListener("change", this.#onResolution);
     this.#listeners.abort();
     this.#observed.clear();
+    this.#unconfirmed.clear();
     this.#motions.clear();
     this.#surfaces = this.#stateTargets = [];
     this.#overlays = /* @__PURE__ */ new Set();
+    this.#card = void 0;
     this.#resize = this.#mutations = this.#media = this.#states = null;
   }
 };
@@ -33119,6 +33748,7 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
     if (signal.aborted) return;
     const attached = token !== void 0, before2 = generationPlaced ? surfaces.snapshot : null;
     const gathering = [...reasons].some((reason) => !PLACE_ONLY.has(reason));
+    const overlaysOnly = !!before2 && !placeStale && !following && reasons.size === 1 && reasons.has("overlay");
     if (reasons.size) placeStale = true;
     reasons = /* @__PURE__ */ new Set();
     const mapPlaced = planPlaced;
@@ -33134,7 +33764,7 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
     const ending = caller === "frame" && following && !moved2 && !watch.following(drawnElements);
     if (attached && placesNow({ stale: placeStale, following, scheduled, mapPlaced, ending })) {
       placeStale = false;
-      const placed = surfaces.place();
+      const placed = surfaces.place({ overlaysOnly });
       moved2 = before2 !== null && !sameFootprint(before2, placed);
       generationPlaced = true;
       if (caller === "map") planPlaced = true;
@@ -33146,7 +33776,7 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
         overlays: gathered?.overlays.map((overlay) => overlay.element) ?? []
       });
       mark();
-      if (unconfirmed) invalidate("size");
+      if (unconfirmed) frame ??= frames.requestAnimationFrame(scheduledFlush);
     }
     if (!attached) return;
     following = watch.following(drawnElements) || moved2;
@@ -33155,6 +33785,7 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
   }
   function scheduledFlush() {
     frame = void 0;
+    if (watch.sizesChanged()) reasons.add("size");
     flush("frame");
   }
   function settle() {
@@ -33175,8 +33806,9 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
     planned = null;
     drawnElements = [];
   }
-  function invalidate(reason = "unknown") {
+  function invalidate(reason = "unknown", overlayBox) {
     if (signal.aborted) return;
+    if (reason === "overlay" && overlayBox && !reasons.size && !following && !placeStale && generationPlaced && surfaces.snapshot && !overlayMayChangeGlass(surfaces.snapshot, overlayBox)) return;
     reasons.add(reason);
     frame ??= frames.requestAnimationFrame(scheduledFlush);
     if (token === void 0 || planning) return;
@@ -33203,6 +33835,7 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
       if (!current(given)) return null;
       drawnFrame.drew();
       const size = surfaces.snapshot?.canvas;
+      if (watch.sizesChanged()) reasons.add("size");
       if (size && (size.width !== canvas?.width || size.height !== canvas?.height || size.ratio !== canvas?.ratio)) placeStale = true;
       if (reasons.size || placeStale || following) {
         planning = true;
@@ -40493,6 +41126,8 @@ function mountAtlasView(root, {
   const glassOption = readGlassOption(glass);
   const onView = (target, type2, listener, options = {}) => target.addEventListener(type2, listener, { ...options, signal: viewSignal });
   const mapShell = root.querySelector(".atlas-shell");
+  mapShell.setAttribute("data-atlas-interactive", "");
+  viewSignal.addEventListener("abort", () => mapShell.removeAttribute("data-atlas-interactive"), { once: true });
   onView(mapShell, "gesturestart", (event) => event.preventDefault(), { capture: true, passive: false });
   const query = (selector) => mapShell.querySelector(selector);
   const { world, tiles, quests, objectives, places, placeTypes, questTypes, layerIcons = {}, layerLabels = {}, layerColors = {}, mapLocations = [], scene, config } = parseMapPayload(root.querySelector("#atlas-data")?.textContent);
@@ -40654,10 +41289,10 @@ function mountAtlasView(root, {
     share: { name: selectionName, button: shareButton, status: shareStatus, dialog: shareDialog }
   });
   const stepProgress = query("#atlas-step-progress");
-  const stepText = query("#atlas-step-text");
+  const stepText2 = query("#atlas-step-text");
   const previousStep = query("#atlas-previous-step");
   const nextStep = query("#atlas-next-step");
-  const currentStep = stepText.parentElement;
+  const currentStep = stepText2.parentElement;
   const stepControls = previousStep.parentElement;
   const selectionDone = query("#atlas-selection-done");
   const clearMapSelection = query("#atlas-clear-selection");
@@ -40762,6 +41397,11 @@ function mountAtlasView(root, {
   const travelLabel = adapter.travelRoutes && createTravelLabel({
     stage: query(".atlas-stage"),
     signal: viewSignal,
+    palette: adapter.travelRoutes.chevrons,
+    places,
+    reducedMotion,
+    scale: () => cameraController.pose.scale,
+    zooming: () => cameraController.hasFlight || viewport.hasAttribute("data-zooming"),
     worldPoint: (point) => markers.worldPoint(point),
     project: projectMapPoint,
     frame: () => compact.matches ? availableMapFrame() : travelLabelFrame(layout.width, layout.height, getPanelBounds(), availableMapFrame().w),
@@ -40883,7 +41523,7 @@ function mountAtlasView(root, {
       facts: stepFacts,
       name: selectionName,
       stepProgress,
-      stepText,
+      stepText: stepText2,
       previous: previousStep,
       next: nextStep,
       done: selectionDone,
@@ -40918,7 +41558,7 @@ function mountAtlasView(root, {
     } else if (intent.kind === "activate-step") {
       activateStep(intent.index, intent.recenter);
       if (viewSignal.aborted) return;
-      if (intent.focusText) stepText.focus({ preventScroll: true });
+      if (intent.focusText) stepText2.focus({ preventScroll: true });
     } else if (intent.kind === "open-route") openLinkedRoute(intent.entry, intent.index);
     else if (intent.kind === "open-route-result") openLinkedRoute(intent.entry);
     else if (intent.kind === "open-collectible-result") openCollectible(intent.place, intent.entry);
@@ -41101,10 +41741,10 @@ function mountAtlasView(root, {
     const next = clamp4(scale, Math.min(fitScale(), minimumScale), maxScale);
     return { x: targetX - x * next, y: targetY - y * next, scale: next };
   }
-  function centerAt(x, y, scale, targetY = layout.height / 2, animate = true, stepZoomRatio, targetX = layout.width / 2, minimumScale = fitScale(), fly = true) {
+  function centerAt(x, y, scale, targetY = layout.height / 2, animate = true, targetX = layout.width / 2, minimumScale = fitScale(), motion = { fly: true }) {
     fittedSteps = void 0;
     markers.clearExpandedGroup();
-    moveCamera(centeredPose(x, y, scale, targetX, targetY, minimumScale), animate, { fly, stepZoomRatio: fly ? stepZoomRatio : void 0 });
+    moveCamera(centeredPose(x, y, scale, targetX, targetY, minimumScale), animate, motion);
   }
   function fitAll(animate = true) {
     overview = true;
@@ -41116,7 +41756,6 @@ function mountAtlasView(root, {
       scale,
       frame2.y + frame2.h / 2,
       animate,
-      void 0,
       frame2.x + frame2.w / 2,
       scale
     );
@@ -41184,10 +41823,9 @@ function mountAtlasView(root, {
       scale,
       frame2.y + frame2.h / 2,
       true,
-      stepZoomRatio,
       frame2.x + frame2.w / 2,
       scale,
-      fly
+      { fly, stepZoomRatio: fly ? stepZoomRatio : void 0 }
     );
   }
   function saveSelection() {
@@ -41246,12 +41884,12 @@ function mountAtlasView(root, {
     else filters.guideState.completed.delete(id);
     readMapStoryFilters(filters.guideState.completed, true);
   }
-  function renderSelectionPanel() {
+  function renderSelectionPanel({ travelStep = false, deferBodyScroll = false } = {}) {
     const selectedUserPin = readSelectedUserPin();
     const editing = userPinEditing?.editing;
-    userPinCard?.render({ pin: selectedUserPin, canEdit: userPinStore.canEdit, canMove: Boolean(userPinPlacement?.canPlace), editing });
+    if (!travelStep) userPinCard?.render({ pin: selectedUserPin, canEdit: userPinStore.canEdit, canMove: Boolean(userPinPlacement?.canPlace), editing });
     if (editing && selectedUserPin && renderedUserPinEpisode === userPinEpisode) return;
-    selectionView.render();
+    selectionView.render({ travelStep, deferBodyScroll });
     if (viewSignal.aborted) return;
     placeOverlay?.select(travelPlace(selectionStore) ?? selectionStore.place, Boolean(selectionStore.travel));
     const userPinKey = selectedUserPin ? userPinEpisode : void 0;
@@ -41276,7 +41914,7 @@ function mountAtlasView(root, {
     const fly = pointNeedsFlight(point);
     selectionStore.activateStep(index, { clearInterior: recenter && point });
     saveSelection();
-    renderSelectionPanel();
+    renderSelectionPanel({ travelStep: Boolean(selectionStore.travel) });
     if (viewSignal.aborted) return;
     if (selectionStore.travel) {
       travelReveal.cancel();
@@ -41298,14 +41936,24 @@ function mountAtlasView(root, {
   const travelStepFit = createTravelStepFit((point) => markers.worldPoint(point));
   function frameLocations(locations2, fly, animate = true) {
     const step = selectionStore.travel?.steps[selectionStore.linkedRouteStep];
-    const fit2 = step && step.fit === locations2 ? travelStepFit(selectionStore, availableMapFrame(), coarse.matches, placeOverlay?.fit) : pointBoundsFit(
+    const activeStep = step?.fit === locations2;
+    const fit2 = activeStep ? travelStepFit(selectionStore, availableMapFrame(), coarse.matches, placeOverlay?.fit) : pointBoundsFit(
       Object.values(locations2).map((point) => markers.worldPoint(point)),
       availableMapFrame(),
       coarse.matches,
       locations2 === placeOverlay?.fit
     );
     overview = false;
-    centerAt(fit2.centerX, fit2.centerY, fit2.scale, fit2.targetY, animate, void 0, fit2.targetX, fit2.scale, fly);
+    centerAt(
+      fit2.centerX,
+      fit2.centerY,
+      fit2.scale,
+      fit2.targetY,
+      animate,
+      fit2.targetX,
+      fit2.scale,
+      { fly, quick: activeStep && !fly }
+    );
   }
   function fitQuestSteps(locations2, fly = true) {
     if (viewSignal.aborted) return;
@@ -41863,10 +42511,18 @@ function mountAtlasView(root, {
     markCurrentResult();
     if (!clickSurface.hasSteps()) {
       docked.hideAndClear();
-      renderSelectionPanel();
+      const illustrated = placeOverlay?.covers(place);
+      renderSelectionPanel({ deferBodyScroll: illustrated });
       if (viewSignal.aborted) return;
-      if (placeOverlay?.fit) fitQuestSteps(placeOverlay.fit, pointNeedsFlight(place));
-      if (compact.matches) viewport.scrollIntoView({ block: "nearest" });
+      if (illustrated) {
+        const fly = pointNeedsFlight(place);
+        placeOverlay.afterMount(place, (fit2) => {
+          if (selectionStore.place !== place) return;
+          selectionView.resetBodyScroll();
+          fitQuestSteps(fit2, fly);
+          if (compact.matches) viewport.scrollIntoView({ block: "nearest" });
+        });
+      } else if (compact.matches) viewport.scrollIntoView({ block: "nearest" });
       requestDraw();
       return;
     }
@@ -42042,6 +42698,13 @@ function mountAtlasView(root, {
     deliveredShading.set(renderer, groups);
   }
   const deliveredRoutes = /* @__PURE__ */ new WeakMap();
+  function activeTravelPath() {
+    const travel = selectionStore.travel, palette = adapter.travelRoutes?.chevrons;
+    if (!travel?.pinLabels || !palette?.followStep || !adapter.travelRoutes.highContrast || !visible("routes") || placeOverlay?.fit) return;
+    const step = travel.steps[selectionStore.linkedRouteStep];
+    if (!step || fittedSteps && fittedSteps.locations !== step.fit) return;
+    return step.fit;
+  }
   function publishTravelRoutes() {
     const renderer = rendererHost?.activeRenderer;
     if (viewSignal.aborted || !renderer || !adapter.travelRoutes) return;
@@ -42052,15 +42715,18 @@ function mountAtlasView(root, {
     const journey = selectionStore.travel && fittedSteps && visible("routes") && fittedSteps.locations !== selectionStore.travel.steps[selectionStore.linkedRouteStep].fit ? adapter.travelRoutes.overviewReveal : void 0;
     renderer.setRouteMarkerReveal(reveal === "hidden" ? reveal : journey ?? compare ?? reveal);
     const previous = deliveredRoutes.get(renderer);
-    if (previous?.routes === routes && previous?.alternative === alternative) return;
+    const activePath = reveal !== "hidden" ? activeTravelPath() : void 0;
+    if (previous?.routes === routes && previous?.alternative === alternative && previous?.activePath === activePath) return;
+    const palette = adapter.travelRoutes.chevrons;
     renderer.setTravelRoutes(routes, {
       highContrast: adapter.travelRoutes.highContrast === true,
       outlineColor: adapter.travelRoutes.outlineColor,
-      chevrons: adapter.travelRoutes.chevrons,
       alternative,
+      activePath,
+      chevrons: palette?.followStep && !activePath ? void 0 : palette,
       destinationHighlight: adapter.travelRoutes.destinationHighlight
     });
-    deliveredRoutes.set(renderer, { routes, alternative });
+    deliveredRoutes.set(renderer, { routes, alternative, activePath });
   }
   function renderCanvasScene() {
     if (adapter.areaShading && !deliveredShading.has(rendererHost.activeRenderer)) publishShading();
@@ -42175,7 +42841,7 @@ function mountAtlasView(root, {
     if (placeOverlay?.fit) {
       travelLabel?.clear();
       placeOverlay.draw(!cameraController.hasFlight);
-    } else travelLabel?.update(selectionStore);
+    } else travelLabel?.update(selectionStore, deliveredRoutes.get(rendererHost.activeRenderer)?.activePath);
     travelReveal?.painted();
     clickSurface.position();
   }
@@ -42631,7 +43297,6 @@ function mountAtlasView(root, {
           scale,
           frame2.y + frame2.h / 2,
           false,
-          void 0,
           frame2.x + frame2.w / 2,
           scale
         );
@@ -42663,7 +43328,7 @@ function mountAtlasView(root, {
       if (viewState.overview) fitAll(false);
       else if (!fittedSteps) {
         overview = false;
-        centerAt(x, y, scale, layout.height / 2, false, void 0, layout.width / 2, scale);
+        centerAt(x, y, scale, layout.height / 2, false, layout.width / 2, scale);
       }
     }
   }

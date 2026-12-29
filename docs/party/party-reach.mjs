@@ -17,17 +17,26 @@ export function actionLink(action){
   return link(label,href);
 }
 
-function enemyGrid(){
+function enemyGrid(enemies){
   const view=node('div',null,'formation-enemy');
   const grid=node('div',null,'enemy-grid');
   grid.setAttribute('role','img');
   for(let i=0;i<25;i++)grid.append(node('span'));
+  for(const {cell,name} of enemies??[]){
+    const marker=grid.children[cell];
+    marker.className='formation-foe';
+    marker.dataset.tip=name;
+  }
   const empty=node('span','Out of range','enemy-empty');
   empty.setAttribute('aria-hidden','true');
   view.append(node('span','Enemy back','formation-edge'),grid,empty,node('span','Enemy front','formation-edge'));
   return {view,show(cells,caption){
     drawReach(grid,cells,caption);
-    empty.hidden=cells.includes(true);
+    if(enemies){
+      const names=enemies.filter(e=>cells[e.cell]).map(e=>e.name);
+      grid.setAttribute('aria-label',caption+'. '+(names.length?'In reach, '+names.join(', '):'Out of range'));
+    }
+    empty.hidden=!!enemies||cells.includes(true);
   }};
 }
 
@@ -39,7 +48,7 @@ function reachCount(from,to){
   return value;
 }
 
-export function reachDetails(member,cell,person,reason,preferred){
+export function reachDetails(member,cell,person,reason,preferred,enemies){
   const {actions,persona,lowSP,auto}=member;
   const box=node('dd',null,'formation-detail');
   if(reason)box.append(reason);
@@ -55,7 +64,12 @@ export function reachDetails(member,cell,person,reason,preferred){
   }
   const selected=preferred??actions.find(a=>a.auto)??actions[0];
   const compare=reason&&member.current>=0&&member.current!==cell;
-  const preview=enemyGrid();
+  const preview=enemyGrid(enemies);
+  const occupied=enemies&&new Set(enemies.map(e=>e.cell));
+  function coverage(actions,position){
+    const mask=targetMask(actions,position);
+    return occupied?mask.map((on,i)=>on&&occupied.has(i)):mask;
+  }
   const panel=node('div',null,'formation-targets');
   const list=node('div',null,'formation-attacks');
   if(actions.length>1){
@@ -67,9 +81,9 @@ export function reachDetails(member,cell,person,reason,preferred){
     const name=action?actionLink(action):node('span','All listed attacks');
     const caption=name.textContent;
     if(action?.auto)name.append(node('span','Auto','formation-auto'));
-    const cells=targetMask(action?[action]:actions,cell);
+    const cells=coverage(action?[action]:actions,cell);
     const to=cells.filter(Boolean).length;
-    const from=compare?(action?action.range[member.current]:targetMask(actions,member.current).filter(Boolean).length):null;
+    const from=compare?(action?action.range[member.current]:coverage(actions,member.current).filter(Boolean).length):null;
     function show(){preview.show(cells,person.name+' · '+caption);}
     if(actions.length===1){
       row.append(name,reachCount(from,to));
@@ -84,7 +98,7 @@ export function reachDetails(member,cell,person,reason,preferred){
     radio.value=action?action.kind+'-'+action.id:'all';
     radio.checked=selected===action;
     radio.setAttribute('aria-label',caption+(action?.auto?', Auto':'')+
-      (from!=null&&from!==to?', previously '+from:'')+(to?', '+to+' of 25 squares in reach':', out of range'));
+      (from!=null&&from!==to?', previously '+from:'')+(to?', '+to+' of '+(enemies?enemies.length+' enemies':'25 squares')+' in reach':', out of range'));
     if(radio.checked)show();
     radio.addEventListener('change',show);
     label.append(reachCount(from,to),radio);

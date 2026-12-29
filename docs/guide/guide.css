@@ -226,8 +226,8 @@ a { color:var(--plum); text-underline-offset:.18em; }
     url("../assets/city-link.webp") 84% 47% / 122% auto no-repeat, #273451;
 }
 .guide-tool.visit::before {
-  background:url("../assets/characters/face-0.webp") calc(100% - var(--portrait-offset)) bottom / min(74px,var(--link-width) - 110px) auto no-repeat,
-    linear-gradient(90deg, #321631 10%, #542041d9 48%, #71234166), url("../assets/skyline.webp") center 58%/cover, #47223c;
+  background:url("../assets/map-guide.png") calc(100% - var(--portrait-offset)) bottom / min(74px,var(--link-width) - 110px) auto no-repeat,
+    linear-gradient(90deg, #321631 10%, #542041d9 48%, #71234166), url("../assets/skyline.png") center 58%/cover, #47223c;
 }
 @media (hover:hover) and (prefers-reduced-motion:no-preference) {
   .guide-tool::before { transition:transform .32s cubic-bezier(.16,1,.3,1); }
@@ -436,6 +436,86 @@ a { color:var(--plum); text-underline-offset:.18em; }
 #guide .detour li:first-child { padding-block-start:0; }
 #guide .detour li:last-child { padding-block-end:0; }
 #guide .detour :is(p,ol,ul) + :is(p,ol,ul) { margin-block-start:.8rem; }
+/* Snow Queen advice in shared chapters */
+#guide .snow-note {
+  --ice:#9ce0ff;
+  --inset:clamp(.875rem,4cqi,1.25rem);
+  --crystal:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='-16 -16 32 32'%3E%3Cg fill='none' stroke='black' stroke-width='1.45' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath id='a' d='M0-15V15M-4-12L0-8L4-12M-4 12L0 8L4 12M-2.6-4.5L0-3L2.6-4.5M-2.6 4.5L0 3L2.6 4.5'/%3E%3Cuse href='%23a' transform='rotate(60)'/%3E%3Cuse href='%23a' transform='rotate(120)'/%3E%3C/g%3E%3C/svg%3E");
+  margin-block:1.25rem;
+  border:1px solid color-mix(in srgb,var(--ice) 27%,var(--field));
+  border-radius:14px;
+  background:
+    radial-gradient(ellipse 17rem 8rem at top left,color-mix(in srgb,var(--ice) 10%,transparent),transparent),
+    radial-gradient(ellipse 12rem 6rem at bottom right,color-mix(in srgb,var(--ice) 8%,transparent),transparent),
+    color-mix(in srgb,var(--field) 93%,#71cbff);
+  overflow-wrap:anywhere;
+}
+:root[data-guide-theme="light"] #guide .snow-note { --ice:#14567e; }
+#guide .snow-note > summary {
+  display:flex;
+  align-items:center;
+  gap:.75rem;
+  padding:.875rem var(--inset);
+  color:var(--ice);
+  line-height:1.35;
+  font-size:1.125rem;
+  text-wrap:balance;
+  border-radius:inherit;
+  list-style:none;
+}
+#guide .snow-note > summary::-webkit-details-marker { display:none; }
+#guide .snow-note > summary::before {
+  content:"";
+  flex:none;
+  width:1.625rem;
+  aspect-ratio:1;
+  background:currentColor;
+  mask:var(--crystal) center / contain no-repeat;
+}
+#guide .snow-note > summary::after {
+  content:"";
+  flex:none;
+  width:.5rem;
+  height:.5rem;
+  margin-inline:auto .25rem;
+  border:solid currentColor;
+  border-width:0 2px 2px 0;
+  transform:translateY(-.125rem) rotate(45deg);
+}
+#guide .snow-note[open] > summary::after { transform:translateY(.125rem) rotate(225deg); }
+#guide .snow-note > summary:hover { background:color-mix(in srgb,var(--ice) 8%,transparent); }
+#guide .snow-note > summary:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.snow-note-body {
+  position:relative;
+  padding:0 var(--inset) 1.75rem;
+  text-wrap:pretty;
+}
+.snow-note-body::after {
+  content:"";
+  position:absolute;
+  inset:auto .5rem .125rem auto;
+  width:4.25rem;
+  height:1.5rem;
+  background:var(--ice);
+  opacity:.6;
+  mask:var(--crystal) right center / 1.5rem no-repeat,
+       var(--crystal) 51% 85% / .875rem no-repeat,
+       var(--crystal) 12% 35% / .625rem no-repeat;
+  pointer-events:none;
+}
+.snow-note-body > :is(h3,h4) { line-height:1.3; margin-bottom:.5rem; }
+.snow-note-body > :is(h3,h4):not(:first-child) { margin-top:1.5rem; }
+.snow-note-body > h3 { font-size:1.125rem; }
+.snow-note-body > :is(ul,ol) { margin-block:.375rem 1rem; padding-inline-start:1.375rem; }
+#guide .snow-note-body > :is(ul,ol) > li { padding-block:.625rem; }
+#guide .snow-note-body li::marker { color:var(--ice); }
+#guide .snow-note-body li:last-child { border:0; padding-bottom:0; }
+.snow-note-body > details > summary { min-block-size:44px; margin-top:.5rem; }
+.snow-note-body > details[open] { margin-bottom:1rem; }
+#guide li > .snow-note { margin-block:1rem 0; }
+@media (forced-colors:active) {
+  #guide .snow-note > summary::before, .snow-note-body::after { display:none; }
+}
 #guide ol { padding-left:1.6rem; }
 #guide li { padding:.85rem 0 .95rem .25rem; border-bottom:1px solid var(--hairline); }
 #guide li::marker { color:var(--plum); font-weight:700; }
@@ -694,10 +774,39 @@ a { color:var(--plum); text-underline-offset:.18em; }
   .atlas-shell .guide-nav-link[aria-current] { forced-color-adjust:none; color:HighlightText; background:Highlight; }
 }
 
-/* Snow Queen chapter tables from snow.cjs. Each wrapper is its own size
+#guide .tower-walk {
+  display:flex; flex-wrap:wrap; align-items:center; gap:0 1.5rem;
+}
+#guide .tower-walk strong { min-inline-size:min(10rem,100%); }
+#guide .tower-walk .walk-trip {
+  display:flex; flex-wrap:wrap; align-items:center; column-gap:1.5rem; margin:0;
+}
+#guide .tower-walk + .tower-walk { margin-block-start:.5rem; }
+
+/* Keep the choice of tower separate from the trip after all three wins. */
+#guide .tower-nav {
+  margin-block-start:2rem; padding-block-start:1.25rem;
+  border-block-start:1px solid var(--hairline); overflow-wrap:anywhere; text-wrap:pretty;
+}
+#guide .tower-nav [data-tower-progress]:not(:empty) {
+  color:var(--soft); margin-block-end:.75rem; font-variant-numeric:tabular-nums;
+}
+#guide .tower-links { display:flex; flex-wrap:wrap; column-gap:1.5rem; }
+#guide .tower-nav a {
+  display:inline-flex; align-items:center; min-block-size:2.75rem;
+  max-inline-size:100%; font-weight:650;
+}
+#guide .tower-nav [data-tower-choices]:not([hidden]) + [data-tower-finish] { margin-block-start:.75rem; }
+#guide .tower-reference { margin-block-start:.75rem; }
+#guide .tower-reference a { color:var(--soft); font-weight:400; }
+@container (width < 30rem) {
+  #guide .tower-links { flex-direction:column; align-items:flex-start; }
+}
+
+/* Snow Queen tables and tile puzzle diagrams. Each wrapper is its own size
    container, so a table responds to the column it sits in, not the viewport. */
-#guide :is(.snow-table,.snow-board) { container-type:inline-size; margin:1.25rem 0 1.6rem; }
-#guide :is(.snow-table,.snow-board) caption {
+#guide :is(.snow-table,.puzzle-pattern) { container-type:inline-size; margin:1.25rem 0 1.6rem; }
+#guide :is(.snow-table,.puzzle-pattern) caption {
   caption-side:top; padding:0 0 .55rem; text-align:start; text-wrap:balance;
   font-size:1.0625rem; font-weight:650; line-height:1.3; color:var(--ink);
 }
@@ -726,6 +835,13 @@ a { color:var(--plum); text-underline-offset:.18em; }
 @container (width < 24rem) {
   #guide .snow-table :is(th,td) { padding-inline:.4rem; }
 }
+@container (width < 17rem) {
+  /* At large text sizes, keep the 2F directions table inside the reading column. */
+  #guide article:is([data-page=snow-lower-castle],[data-page=snow-ambrosia]) .snow-table { overflow-x:auto; }
+  #guide article:is([data-page=snow-lower-castle],[data-page=snow-ambrosia]) .snow-table :is(th,td) {
+    padding-inline:.15rem;
+  }
+}
 /* Stacked tables turn each row into a card. Roles set in snow.cjs keep the
    table semantics, and the hidden header row still labels every cell. */
 @container (width < 32rem) {
@@ -742,29 +858,29 @@ a { color:var(--plum); text-underline-offset:.18em; }
   #guide .snow-table.stack .unit { display:inline; }
 }
 
-/* 8F puzzle board. State shows as fill, border style and shape, never color alone. */
-#guide .snow-board table {
+/* Tile puzzle diagrams. State shows as fill, border style and shape, never color alone. */
+#guide .puzzle-pattern table {
   border-collapse:separate; border-spacing:.3rem; background:var(--nav);
   border:1px solid var(--hairline); border-radius:12px;
 }
-#guide .snow-board :is(td,.swatch) {
+#guide .puzzle-pattern :is(td,.swatch) {
   text-align:center; vertical-align:middle; line-height:1; color:var(--plum);
   background:var(--field); border:2px solid var(--edge); border-radius:8px;
 }
-#guide .snow-board td {
+#guide .puzzle-pattern td {
   padding:0; font-size:1.5rem; width:3rem; height:3rem;
   width:clamp(2.75rem,15cqi,3.75rem); height:clamp(2.75rem,15cqi,3.75rem);
 }
-#guide .snow-board :is(td,.swatch).on { color:var(--field); background:var(--plum); border-color:var(--plum); }
-#guide .snow-board :is(td,.swatch).blocked {
+#guide .puzzle-pattern :is(td,.swatch).on { color:var(--field); background:var(--plum); border-color:var(--plum); }
+#guide .puzzle-pattern :is(td,.swatch).blocked {
   color:var(--ink); border-style:dashed; border-color:var(--soft);
   background:repeating-linear-gradient(-45deg,#cdc2e030 0 2px,transparent 2px 7px) var(--over);
 }
-#guide .snow-board .board-key { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-top:.75rem; font-size:1rem; }
-#guide .snow-board .board-key > span { display:inline-flex; align-items:center; gap:.45rem; }
-#guide .snow-board .swatch { display:inline-grid; place-items:center; width:1.75rem; height:1.75rem; font-size:1rem; }
+#guide .puzzle-pattern .board-key { display:flex; flex-wrap:wrap; gap:.5rem 1.25rem; margin-top:.75rem; font-size:1rem; }
+#guide .puzzle-pattern .board-key > span { display:inline-flex; align-items:center; gap:.45rem; }
+#guide .puzzle-pattern .swatch { display:inline-grid; place-items:center; width:1.75rem; height:1.75rem; font-size:1rem; }
 @media (forced-colors:active) {
-  #guide .snow-board :is(td,.swatch).on { forced-color-adjust:none; color:Canvas; background:CanvasText; border-color:CanvasText; }
+  #guide .puzzle-pattern :is(td,.swatch).on { forced-color-adjust:none; color:Canvas; background:CanvasText; border-color:CanvasText; }
 }
 
 

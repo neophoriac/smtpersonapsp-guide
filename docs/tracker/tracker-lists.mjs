@@ -1,6 +1,7 @@
 import {hasBit} from '../saves/save-decode.mjs';
 import {boxRoute,eventRoute,routeScope} from './tracker-routes.mjs';
 import {activityProgress} from './checklists/optional-state.mjs';
+import {ultimateProgress} from './checklists/ultimate-state.mjs';
 import {boxOpened,trackedReward} from './checklists/collection-state.mjs';
 import {bossRecords} from './checklists/boss-state.mjs';
 
@@ -16,7 +17,7 @@ export function finishedActivity(id,{rows,checked,max,excluded}){
   const done=key=>rows.some(row=>row.id===key&&row.done);
   if(id==='nemesis-shortcuts')return done('five')||done('six')||
     ['present','luna','bird','sol'].every(done);
-  if(id==='ambrosia-exchanges')return done('intro')&&checked>=6;
+  if(id==='ambrosia-exchanges')return done('intro')&&checked>=Math.min(6,max);
   return checked===max;
 }
 
@@ -31,6 +32,11 @@ function projectActivities(data,scope,rules){
   const activities=new Map();
   for(const a of data.activities){
     if(!scope.activity(a))continue;
+    if(a.id==='ultimate-personas'){
+      const progress=ultimateProgress(a,scope);
+      if(!progress.excluded&&progress.max)activities.set(a.id,{progress,done:finishedActivity(a.id,progress)});
+      continue;
+    }
     const owner=a.id==='alice'&&scope.branches.short?'snow':eventRoute(a);
     const source=scope.source(owner,s=>finishedActivity(a.id,activityProgress(a,s,rules)));
     const progress=activityProgress(a,source,rules,scope.route||scope.both?scope.step:null);

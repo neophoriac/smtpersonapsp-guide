@@ -269,6 +269,31 @@
 .formation-setup p { text-wrap:pretty; }
 .formation-example { grid-area:1/1/3/2; align-self:center; width:100%; max-width:13rem; }
 .formation-grid .formation-member { background:var(--selected); overflow:hidden; }
+.tower-formation {
+  display:grid; grid-template-columns:minmax(0,1fr) min(40%,17rem);
+  gap:1rem clamp(1.5rem,5cqi,2.5rem); align-items:start;
+  margin-block:1.5rem;
+}
+.tower-formation > div:first-child { align-self:end; }
+.tower-formation h3 { margin:0 0 .45rem; font-size:1.18rem; line-height:1.3; text-wrap:balance; }
+#guide .tower-formation > p { margin:0; }
+.tower-formation .formation-choices {
+  grid-template-columns:repeat(3,minmax(0,1fr)); margin-block-start:1rem;
+}
+.tower-formation label {
+  padding:.5rem .25rem; text-align:center; text-wrap:balance;
+  line-height:1.3; overflow-wrap:anywhere;
+}
+.tower-boards { grid-area:1/2/3/3; align-self:center; }
+.tower-boards .formation-example { max-width:17rem; margin-inline:auto; }
+.tower-boards .formation-member { box-shadow:inset 0 0 0 1px var(--edge); }
+.tower-formation:has([value="ellyNanjo"]:checked) [data-pair]:not([data-pair="ellyNanjo"]),
+.tower-formation:has([value="brownNanjo"]:checked) [data-pair]:not([data-pair="brownNanjo"]),
+.tower-formation:has([value="brownElly"]:checked) [data-pair]:not([data-pair="brownElly"]) { display:none; }
+@container (width < 38rem) {
+  .tower-formation { grid-template-columns:minmax(0,1fr); }
+  .tower-boards { grid-area:auto; }
+}
 @container (width < 35rem) {
   .formation-setup { grid-template-columns:minmax(0,1fr); gap:.85rem; }
   .formation-example { grid-area:auto; justify-self:center; }

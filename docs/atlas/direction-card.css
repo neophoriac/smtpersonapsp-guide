@@ -1,4 +1,5 @@
 #map-view .atlas-travel-label {font-family:var(--body-font);color:var(--ink)}
+#map-view .atlas-travel-origin {font-family:var(--body-font);--origin-ink:var(--plum)}
 
 /* Only live directions add these controls to the shared selection card. */
 #map-view #atlas-selection:not([data-directions]) :is(.from-label,.phone-full,.route-options,.step-context,.step-hint,.route-foot,.dir-stop-list,.directions){display:none}
@@ -12,7 +13,8 @@
   color:var(--primary);
 }
 #map-view #atlas-selection[data-directions] :is(#atlas-selection-meta,#atlas-step-progress,#atlas-step-facts,#atlas-selection-collectible) { display:none }
-#map-view .atlas-shell:has(#atlas-selection[data-directions]) #atlas-show-steps {display:none}
+/* Keep changes inside the card from invalidating the entire map shell. */
+#map-view #atlas-selection[data-directions] ~ .atlas-tools #atlas-show-steps {display:none}
 #atlas-selection[data-directions] .atlas-selection-header {align-items:center;padding-block:18px 16px}
 #atlas-selection[data-directions] #atlas-selection-name {font-size:1.42rem;line-height:1.2;font-family:"Mikage Round",sans-serif}
 #atlas-selection[data-directions] .from-label {font-size:.875rem;line-height:1.4;margin-top:5px;color:var(--secondary)}
@@ -113,7 +115,8 @@
 #map-view #atlas-selection .directions select option {background:var(--field);color:var(--primary)}
 #atlas-selection[data-directions] .directions:has(.dir-results:not([hidden])) .dir-status {display:none}
 #atlas-selection[data-directions] :focus-visible {outline-offset:-2px}
-#map-view .atlas-shell:has(#atlas-selection:not([hidden]),input[data-layer=routes]:not(:checked)) .dir-resume,
+#map-view #atlas-selection:not([hidden]) ~ .dir-resume,
+#map-view .sidebar-dock:has(input[data-layer=routes]:not(:checked)) ~ .atlas-stage .dir-resume,
 #map-view .atlas-shell:not([data-sidebar-collapsed]) .dir-resume,
 #map-view #atlas-selection[data-single-stop] .atlas-step-controls button {display:none}
 #map-view #atlas-selection[data-single-stop] .atlas-step-controls {margin:0;min-height:0}

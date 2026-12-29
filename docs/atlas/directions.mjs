@@ -5,6 +5,14 @@ import {skillMention} from '../compendium/skill-links.mjs';
 
 const fold=s=>s.toLowerCase().replace(/['’.-]/g,'').trim();
 const fields=['from','to'];
+// Name a round trip for the room visited. The card already shows the
+// return point under the title, and two of these rooms share a map name.
+const alayaDetours={
+  'd16-07-room-185-16-15':'Trish’s Spring',
+  'd16-05-room-187-18-29':'B4 · Emerald room',
+  'd16-03-room-189-16-23':'B6 · Treasure room',
+  'd16-01-room-197-34-39':'B8 · Reward room'
+};
 const damageText=n=>n===1?'1 damage tile':n+' damage tiles';
 const stepsText=n=>n==null?'':n===1?'1 step':n+' steps';
 function routeChoice(main,walk){
@@ -44,7 +52,8 @@ function createPlan(world,signal){
       return {color:'#ffe3a5',raised:!!last&&!!plan.graph.variants[last.endNode]};
     },
     outlineColor:'#6034a1',
-    chevrons:Object.freeze({color:'#422074',outlineColor:'#d7baff'}),
+    chevrons:Object.freeze({color:'#422074',outlineColor:'#d7baff',followStep:true,
+      contextColor:'#ada1c5',stopColor:'#e9db5b'}),
     // At overview scale a row of adjacent damage pins can obscure a whole branch.
     comparisonReveal:Object.freeze({from:1.85,to:3}),
     overviewReveal:Object.freeze({from:1.05,to:1.55}),
@@ -76,9 +85,11 @@ function createPlan(world,signal){
     // Both endpoints of a town outing are the same. Name it for the two
     // places visited, using the storefront instead of the individual counter.
     const outing=plan.result.street&&plan.from===plan.to&&plan.via.length===2;
-    const name=outing?plan.via.map(id=>plan.places.get(plan.graph.interiors[id]||id).name).join(' and '):destination;
+    const detour=plan.from===plan.to&&plan.via.find(id=>alayaDetours[id]);
+    const name=outing?plan.via.map(id=>plan.places.get(plan.graph.interiors[id]||id).name).join(' and '):
+      detour?alayaDetours[detour]:destination;
     return {name,usePlacePins:true,pins:stepPins,pinLabels:{ring:'#8a5cdb',rim:'#c6a3ff'},
-      steps:directionSteps(plan.graph,plan.result,destination,plan.actions)};
+      steps:directionSteps(plan.graph,plan.result,destination,plan.actions,plan.startName)};
   }
   plan.full=()=>[...plan.result.legs,...(plan.other?.legs||[])]
     .flatMap(({area,points})=>points.map(([x,y])=>({area,x,y})));

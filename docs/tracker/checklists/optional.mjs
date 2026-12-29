@@ -1,7 +1,13 @@
 import {activityProgress,countRows,hasStepResult} from './optional-state.mjs';
 import {storyChoices} from '../story-choices.mjs';
+import {routeScope} from '../tracker-routes.mjs';
+import {ultimateProgress} from './ultimate-state.mjs';
 
 const labels={
+  carried:'In your party',stored:'In the Velvet Room',previous:'Previously owned',
+  ingredient:'Fusion item in inventory',received:'Item claimed · fusion unconfirmed',
+  trade:'Available for one Ambrosia',unavailable:'Item unavailable this run',
+  complete:'All available fusions marked',
   defeated:'Defeated',undefeated:'Not defeated',
   unknown:'Not recorded', manual:'Manual check',recorded:'Recorded in save',visited:'Visit confirmed by shard',
   route:'Other route',party:'Different party',missed:'Missed',past:'Window closed · manual check',
@@ -11,6 +17,11 @@ const labels={
   paid:'Won · reward collected',won:'Won · return to the room',opened:'Won · passage open',
 };
 function stepLabel(step,row,loaded,choices){
+  if(step.persona){
+    if(row.manual)return row.done?'Marked done':'Marked incomplete';
+    if(row.rank)return labels[row.status]+' · Rank '+row.rank;
+    return row.status==='unknown'?'':labels[row.status];
+  }
   if(step.proof==='alice'){
     if(row.manual)return row.done?'Marked done':'Marked incomplete';
     return row.status==='unknown'?'Needs numbered save':labels[row.status];
@@ -27,7 +38,7 @@ function stepLabel(step,row,loaded,choices){
 // ticks for the rows it has and counts only those steps. Full views show,
 // mark and count every step.
 function connect(root,activity,session,signal){
-  let history;
+  const tracker=root.hasAttribute('data-side-list');
   const count=root.querySelector('[data-side-count]');
   const bar=root.querySelector('progress');
   const fact=root.querySelector('.side-fact');
@@ -46,14 +57,17 @@ function connect(root,activity,session,signal){
         label.textContent=row.done?' (ticked)':' (not ticked)';
       };
     }
+    let history;
     const check=li.querySelector('input'),reset=li.querySelector('button'),status=li.querySelector('.side-state');
     check.addEventListener('change',()=>session.mark(step.key,check.checked,history),{signal});
     reset.addEventListener('click',()=>{
       check.focus({preventScroll:true});
       session.mark(step.key,null,history);
     },{signal});
-    return (row,loaded,choices)=>{
-      li.hidden=!!row.hidden;
+    return (row,loaded,choices,route)=>{
+      history=step.persona?row.history:route;
+      li.hidden=!!row.hidden&&(tracker||!step.persona);
+      if(step.persona)check.closest('.side-control').hidden=row.readOnly;
       check.checked=row.done;
       reset.hidden=!row.manual;
       reset.textContent=hasStepResult(row.status)?'Use save':'Clear mark';
@@ -67,14 +81,13 @@ function connect(root,activity,session,signal){
     };
   });
   return (progress,loaded,choices,route)=>{
-    history=route;
     const {rows,medal,coins}=progress;
     const {checked,max,excluded}=part?countRows(rows.filter(r=>part.includes(r.id))):progress;
     const alternatives=!part&&(activity.alternatives||(activity.id==='ambrosia-exchanges'&&max===7));
-    const value=excluded?'Other route':alternatives?checked+' done':checked+' / '+max;
+    const value=progress.groups&&!max?'No items available':excluded?'Other route':alternatives?checked+' done':checked+' / '+max;
     if(count&&count.textContent!==value)count.textContent=value;
     if(bar){
-      bar.hidden=excluded||alternatives;
+      bar.hidden=excluded||alternatives||!max;
       bar.max=max||1;
       bar.value=checked;
     }
@@ -83,7 +96,14 @@ function connect(root,activity,session,signal){
         medal?'Medal in inventory':Number.isInteger(coins)?'Casino coins · '+coins.toLocaleString('en-US'):'';
       fact.hidden=!fact.textContent;
     }
-    rows.forEach((row,i)=>drawRows[i]?.(row,loaded,choices));
+    for(const group of progress.groups||[]){
+      const section=root.querySelector('[data-ultimate-list="'+group.route+'"]');
+      section.hidden=tracker&&(group.hidden||group.inactive||!group.max);
+      const message=group.inactive?'Load this route’s save to track it':!group.max?'No items available':
+        group.checked+' / '+group.max+(group.remaining!=null?' · '+group.remaining+' Ambrosia left':'');
+      section.querySelector('[data-route-count]').textContent=' · '+message;
+    }
+    rows.forEach((row,i)=>drawRows[i]?.(row,loaded,choices,route));
   };
 }
 
@@ -95,7 +115,7 @@ export function setupOptional(guide,session,data,signal){
     const tracker=connect(guide.querySelector('[data-side-list="'+activity.id+'"]'),activity,session,signal);
     const chapters=new WeakMap();
     return (state,view,choices,chapter)=>{
-      const progress=activityProgress(activity,state,rewards);
+      const progress=activity.id==='ultimate-personas'?ultimateProgress(activity,routeScope(state,true)):activityProgress(activity,state,rewards);
       const selector='[data-page="'+activity.id+'"],[data-side-part="'+activity.id+'"]';
       const roots=chapter?.matches(selector)?[chapter]:(chapter||guide).querySelectorAll(selector);
       for(const root of roots){

@@ -19,9 +19,9 @@ function needed(group,key){
   switch(group){
     case '':return true;
     case 'reader':return key!=='map';
-    case 'catalog':return /^(items-|stores|skills|statuses|casino|characters|demons|bosses|personas|igor|negotiation|stats|fusion|party|formations|battle-planner)/.test(key);
+    case 'catalog':return /^(items-|stores|skills|statuses|casino|characters|demons|bosses|personas|persona-plans|igor|negotiation|stats|fusion|party|formations|battle-planner)/.test(key);
     case 'optional':return key!=='map'&&key!=='guide';
-    case 'party':return key==='party'||key==='formations'||key==='battle-planner';
+    case 'party':return key==='party'||key==='formations'||key==='battle-planner'||/^snow-(hypnos|nemesis|thanatos(?:-later)?)$/.test(key);
     default:return group===key;
   }
 }

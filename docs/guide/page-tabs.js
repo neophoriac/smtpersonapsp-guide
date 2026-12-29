@@ -8,18 +8,16 @@
 // 'page-tab' event from its article with {key}, so app.js can name it in the
 // address. The main tab's key is ''.
 import {pathKey,routes} from './page-shelf.js';
-const rows=new WeakSet();
+const bound=new WeakSet();
 const neighbours=new WeakMap();
 
-const rowOf=page=>page.querySelector(':scope > .page-tabs[role=tablist]');
+const rowOf=page=>page.querySelector(':scope > .page-tabs[role=tablist], :scope > [data-profile-view] > .page-tabs[role=tablist]');
+const toggleOf=page=>page.querySelector('[data-panel-toggle]');
+const current=row=>row?.querySelector('[role=tab][aria-selected=true]');
 const tabsOf=row=>[...row.querySelectorAll('[role=tab]')];
 const panelOf=(page,tab)=>page.querySelector('#'+CSS.escape(tab.getAttribute('aria-controls')));
 
-// Shows the tab named `key`, or the main tab when the page has none by that
-// name, and returns the key shown. A page without tabs shows '' already.
-export function showTab(page,key) {
-  const row=rowOf(page);
-  if(!row) return '';
+function showProfile(page,row,key) {
   const tabs=tabsOf(row);
   const chosen=tabs.find(tab=>tab.dataset.tab===key)??tabs[0];
   for(const tab of tabs) {
@@ -28,7 +26,21 @@ export function showTab(page,key) {
     tab.tabIndex=on?0:-1;
     panelOf(page,tab).hidden=!on;
   }
-  const shown=chosen.dataset.tab;
+  return chosen.dataset.tab;
+}
+
+// Party setup belongs to the whole encounter. Leave the selected enemy in
+// place while its group is hidden so closing the setup restores that enemy.
+export function showTab(page,key) {
+  const row=rowOf(page),toggle=toggleOf(page);
+  if(!row&&!toggle)return '';
+  const expanded=toggle&&toggle.dataset.panelToggle===key;
+  if(toggle){
+    toggle.setAttribute('aria-expanded',String(expanded));
+    panelOf(page,toggle).hidden=!expanded;
+    page.querySelector(':scope > [data-profile-view]').hidden=expanded;
+  }
+  const shown=expanded?key:row?showProfile(page,row,key):'';
   for(const link of page.querySelectorAll(':scope > .demon-steps a[data-tabs]')) {
     if(!neighbours.has(link))neighbours.set(link,pathKey(new URL(link.href)));
     const id=neighbours.get(link);
@@ -48,10 +60,15 @@ function choose(page,key) {
 // Left and Right move to the next tab round the row and show it, Home and End
 // to the first and last. Once per article, for the lifetime of `signal`.
 export function setupPageTabs(page,signal) {
-  const row=rowOf(page);
-  if(!row || rows.has(row)) return;
-  rows.add(row);
-  signal.addEventListener('abort',()=>rows.delete(row),{once:true});
+  const row=rowOf(page),toggle=toggleOf(page);
+  if((!row&&!toggle)||bound.has(page))return;
+  bound.add(page);
+  signal.addEventListener('abort',()=>bound.delete(page),{once:true});
+  toggle?.addEventListener('click',()=>{
+    const open=toggle.getAttribute('aria-expanded')==='true';
+    choose(page,open?(current(row)?.dataset.tab??''):toggle.dataset.panelToggle);
+  },{signal});
+  if(!row)return;
   row.addEventListener('click',event=>{
     const tab=event.target.closest('[role=tab]');
     if(tab) choose(page,tab.dataset.tab);
@@ -67,15 +84,15 @@ export function setupPageTabs(page,signal) {
   },{signal});
 }
 
-// The selected tab of a page with tabs, for focus.
-export const selectedTab=page=>rowOf(page)?.querySelector('[role=tab][aria-selected=true]');
+// Focus the visible control when arriving through a direct link.
+export const selectedTab=page=>page.querySelector('[data-panel-toggle][aria-expanded=true]')||current(rowOf(page));
 
 // Shows the tab that holds `target` when its panel is hidden, as a reader's
 // pick. Returns whether it changed the tab.
 export function revealTab(target) {
-  const panel=target.closest('.page-tab-panel[role=tabpanel]');
-  const page=panel?.parentElement;
-  if(!panel?.hidden || !page || !rowOf(page)) return false;
-  choose(page,panel.dataset.tabPanel);
+  const panel=target.closest('.page-tab-panel[data-tab-panel], [data-profile-view]');
+  const page=panel?.closest('article');
+  if(!page||(!panel.hidden&&!panel.closest('[data-profile-view][hidden]')))return false;
+  choose(page,panel.dataset.tabPanel??'');
   return true;
 }

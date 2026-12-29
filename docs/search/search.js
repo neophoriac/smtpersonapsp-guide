@@ -184,7 +184,7 @@ var AtlasGuideHelpers = (() => {
     };
     #render() {
       if (this.#disposed) return;
-      this.#pose = clampPhotoPose(this.#pose, this.#stage.clientWidth, this.#stage.clientHeight);
+      this.#pose = this.#pose.scale === 1 ? { x: 0, y: 0, scale: 1 } : clampPhotoPose(this.#pose, this.#stage.clientWidth, this.#stage.clientHeight);
       const { x, y, scale } = this.#pose;
       this.#image.style.transform = `translate(${x}px,${y}px) scale(${scale})`;
       this.#stage.toggleAttribute("data-zoomed", scale > 1);

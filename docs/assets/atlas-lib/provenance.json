@@ -11,8 +11,8 @@
   "files": [
     {
       "file": "maplibre-gl.mjs",
-      "bytes": 1110776,
-      "sha256": "c6f29d955eb00033ccd5864414bec0fd00db43e559b600a714775025ecd61b57"
+      "bytes": 1122938,
+      "sha256": "9a9375ae6b7192939608bd74812153837fcdf9559704721141ecaa9b10c0a05f"
     },
     {
       "file": "maplibre-gl-worker.mjs",
@@ -35,17 +35,17 @@
       "sha256": "2e4c0bd392fc68bc4103143e2ac10e45101b71f4dc5729b5f00998f20aa9749c"
     }
   ],
-  "scope": "MapLibre GL JS 6.19.0 with Atlas raster-order placement, glyph supersampling, dense symbol matching, packed icon opacity, opt-in pan duration, identity glide correction and continuous map label scaling in the main module. Worker, CSS, license and package metadata remain unchanged.",
+  "scope": "MapLibre GL JS 6.19.0 with Atlas raster-order placement, glyph supersampling, dense symbol matching, packed icon opacity, opt-in pan duration, identity glide correction, continuous map label scaling, byte-exact RGBA premultiplication and opt-in idle zoom preparation in the main module. Worker, CSS, license and package metadata remain unchanged.",
   "atlasPatch": {
     "id": "atlas-raster-order-placement",
     "recipe": "patches/raster-order/provenance.json",
-    "recipeSha256": "32517b0310eeb4db19f97e20bc6e2c598a256ad6190ddd5295a4655fbe85db64",
+    "recipeSha256": "be1f560e2f1d68ffba4bcfd60d1838746cb7d811474b9424fe587569b7515acc",
     "upstreamMainSha256": "01590c9875ea5bb0e8cdc534479f607f7d1695ca5debbccaf730edf5fa5f39e5",
     "sources": [
       {
         "source": "src/style/style.ts",
         "officialSha256": "7515b1de1def21d221f07b85647126421fe245b73f54faf6cb27ad5383c041df",
-        "patchedSha256": "3d2c3d99de13c0cd3f4beb937e28d0c7c8fc29ed4e6e7e846447adc2cfc51ad2"
+        "patchedSha256": "cb80f1fd979237dfaca4641db1e30b95bfcd43c9a1515571e8b14acd3ede83e1"
       },
       {
         "source": "src/style/pauseable_placement.ts",
@@ -55,7 +55,7 @@
       {
         "source": "src/render/glyph_manager.ts",
         "officialSha256": "567873b40e5e1631b9bee69276435ad0fe18c94abb5810b013172d76e85e520b",
-        "patchedSha256": "9061728ddcbe2cff05ade9f4012cdd18d63371f345b3b342712c3d21dbeefdab"
+        "patchedSha256": "834c532c7d8f134d903f46529491670871fbd9f32e99dd02e8255953805246f2"
       },
       {
         "source": "src/symbol/cross_tile_symbol_index.ts",
@@ -91,6 +91,21 @@
         "source": "src/webgl/draw/draw_symbol.ts",
         "officialSha256": "e2bd83c8431730099468f18fddfbbd5538cc184ffeb79eb81563d3dfd16649b9",
         "patchedSha256": "a7b1e4baea4fbeade2d58470d43ce744462ee217ef42ebfee35f83c3546fbb4c"
+      },
+      {
+        "source": "src/util/image.ts",
+        "officialSha256": "30957b75d2deb9f0f9c495986102c08482c9d36220778a31e45bdc6330ef7745",
+        "patchedSha256": "79457ce9feabc06f759a52d25e9d3e19d190fb10f169912396922df5355a8798"
+      },
+      {
+        "source": "src/tile/tile.ts",
+        "officialSha256": "e935c82586bc16b9e873538a163e5bed22644cae445a008132ec2f4caed6b433",
+        "patchedSha256": "27035f2c897e6d25775314fd2d47002f373cbae14692b8c5707ac27a2791ee9f"
+      },
+      {
+        "source": "src/tile/tile_manager.ts",
+        "officialSha256": "faa2705066795fac5f93d5deed86b83b5c15acbc2fd0ae5bfea026ed7d74d0d8",
+        "patchedSha256": "f87ec9ba20006d1bc04e98eb404a14575bdd23ee730b034e2221c393c4945cc2"
       }
     ],
     "evidence": "patches/raster-order/README.md",

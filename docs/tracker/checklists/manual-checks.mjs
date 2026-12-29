@@ -1,5 +1,7 @@
 import {hasBit} from '../../saves/save-decode.mjs';
 import {marked} from './collection-state.mjs';
+import {rewardState} from './reward-state.mjs';
+import {eventRoute} from '../tracker-routes.mjs';
 
 // The optional checklist owns the cutoff,
 // party/route exclusions and evidence. Only a 'past' row needs a question.
@@ -42,7 +44,21 @@ function possibleShortcut({data},rows,id){
   return id===(hasBit(data.flags,0x152)?'six':'five');
 }
 
-export function manualChecks(activities){
+// A shared question can already have an answer in the other playthrough.
+// Suppress the repeat in Current route and Story. In Both routes, keep the
+// original owner for history and edits. Never copy credit into the other save.
+function sharedSource(id,source,answered,runs,editing){
+  if(editing?.id===id){
+    if(!runs)return null;
+    const owner=runs.find(run=>run.history===editing.route);
+    if(owner)return owner;
+  }
+  if(answered(source))return source;
+  if(runs)return runs.find(answered)||source;
+  return Object.values(source.retained||{}).some(answered)?null:source;
+}
+
+export function manualChecks(activities,runs,editing){
   // Put later questions ahead of unanswered ones from the opening so
   // reaching a new cutoff still brings the relevant questions into view.
   const later=[],ward=[],opening=[];
@@ -55,12 +71,30 @@ export function manualChecks(activities){
     if(!item)continue;
     const {source,progress:{rows}}=item;
     for(const row of rows){
-      if(row.hidden||row.status!=='past'||!prompts[row.id])continue;
+      if(row.hidden||!prompts[row.id])continue;
+      const owner=page==='opening-errands'?
+        sharedSource(row.key,source,run=>marked(run,row.key),runs,editing):source;
+      // The current save's cutoff controls new prompts, not the history
+      // of another save that has already passed this scene.
+      if(!owner||(owner===source&&row.status!=='past'))continue;
       if(page==='nemesis-shortcuts'&&!possibleShortcut(source,rows,row.id))continue;
       const group=page!=='opening-errands'||row.id==='again'?later:
         ['yamaoka','couple','exam','visitor','nurses'].includes(row.id)?ward:opening;
-      add(group,row.key,prompts[row.id],source);
+      add(group,row.key,prompts[row.id],owner);
     }
   }
   return [...later,...ward,...opening];
+}
+
+export function reviews(activities,rewards,w,runs,editing){
+  const entries=[];
+  for(const {rule,result,source} of rewards){
+    if(!rule.question)continue;
+    const answer=run=>run===source?result.answer:rewardState(rule,run.data,run.answers).answer;
+    const owner=eventRoute(rule)?source:
+      sharedSource(rule.id,source,run=>answer(run)!==undefined,runs,editing);
+    if(!owner||(owner===source&&result.group!=='need'&&result.answer===undefined))continue;
+    entries.push({id:rule.id,prompt:w[rule.question],source:owner,limit:rule.limit,answer:answer(owner)});
+  }
+  return entries.concat(manualChecks(activities,runs,editing));
 }

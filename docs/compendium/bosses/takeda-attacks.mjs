@@ -150,7 +150,9 @@ export function reaches(cell,pos,weapon,advance=0){
   return reachesCell(cell,enemyCells[pos]+5*advance,weapon);
 }
 export function reachesCell(cell,dest,weapon){
-  const x=column(dest)-(weapon.target&128?0:column(cell)-2);
+  // The range check shifts both half-column coordinates right by one
+  // (US 0x84e18 and 0x84e74). A target can't use the next square over.
+  const x=Math.floor(column(dest))-(weapon.target&128?0:Math.floor(column(cell))-2);
   return weapon.grid[4+row(dest)-row(cell)]?.[x]==='1';
 }
 export function equipment(m,p,db){

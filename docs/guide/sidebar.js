@@ -76,10 +76,10 @@ function readContents(guide) {
 function shortcutMarkup({id,title}) {
   const tracker=id==='tracker';
   const subtitle={tracker:'Guide progress',party:'Stats and inventory',fusion:'Combine spell cards','battle-planner':'Test a fight'};
-  const pictures=id==='battle-planner'?['bosses/177','bosses/170']:id==='fusion'?['personas/7','personas/1','personas/6']:[];
+  const pictures=id==='fusion'?['personas/7','personas/1','personas/6']:[];
   return '<a class="guide-shortcut shortcut-'+id+'" data-guide-page="'+id+'" href="'+routes[id]+'">'+
     (tracker?'':'<span class="shortcut-art" aria-hidden="true">'+pictures.map(name=>{
-      const src='assets/'+name+(id==='battle-planner'?'.png':'.webp');
+      const src='assets/'+name+'.webp';
       return '<img loading="lazy" alt="" src="'+src+'" '+artAttributes(src)+'>';
     }).join('')+'</span>')+
     '<span class="shortcut-copy"><strong>'+escape(title)+'</strong><small>'+subtitle[id]+'</small></span>'+

@@ -2,6 +2,8 @@ import {hasBit} from '../../saves/save-decode.mjs';
 import {marked} from './collection-state.mjs';
 import {matches,rewardState} from './reward-state.mjs';
 import {priorChamber} from '../../saves/save-evidence.mjs';
+import {routeScope} from '../tracker-routes.mjs';
+import {ambrosiaStatus,ultimateProgress} from './ultimate-state.mjs';
 
 const conditional=new Set(['code','prize','poker','blackjack','hanya','five','six','down']);
 
@@ -40,7 +42,7 @@ function readStep(activity,step,save,rewards){
   if(step.repeat)return 'visit';
   return step.done==null&&step.bit==null?'manual':'unknown';
 }
-const positive=new Set(['recorded','defeated','paid','opened','won','attempt','victory','visited','inferred','prior']);
+const positive=new Set(['recorded','defeated','paid','opened','won','attempt','victory','visited','inferred','prior','carried','stored','previous']);
 // A cutoff or an unlocked door alone says nothing about a manual answer.
 // Only offer to restore a result when the slot resolves that step.
 export function hasStepResult(status){
@@ -54,6 +56,7 @@ export function countRows(rows){
   return {checked:included.filter(r=>r.done).length,max:included.length,excluded};
 }
 export function activityProgress(activity,state,rewards,includeStep=null){
+  if(activity.id==='ultimate-personas')return ultimateProgress(activity,routeScope(state));
   const raw=state.data;
   const save=raw&&!(hasBit(raw.flags,0x21)&&hasBit(raw.flags,0x22))?raw:null;
   const rows=activity.checks.map(step=>{
@@ -65,7 +68,10 @@ export function activityProgress(activity,state,rewards,includeStep=null){
     if(includeStep)row.hidden=!includeStep(activity.id,step.id)||status==='party';
     return row;
   });
-  const {checked,max,excluded}=countRows(rows);
+  const {checked,max:available,excluded}=countRows(rows);
+  // The exchange checklist also counts the first conversation with Raiho/Reiho.
+  const trades=activity.id==='ambrosia-exchanges'?ambrosiaStatus(save).limit:null;
+  const max=trades==null?available:Math.min(available,Math.max(checked,trades+1));
   const medal=activity.medal!=null&&save?.stock?.[activity.medal]>0;
   const coins=activity.id==='casino-games'?save?.coins:null;
   return {rows,checked,max,excluded,medal,coins};

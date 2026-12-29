@@ -3,7 +3,8 @@
 #guide article[data-page=demons] { max-width:var(--guide-wide); }
 #guide article.demon-page { max-width:var(--guide-detail); }
 /* Running text keeps a readable measure, as on Persona pages (the Fusion lead, Alice's note). */
-#guide :is(article.demon-page,article.demon-page > .page-tab-panel) > p { max-width:75ch; }
+#guide .demon-page :is(.page-tab-panel,[data-profile-view]) > p,
+#guide article.demon-page > p { max-width:75ch; }
 
 /* Resistance colours: weak in the danger tone, protective in plum and green. */
 :root { --r-weak-bg:#5a2a36; --r-weak-ink:#ffd2d9; --r-resist-bg:var(--selected); --r-resist-ink:#efe4ff;
@@ -270,13 +271,68 @@
 .boss-level { color:var(--ink); font-size:.9375rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .boss-thumb { display:grid; place-items:center; height:3rem; }
 .boss-thumb .demon-sprite { max-height:3rem; object-fit:contain; }
+.boss-heading { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:1rem 1.5rem; }
+.boss-heading h1 { min-width:0; }
+/* Use the Party shortcut's gold and portraits for the encounter-wide action. */
+.boss-setup {
+  display:flex; align-items:center; justify-content:center; gap:.75rem;
+  min-height:3.25rem; max-width:100%; padding:0 1rem 0 .75rem;
+  color:#2c1822; background:linear-gradient(105deg,#edbf80 10%,#d99b69);
+  border:1px solid #c68e5b; border-radius:.625rem;
+  overflow-wrap:anywhere; cursor:pointer;
+}
+.boss-heading .boss-setup { font:700 1.125rem/1.2 var(--body-font); }
+.boss-setup:hover { background:linear-gradient(105deg,#f7cc8e 10%,#e6aa77); }
+.boss-setup:focus-visible { outline:3px solid var(--plum); outline-offset:3px; }
+.boss-setup:active { background:linear-gradient(105deg,#dfad6c 10%,#ca8d5b); }
+.boss-setup svg { flex:none; }
+.boss-setup[aria-expanded=true] svg { transform:rotate(180deg); }
+.boss-team { display:flex; align-self:flex-end; align-items:end; flex:none; }
+.boss-team img { width:2.25rem; height:2.25rem; object-fit:contain; object-position:bottom; }
+.boss-team img:nth-child(2) { width:2.75rem; height:2.75rem; margin-inline:-.75rem; z-index:1; }
+@container (width < 44rem) {
+  .boss-setup { width:100%; }
+  .boss-setup svg { margin-inline-start:auto; }
+  .boss-heading { grid-template-columns:minmax(0,1fr); margin-bottom:.75rem; }
+}
+@container (width < 17rem) {
+  .boss-team img:not(:nth-child(2)) { display:none; }
+  .boss-team img:nth-child(2) { margin:0; width:2rem; }
+  .boss-heading .boss-setup { gap:.5rem; padding-inline:.5rem; font-size:1rem; }
+}
 .boss-links { display:flex; flex-wrap:wrap; gap:0 1.2rem; align-items:center; color:var(--soft); margin:.35rem 0 .6rem; }
 .boss-links a { display:inline-flex; align-items:center; min-height:2.75rem; }
 
+#guide .boss-page [data-profile-view] > h2 { margin-top:1.6rem; }
 #guide .boss-page .page-tabs { margin-top:1rem; }
 #guide .boss-page .page-tabs button { padding-inline:.8rem; }
 #guide [data-page="bosses/thanatos"] .page-tabs { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); }
 #guide [data-page="bosses/thanatos"] [role=tab] { padding-inline:.35rem; }
+.prep-key { color:var(--soft); font-size:.9375rem; }
+.prep-pairs { margin-block:1rem; border-block:1px solid var(--hairline); }
+.prep-pair + .prep-pair { border-top:1px solid var(--hairline); }
+#guide .prep-pair > summary { min-block-size:44px; padding:.7rem .5rem; }
+#guide .prep-pair > summary:hover { background:var(--over); }
+#guide .prep-pair > summary:focus-visible { outline:2px solid currentColor; outline-offset:-3px; }
+.prep-pair[open] > summary { background:var(--tint); }
+.prep-pair .prep-lineup { margin:0; border-top:0; }
+.prep-pair .prep-lineup:last-child > div:last-child { border-bottom:0; }
+.prep-lineup { container-type:inline-size; margin:1rem 0; border-top:1px solid var(--hairline); }
+.prep-lineup > div {
+  display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:.5rem 1rem;
+  padding-block:.75rem; border-bottom:1px solid var(--hairline); overflow-wrap:anywhere;
+}
+.prep-lineup dt { font-weight:650; }
+.prep-lineup dd { margin:0; }
+.prep-lineup span { display:block; font-size:.9375rem; font-weight:400; color:var(--soft); font-variant-numeric:tabular-nums; }
+.prep-lineup .prep-order { grid-column:1 / -1; }
+@container (min-width:40rem) {
+  .prep-lineup > div:has(.prep-order) { grid-template-columns:1fr 1.15fr 2fr; }
+  .prep-lineup .prep-order { grid-column:auto; }
+}
+@container (width < 18rem) {
+  .prep-lineup > div { grid-template-columns:minmax(0,1fr); }
+}
 .boss-page .demon-head { margin:1.35rem 0 0; grid-template-columns:clamp(7rem,20vw,13rem) minmax(0,1fr); }
 .boss-page .demon-sprite { max-height:11rem; object-fit:contain; }
 #guide .boss-page .demon-title h2 { margin:0; font-size:1.55rem; }

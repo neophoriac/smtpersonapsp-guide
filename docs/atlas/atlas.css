@@ -153,14 +153,14 @@
 .atlas-shell { display: grid; grid-template: minmax(0, 1fr) / var(--sidebar-track, 18rem) minmax(0, 1fr); height: var(--atlas-height, 100dvh); }
 /* Guide articles borrow the shell without the map stage. On a map, leave
    native scrolling to the panels and zooming to the canvas or photo viewer. */
-.atlas-shell:has(> .atlas-stage) { touch-action: pan-x pan-y; }
+.atlas-shell[data-atlas-interactive] { touch-action: pan-x pan-y; }
 /* Suppress double-tap zoom within scrolling surfaces. The shell still
    excludes pinch zoom, and sheet handles keep their own gesture rules. */
-.atlas-shell:has(> .atlas-stage) :where(.sidebar-panel, .atlas-mobile-menu-panel, .atlas-mobile-search-host,
+.atlas-shell[data-atlas-interactive] :where(.sidebar-panel, .atlas-mobile-menu-panel, .atlas-mobile-search-host,
   .atlas-selection, dialog) { touch-action: manipulation; }
 /* Include the space between buttons so two quick taps or a pinch spanning
    a joined control never start a browser gesture. */
-.atlas-shell:has(> .atlas-stage) :is(.atlas-tools, .atlas-mobile-actions, .atlas-mobile-menu-close,
+.atlas-shell[data-atlas-interactive] :is(.atlas-tools, .atlas-mobile-actions, .atlas-mobile-menu-close,
   .sidebar-dock > .sidebar-toggle, .atlas-photo-tools, .atlas-user-pin-bar, .atlas-user-pin-notice) { touch-action: none; }
 .atlas-stage { grid-column: 2; grid-row: 1; position: relative; width: auto; min-width: 0; min-height: 0; padding: 0; background: var(--map); }
 #atlas-map { position: absolute; inset: 0; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; cursor: grab; background: radial-gradient(circle, #ffffff15 1px, transparent 1px) 0 0 / 26px 26px; }
@@ -775,6 +775,26 @@ button.atlas-pickup-thumb {
   #atlas-selection[data-mobile-sheet]:not([data-sheet-dragging]) { transition:translate 200ms var(--atlas-sheet-ease); }
 }
 .atlas-stage { container: atlas-stage / inline-size; --atlas-pin-popover-paper: #29251e; }
+
+.atlas-travel-viewport { position: absolute; inset: 0; overflow: hidden; z-index: 3; pointer-events: none; contain: strict; }
+.atlas-travel-track, .atlas-travel-flow { position: absolute; inset: 0; }
+.atlas-travel-flow { z-index: 2; }
+.atlas-travel-arrows { position: absolute; top: 0; left: 0; transform-origin: 0 0; }
+.atlas-travel-origin {
+  z-index: 1;
+  position: absolute; left: 0; top: 0; width: max-content; max-width: min(230px, 60%);
+  box-sizing: border-box; padding: 7px 14px; color: var(--origin-ink, #fff5df);
+  background: var(--atlas-pin-popover-paper); border: 1px solid currentColor; border-radius: 20px;
+  font-size: .875rem; line-height: 1.2; font-weight: 600; white-space: nowrap;
+  filter: drop-shadow(0 3px 4px var(--atlas-shade-deep));
+}
+.atlas-travel-origin::after {
+  content: ''; position: absolute; left: 0; top: 100%; width: 8px; height: 8px;
+  background: inherit; border: solid currentColor; border-width: 0 1px 1px 0;
+  transform: translate(calc(var(--tip) - 60%),-45%) rotate(45deg);
+}
+.atlas-travel-origin[data-below]::after { top: 0; transform: translate(calc(var(--tip) - 60%),-55%) rotate(225deg); }
+.atlas-travel-origin span { display: block; overflow: hidden; text-overflow: ellipsis; }
 
 /* Active travel stops share the opaque pin-card surface. The triangle is
    part of the label so its colour, shadow and visibility move together. */
@@ -1646,7 +1666,12 @@ button.atlas-pickup-thumb {
     width: var(--atlas-sidebar-float-width); height: calc(100% - 24px);
     max-height: calc(100% - 24px); border: 0; border-radius: var(--atlas-glass-radius);
   }
-  .atlas-shell > .sidebar-dock > .sidebar-panel { min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius); }
+  /* The dock already sizes the panel. Intrinsic grid tracks measure the
+     entire filter list at temporary widths and rerun its container queries. */
+  .atlas-shell > .sidebar-dock > .sidebar-panel {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius);
+  }
   .atlas-shell > .sidebar-dock > .sidebar-panel > aside { width: 100%; background: transparent; }
   .atlas-shell > .sidebar-dock > .sidebar-toggle {
     width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0 4px;
@@ -2257,8 +2282,8 @@ button.atlas-pickup-thumb {
 }
 .atlas-shell .atlas-user-pin-bar:not(:has(> button:not([hidden]))) { padding-inline-end: 18px; }
 @media (width > 48rem) {
-  .atlas-shell:has(> .sidebar-dock):not([data-sidebar-collapsed]) :is(.atlas-user-pin-bar, .atlas-user-pin-notice) { left: calc(var(--atlas-sidebar-float-width) + 24px); }
-  .atlas-shell:has(> .sidebar-dock)[data-sidebar-collapsed] :is(.atlas-user-pin-bar, .atlas-user-pin-notice) { left: 72px; right: 72px; }
+  .atlas-shell:not([data-sidebar-collapsed]) > .sidebar-dock ~ :where(.atlas-stage) :is(.atlas-user-pin-bar, .atlas-user-pin-notice) { left: calc(var(--atlas-sidebar-float-width) + 24px); }
+  .atlas-shell[data-sidebar-collapsed] > .sidebar-dock ~ :where(.atlas-stage) :is(.atlas-user-pin-bar, .atlas-user-pin-notice) { left: 72px; right: 72px; }
 }
 @media (max-width: 48rem) {
   .atlas-shell :is(.atlas-user-pin-bar, .atlas-user-pin-notice) { top: calc(max(12px, env(safe-area-inset-top)) + 60px); }

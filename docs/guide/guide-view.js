@@ -52,11 +52,28 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
   const dock=guideDock(template,guide);
   const search=guide.querySelector('#guide-search-input');
   const placeholder=search.placeholder;
-  const sizing=new ResizeObserver(([entry])=>{
-    search.placeholder=entry.contentRect.width<248?search.dataset.shortPlaceholder:placeholder;
+  // During an import the story label, source and reward count can resize
+  // the search field several times in one frame. Measure the settled width
+  // once instead of observing those intermediate layouts in WebKit.
+  let hintFrame;
+  function fitSearch(){
+    if(hintFrame!=null)return;
+    hintFrame=requestAnimationFrame(()=>{
+      hintFrame=undefined;
+      const text=search.clientWidth<248?search.dataset.shortPlaceholder:placeholder;
+      if(search.placeholder!==text)search.placeholder=text;
+    });
+  }
+  const storyChanges=new MutationObserver(fitSearch);
+  storyChanges.observe(guide.querySelector('.story-chip'),{
+    childList:true,subtree:true,characterData:true,attributeFilter:['hidden']
   });
-  sizing.observe(search);
-  signal.addEventListener('abort',()=>sizing.disconnect(),{once:true});
+  document.fonts.addEventListener('loadingdone',fitSearch,{signal});
+  search.addEventListener('blur',fitSearch,{signal});
+  signal.addEventListener('abort',()=>{
+    storyChanges.disconnect();
+    cancelAnimationFrame(hintFrame);
+  },{once:true});
   // Enhance in place. Reparenting #guide here would repaint the entire
   // reading pane after the module graph and sidebar have finished loading.
   const layout=guide.parentElement;
@@ -73,10 +90,10 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
   let scrolls=[];
   let lifetime;
 
-  // The sidebar and the article can resize independently. Measure the right
-  // edge of the content, including the space inside the article's padding.
-  let column;
-  const margins=new ResizeObserver(()=>{
+  // The article's inline size is contained. Its height can change repeatedly
+  // during a slot import, but only the available width affects the margin.
+  let column,artFrame;
+  function measureMargin(){
     if(!column) return;
     const right=column.getBoundingClientRect().right-parseFloat(getComputedStyle(column).paddingRight);
     const space=Math.floor(guide.getBoundingClientRect().left+guide.clientWidth-right);
@@ -84,14 +101,16 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
     guide.toggleAttribute('data-margin-art',space>=48);
     if(space>=48) guide.style.setProperty('--page-margin',space+'px');
     else guide.style.removeProperty('--page-margin');
+  }
+  const margins=new ResizeObserver(()=>{
+    measureMargin();
+    fitSearch();
   });
 
   function fitArtwork(page) {
-    const next=page.querySelector(':scope > .contents') || page;
-    if(column===next) return;
-    if(column) margins.unobserve(column);
-    column=next;
-    margins.observe(column);
+    column=page.querySelector(':scope > .contents') || page;
+    cancelAnimationFrame(artFrame);
+    artFrame=requestAnimationFrame(measureMargin);
   }
 
   function show() {
@@ -141,6 +160,7 @@ export function createGuideView(container,template,guide,sidebarState,signal) {
 
   function hide() {
     if(!lifetime){guide.hidden=true;layout.remove();return;}
+    cancelAnimationFrame(artFrame);
     margins.disconnect();
     column=undefined;
     scrolls=scrollers.map(node=>node.scrollTop);

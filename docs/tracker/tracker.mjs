@@ -1,11 +1,12 @@
 import data from './tracker-data.mjs';
-import {createSaveSession,hasBit,recordedPoint} from '../saves/save-session.mjs';
+import {committedRoute,createSaveSession,hasBit,recordedPoint} from '../saves/save-session.mjs';
 import {setupBoard} from './tracker-board.mjs';
 import {trackerView} from './tracker-lists.mjs';
 import {bossAt} from './checklists/boss-state.mjs';
 import {bindSources,drawSources,drawSyncTimes} from './tracker-sources.mjs';
 import {folderPointer} from './tracker-sync-status.mjs';
 import {setupOptional} from './checklists/optional.mjs';
+import {ambrosiaStatus} from './checklists/ultimate-state.mjs';
 import {storyChoices} from './story-choices.mjs';
 import {node,link,mapLink} from './tracker-dom.mjs';
 import {setupRewards,rewardBadge,specialTrap} from './checklists/reward-view.mjs';
@@ -49,7 +50,8 @@ function snow(page,save){
   const set=n=>hasBit(save.flags,n);
   const stock=page.querySelector('[data-ambrosia]');
   stock.replaceChildren();
-  for(const [key,n] of [['held',save.stock?.[108]],['traded',[158,159,160,161,162,163].filter(set).length]]){
+  const {held,traded}=ambrosiaStatus(save);
+  for(const [key,n] of [['held',held],['traded',traded]]){
     if(n===undefined)continue;
     const row=node('div');
     row.append(node('dt',w[key]),node('dd',n));
@@ -60,8 +62,35 @@ function snow(page,save){
   status.replaceChildren();
   for(const t of towers){
     const row=node('div');
-    row.append(link(milestones[t.id],t.page),node('strong',set(t.flag)?w.cleared:w.pending));
+    const later=t.id==='thanatos'&&!set(t.flag)&&towers.some(other=>set(other.flag));
+    row.append(link(milestones[t.id],later?'snow-thanatos-later':t.page),node('strong',set(t.flag)?w.cleared:w.pending));
     status.append(row);
+  }
+}
+// Chapter links follow the active numbered slot. Reading a chapter never
+// counts as beating its boss, even when both routes are on the tracker.
+function drawTowerLinks(root,save){
+  for(const nav of root.querySelectorAll('[data-tower-nav]')){
+    const active=committedRoute(save)==='snow';
+    const cleared=towers.filter(t=>active&&hasBit(save.flags,t.flag));
+    const status=nav.querySelector('[data-tower-progress]');
+    const text=active?'Last save · '+cleared.length+' of '+towers.length+' towers cleared · '+
+      shards.filter(bit=>hasBit(save.flags,bit)).length+' of '+shards.length+' Mirror Shards':'';
+    if(status.textContent!==text)status.textContent=text;
+    const focus=nav.querySelector('a:focus');
+    const choices=nav.querySelector('[data-tower-choices]');
+    for(const link of choices.querySelectorAll('[data-tower]')){
+      link.hidden=cleared.some(t=>t.id===link.dataset.tower)||
+        (cleared.length>0&&link.hasAttribute('data-first-only'));
+    }
+    choices.hidden=!choices.querySelector('a:not([hidden])');
+    // On the last tower the latest regular save can still predate the win.
+    // Keep the conditional instructions available there and without a save.
+    const finish=nav.querySelector('[data-tower-finish]');
+    finish.hidden=active&&!choices.hidden;
+    if(focus?.closest('[hidden]')){
+      (choices.hidden?finish:choices).querySelector('a:not([hidden])').focus({preventScroll:true});
+    }
   }
 }
 const boxState=(entry,opened)=>opened?(entry.item?w.opened:w.trapped):w.unopened;
@@ -308,7 +337,10 @@ export function setupTracker(guide,signal,currentPin,onProgress){
       if(page){
         const choices=storyChoices(state.data);
         drawOptional(state,view,choices);
-        if(previous?.data!==state.data)drawChoices(page,guide,choices);
+        if(previous?.data!==state.data){
+          drawChoices(page,guide,choices);
+          drawTowerLinks(guide,state.data);
+        }
       }
       drawReview?.(view);
     }
@@ -365,8 +397,11 @@ export function setupTracker(guide,signal,currentPin,onProgress){
     session.start().then(connections.reconnectOnOpen);
   }
   function visit(article){
-    if(!page||article===page||!view||!article.querySelector('[data-saved-quiz],[data-saved-alaya],[data-side-step]'))return;
-    const state=session.snapshot(),choices=storyChoices(state.data);
+    if(!page||article===page||!view)return;
+    const state=session.snapshot();
+    drawTowerLinks(article,state.data);
+    if(!article.querySelector('[data-saved-quiz],[data-saved-alaya],[data-side-step]'))return;
+    const choices=storyChoices(state.data);
     drawOptional(state,view,choices,article);
     drawChoices(page,guide,choices);
   }

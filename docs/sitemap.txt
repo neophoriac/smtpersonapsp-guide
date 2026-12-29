@@ -25,10 +25,12 @@ https://neophoriac.github.io/smtpersonapsp-guide/avidya-world/
 https://neophoriac.github.io/smtpersonapsp-guide/sebec-choices/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-arrival/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-towers/
+https://neophoriac.github.io/smtpersonapsp-guide/snow-setups/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-shards/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-hypnos/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-nemesis/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-thanatos/
+https://neophoriac.github.io/smtpersonapsp-guide/snow-thanatos-later/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-courtyard/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-lower-castle/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-ambrosia/
@@ -49,6 +51,7 @@ https://neophoriac.github.io/smtpersonapsp-guide/spiegel-gear/
 https://neophoriac.github.io/smtpersonapsp-guide/nemesis-shortcuts/
 https://neophoriac.github.io/smtpersonapsp-guide/snow-gifts/
 https://neophoriac.github.io/smtpersonapsp-guide/ambrosia-exchanges/
+https://neophoriac.github.io/smtpersonapsp-guide/ultimate-personas/
 https://neophoriac.github.io/smtpersonapsp-guide/raiho-ride/
 https://neophoriac.github.io/smtpersonapsp-guide/masked-girl/
 https://neophoriac.github.io/smtpersonapsp-guide/devils-peak/
@@ -73,6 +76,7 @@ https://neophoriac.github.io/smtpersonapsp-guide/casino-black-market/
 https://neophoriac.github.io/smtpersonapsp-guide/casino-ice-castle/
 https://neophoriac.github.io/smtpersonapsp-guide/stores/
 https://neophoriac.github.io/smtpersonapsp-guide/characters/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/
 https://neophoriac.github.io/smtpersonapsp-guide/demons/
 https://neophoriac.github.io/smtpersonapsp-guide/bosses/
 https://neophoriac.github.io/smtpersonapsp-guide/personas/
@@ -93,6 +97,15 @@ https://neophoriac.github.io/smtpersonapsp-guide/negotiation-results/
 https://neophoriac.github.io/smtpersonapsp-guide/negotiation-factors/
 https://neophoriac.github.io/smtpersonapsp-guide/negotiation-actions/
 https://neophoriac.github.io/smtpersonapsp-guide/negotiation-personalities/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/protagonist/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/maki/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/brown/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/nanjo/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/mark/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/elly/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/ayase/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/yukino/
+https://neophoriac.github.io/smtpersonapsp-guide/persona-plans/reiji/
 https://neophoriac.github.io/smtpersonapsp-guide/bosses/takeda-and-agents/
 https://neophoriac.github.io/smtpersonapsp-guide/bosses/tesso/
 https://neophoriac.github.io/smtpersonapsp-guide/bosses/yog-sothoth-jr/

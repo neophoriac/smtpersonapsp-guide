@@ -1,16 +1,7 @@
 import {button,node} from './tracker-dom.mjs';
-import {manualChecks} from './checklists/manual-checks.mjs';
+import {reviews} from './checklists/manual-checks.mjs';
 
 const preview=5;
-
-function reviews(activities,rewards,w){
-  const entries=[];
-  for(const {rule,result,source} of rewards){
-    if(result.group!=='need'&&result.answer===undefined)continue;
-    entries.push({id:rule.id,prompt:w[rule.question],source,limit:rule.limit,answer:result.answer});
-  }
-  return entries.concat(manualChecks(activities));
-}
 
 function reviewRow({id,prompt,source,manual,answer,limit},w,both){
   const row=node('div',null,'reward-question');
@@ -47,6 +38,9 @@ export function setupReview(guide,page,session,w,signal){
   const history=page.querySelector('[data-answer-history]');
   const panels=[...guide.querySelectorAll('[data-questions]')];
   const expanded=new Set();
+  // Change clears the old answer before the replacement is selected.
+  // Keep the question attached to its original playthrough in between.
+  let editing;
   function render(panel,entries,route){
     const size=entries.length;
     if(size<=preview)expanded.delete(panel);
@@ -69,9 +63,11 @@ export function setupReview(guide,page,session,w,signal){
   }
   function draw(view){
     const {scope}=view;
-    const entries=reviews(view.activities,view.rewards,w);
+    const runs=scope.both?scope.runs:null;
+    if(editing&&!runs?.some(run=>run.history===editing.route))editing=null;
+    const entries=reviews(view.activities,view.rewards,w,runs,editing);
     const pending=entries.filter(e=>e.answer===undefined);
-    const active=scope.both?reviews(view.currentActivities,view.currentRewards,w)
+    const active=scope.both?reviews(view.currentActivities,view.currentRewards,w,null,editing)
       .filter(e=>e.answer===undefined):pending;
     const answered=entries.filter(e=>e.answer!==undefined);
     const route=scope.both&&(scope.current||'opening');
@@ -104,6 +100,8 @@ export function setupReview(guide,page,session,w,signal){
     }
     const {review,response,manual,history:run}=action.dataset;
     const change=response==='change';
+    if(change&&run)editing={id:review,route:run};
+    else if(editing?.id===review)editing=null;
     const index=[...panel.querySelectorAll('.reward-question')].indexOf(action.closest('.reward-question'));
     if(change)expanded.add(panel);
     if(manual!==undefined)session.mark(review,change?null:response==='1',run);

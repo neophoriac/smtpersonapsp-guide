@@ -41,6 +41,8 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     routeBar.append(b);
   }
   const sub=node('button','step-context');
+  const letter=node('span','pin-key'),context=document.createTextNode('');
+  sub.append(letter,context);
   const prompt=node('button','dir-prompt','Edit route');
   prompt.onclick=()=>handle.click();
   prompt.hidden=true;
@@ -135,16 +137,18 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     }
   }
   reopen.onclick=plan.resume;
-  let presented;
+  let presented,rendered;
   function update(){
     if(presented!==plan.instructions){
       presented=plan.instructions;
+      rendered=undefined;
       showList(false);
     }
-    reopen.hidden=!plan.instructions||card.hasAttribute('data-directions');
+    const hide=!plan.instructions||card.hasAttribute('data-directions');
+    if(reopen.hidden!==hide)reopen.hidden=hide;
   }
-  function render(index){
-    const steps=plan.instructions.steps,step=steps[index];
+  function renderRoute(steps,index){
+    const step=steps[index];
     const origin=(plan.from===plan.to?'Round trip from ':'From ')+plan.startName+' · '+
       (plan.result.legs.length===1?step.floor:steps.length+' stops');
     intro.textContent=origin;
@@ -156,16 +160,30 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     reflectOptions();
     const single=steps.length===1;
     card.toggleAttribute('data-single-stop',single);
-    sub.replaceChildren(node('span','pin-key',step.letter),'Step '+(index+1)+' of '+steps.length+' · '+step.title);
-    label(sub,'Show step '+(index+1)+' of '+steps.length+' · '+step.title);
-    sub.onclick=()=>jump(index);
-    hint.textContent=step.hint||'';
-    hint.hidden=!step.hint;
     foot.hidden=phoneFull.hidden=single;
     list.replaceChildren(...steps.map((s,i)=>{
       const row=document.createElement('li');
       row.append(stop(s,i,index));return row;
     }));
+  }
+  // The itinerary is immutable. Keep its controls and stop list mounted
+  // when moving between stops, including while All steps is open.
+  function render(index){
+    const steps=plan.instructions.steps,step=steps[index];
+    if(rendered!==plan.instructions){
+      renderRoute(steps,index);
+      rendered=plan.instructions;
+    }else{
+      list.querySelector('[aria-current]')?.removeAttribute('aria-current');
+      list.children[index].firstElementChild.setAttribute('aria-current','step');
+    }
+    if(letter.firstChild)letter.firstChild.data=step.letter;
+    else letter.textContent=step.letter;
+    context.data='Step '+(index+1)+' of '+steps.length+' · '+step.title;
+    label(sub,'Show step '+(index+1)+' of '+steps.length+' · '+step.title);
+    sub.onclick=()=>jump(index);
+    if(hint.textContent!==(step.hint||''))hint.textContent=step.hint||'';
+    if(hint.hidden!==!step.hint)hint.hidden=!step.hint;
   }
   function setActive(active){
     if(card.hasAttribute('data-directions')===active)return;
@@ -189,12 +207,13 @@ export function directionCard(shell,plan,routeChoice,editor,choose){
     const active=!planning&&!!plan.instructions?.steps[index];
     setActive(active||planning);
     card.toggleAttribute('data-planning',planning);
-    prompt.hidden=!planning;
+    if(!active)rendered=undefined;
+    if(prompt.hidden!==!planning)prompt.hidden=!planning;
     if(planning){
       intro.hidden=routeBar.hidden=phoneFull.hidden=foot.hidden=true;
       showList(false);
       card.removeAttribute('data-single-stop');
-    }else intro.hidden=false;
+    }else if(intro.hidden)intro.hidden=false;
     update();
     if(active)render(index);
   }

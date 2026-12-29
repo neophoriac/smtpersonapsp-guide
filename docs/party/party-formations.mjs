@@ -61,7 +61,7 @@ function board(grid,people){
   return field;
 }
 
-function commandList(people,grid,plan,{suggested=false,skillsFirst=false}={}){
+function commandList(people,grid,plan,{suggested=false,skillsFirst=false,fight}={}){
   const list=node('dl',null,'formation-orders');
   const placed=grid?.some(n=>n>=0);
   people.forEach((person,i)=>{
@@ -73,8 +73,9 @@ function commandList(people,grid,plan,{suggested=false,skillsFirst=false}={}){
     row.append(dt,node('dd',person.command));
     if(grid?.[i]>=0){
       const facts=suggested?placementReason(plan,grid,i,skillsFirst):null;
-      const reason=facts&&explain(facts,plan[i],grid[i],person.name);
-      row.append(reachDetails(plan[i],grid[i],person,reason,facts?.action));
+      const reason=fight?fight.explain(plan[i],grid[i],listActions):
+        facts&&explain(facts,plan[i],grid[i],person.name);
+      row.append(reachDetails(plan[i],grid[i],person,reason,facts?.action,fight?.enemies));
     }
     list.append(row);
   });
@@ -204,7 +205,7 @@ function priorityPicker(onChange){
   return picker;
 }
 
-export function drawFormations(root,save,cast){
+export function drawFormations(root,save,cast,chooseFight){
   root.replaceChildren();
   if(!save)return;
   if(!save.formations){
@@ -231,27 +232,37 @@ export function drawFormations(root,save,cast){
   const alternate=hasAuto&&hasSkills?suggestFormation(plan,true):null;
   const differs=alternate?.some((v,i)=>v!==best[i]);
   const match=node('p','Your party has the same positions in all four formations.','party-note formation-match');
-  if(differs)controls.append(priorityPicker(suggest));
+  const priorityControl=differs||chooseFight&&hasAuto&&hasSkills?priorityPicker(suggest):null;
+  if(priorityControl)controls.append(priorityControl);
+  const encounter=chooseFight?.(controls,save,()=>show(grids.length));
   function suggest(skillsFirst){
-    const grid=skillsFirst?alternate:best;
-    const moves=plan.filter((m,i)=>m.current!==grid[i]).length;
-    const compare=plan.every(m=>m.current>=0);
+    const fight=encounter?.preview(skillsFirst);
+    if(priorityControl)priorityControl.hidden=!differs&&!fight;
+    const team=fight?fight.indices.map(i=>people[i]):people;
+    const members=fight?.members??plan;
+    const grid=fight?.grid??(skillsFirst?alternate:best);
+    const moves=members.filter((m,i)=>m.current!==grid[i]).length;
+    const compare=members.every(m=>m.current>=0);
     const change=!compare?'Preview only':moves===0?'Matches your active formation':
       'Move '+moves+(moves===1?' member':' members');
     title.replaceChildren('Suggested ',node('span',change,'formation-status'));
-    heading.textContent='Attack reach';
-    summary.textContent=reachHelp+
-      (moves&&plan.some(m=>m.current>=0)?` Arrows show changes from your active formation (${active+1}).`:'');
-    const priority=hasAuto&&!skillsFirst?'auto':hasSkills?'skill':'weapon';
+    heading.textContent=fight?'Enemies in reach':'Attack reach';
+    summary.textContent=(fight?fight.note+'Select a number to see which enemies you can target. Solid dots are in reach. Rings are out of reach.':reachHelp)+
+      (moves&&members.some(m=>m.current>=0)?` Arrows show changes from your active formation (${active+1}).`:'');
+    const priority=!skillsFirst&&members.some(m=>m.actions.some(a=>a.auto))?'auto':
+      members.some(m=>m.actions.some(a=>a.kind==='skill'))?'skill':'weapon';
     const method=node('details',null,'formation-method');
     const first=priority==='skill'?'your equipped Personas’ skills':priority==='auto'?'your Auto attacks':'your equipped weapons';
     method.append(node('summary','How the guide chooses positions'),
-      node('p','The guide gives '+first+' priority. It keeps as many of those attacks in range as possible, then looks for the most enemy squares they can reach.','party-note'),
+      node('p','The guide gives '+first+' priority. It keeps as many of those attacks in range as possible, then looks for the most '+(fight?'enemies':'enemy squares')+' they can reach.','party-note'),
       node('p','A skill counts if its reach depends on position, your equipped Persona has learned it and you have enough SP to use it. Guard and Manual leave you without an automatic attack.','party-note'),
-      node('p','The guide uses your other attacks to break ties and keeps your current positions where it can. Enemy placement and damage vary by fight.','party-note'));
-    view.replaceChildren(board(grid,people),
-      node('p','This is a preview. Change your formation in the game.','party-note'),method);
-    rows.replaceChildren(commandList(people,grid,plan,{suggested:true,skillsFirst}));
+      node('p','The guide uses your other attacks to break ties and keeps your current positions where it can. '+(fight?
+        'Each enemy counts once per attack, even if it stands between two squares. Range alone doesn’t tell you how many enemies you’ll hit or how much damage you’ll do.':
+        'Enemy placement and damage vary by fight.'),'party-note'));
+    view.replaceChildren(board(grid,team),
+      node('p',fight?'Only positions change in this preview. Your Personas, equipment and Auto commands stay the same.':
+        'This is a preview. Change your formation in the game.','party-note'),method);
+    rows.replaceChildren(commandList(team,grid,members,{suggested:true,skillsFirst,fight}));
     preview.querySelectorAll('.formation-suggest i').forEach((el,i)=>el.classList.toggle('occupied',grid.includes(i)));
   }
   function show(i){
@@ -299,6 +310,7 @@ export function drawFormations(root,save,cast){
     preview.append(view);
     show(0);
   }
+  if(encounter)preview.append(encounter.shortcut);
   layout.append(preview,orders);
   root.append(layout);
 }

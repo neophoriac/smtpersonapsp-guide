@@ -16,7 +16,7 @@ async function readTemplates(project,starts,signal){
 }
 
 export function createMapLoader({project,keepSelection,starts,signal}){
-  let pending;
+  let pending,rendererHint;
   function moduleRequest(task){
     return task.catch(cause=>{
       const error=new Error('Map module unavailable',{cause});
@@ -25,6 +25,15 @@ export function createMapLoader({project,keepSelection,starts,signal}){
     });
   }
   function load(){
+    // Fetch and compile the renderer alongside the templates. Atlas still
+    // owns the import and startup. Guide-only visits never request it.
+    if(!rendererHint&&!signal.aborted){
+      rendererHint=document.createElement('link');
+      rendererHint.rel='modulepreload';
+      rendererHint.href=new URL('../assets/atlas-lib/maplibre-gl.mjs',import.meta.url);
+      document.head.append(rendererHint);
+      signal.addEventListener('abort',()=>rendererHint.remove(),{once:true});
+    }
     return pending??=Promise.all([
       moduleRequest(import('../atlas/atlas.mjs')),moduleRequest(import('../atlas/conversations.js')),
       moduleRequest(import('../atlas/directions.mjs')),moduleRequest(import('../atlas/exploration.mjs')),

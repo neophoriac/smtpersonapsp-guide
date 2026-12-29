@@ -69,12 +69,14 @@ let openStores,characters;
 // #negotiation/ref and #negotiation-key/ref open a Demon Negotiation page at a section, from a demon page.
 // #stats-key/ref opens a Stats and Growth page at a section, such as the points calculator.
 // #igor/ref opens Igor's Advice at one of his topics, from the page's own topic list.
-const referenceHash=/^#(skills|formations|statuses|stores|characters|tracker|party|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
+const referenceHash=/^#(skills|formations|statuses|stores|characters|tracker|party|ultimate-personas|snow-(?:towers|setups|courtyard|hypnos|nemesis|thanatos(?:-later)?)|casinos|casino-[a-z-]+|negotiation(?:-[a-z]+)?|stats(?:-[a-z]+)?|igor|items-[a-z]+|guide(?=\/optional$))\//;
 // Profile URLs can open a specific tab, including a boss form or companion.
 // The page's own address shows its main tab.
-const tabHash=/^#((?:demons|personas|bosses)\/[^/]+|party(?=\/(?:formations|cards|inventory|personas)$))\/([^/]+)$/;
+const tabHash=/^#((?:demons|personas|bosses|persona-plans)\/[^/]+|party(?=\/(?:formations|cards|inventory|personas)$))\/([^/]+)$/;
 // Only the full guide owns the bare URL. The standalone map starts at its chooser.
+// Bookmarks for the old second-climb section now open its own chapter.
 const pageKey=()=>guide&&!location.hash?pathKey(location)||'guide':fusionHash.test(location.hash)?'fusion':
+  location.hash==='#snow-thanatos/later'?'snow-thanatos-later':
   tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1).replace(/^(skills|items-[a-z]+|demons|personas|fusion)\?.*$/,'$1');
 const starts=JSON.parse(document.getElementById('starts').textContent);
 // One sidebar state for every map world and the Guide (guide-view.js).
@@ -325,10 +327,22 @@ function openReference(page,focus,{openPartyMember,openSkill}) {
     if(member)focusReference(page,member,lifetime.signal);
     else page.querySelector('h1').focus({preventScroll:true});
   }
-  if(/^(casino|negotiation|stats|statuses$|igor$)/.test(page.dataset.page)&&referenceHash.test(location.hash)){
+  if(/^(ultimate-personas$|snow-(?:towers|setups|courtyard|hypnos|nemesis|thanatos(?:-later)?)$|casino|negotiation|stats|statuses$|igor$)/.test(page.dataset.page)&&referenceHash.test(location.hash)){
     const ref=location.hash.split('/')[1];
     const target=Array.from(page.querySelectorAll('[data-section]')).find(el=>el.dataset.section===ref);
-    if(target)focusReference(page,target,lifetime.signal);
+    if(target?.classList.contains('recipe-target')){
+      // Keep the column labels in view when the selected recipe fits below them.
+      const row=target.closest('tr'),table=row.closest('table');
+      const last=row.nextElementSibling?.querySelector('.recipe-choice')?row.nextElementSibling:row;
+      const space=guide.getBoundingClientRect().bottom-guide.querySelector('.guide-topbar').getBoundingClientRect().bottom-32;
+      const fits=last.getBoundingClientRect().bottom-table.getBoundingClientRect().top<=space;
+      focusReference(page,fits?table:row,lifetime.signal,target);
+    }
+    else if(target?.matches('.setup-stage > details')){
+      target.open=true;
+      focusReference(page,target,lifetime.signal,target.querySelector('summary'));
+    }
+    else if(target)focusReference(page,target,lifetime.signal);
     else page.querySelector('h1').focus({preventScroll:true});
   }
   const path=location.hash.split('?')[0];

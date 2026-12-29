@@ -152,14 +152,14 @@
 .atlas-shell { display: grid; grid-template: minmax(0, 1fr) / var(--sidebar-track, 18rem) minmax(0, 1fr); height: var(--atlas-height, 100dvh); }
 /* Guide articles borrow the shell without the map stage. On a map, leave
    native scrolling to the panels and zooming to the canvas or photo viewer. */
-.atlas-shell:has(> .atlas-stage) { touch-action: pan-x pan-y; }
+.atlas-shell[data-atlas-interactive] { touch-action: pan-x pan-y; }
 /* Suppress double-tap zoom within scrolling surfaces. The shell still
    excludes pinch zoom, and sheet handles keep their own gesture rules. */
-.atlas-shell:has(> .atlas-stage) :where(.sidebar-panel, .atlas-mobile-menu-panel, .atlas-mobile-search-host,
+.atlas-shell[data-atlas-interactive] :where(.sidebar-panel, .atlas-mobile-menu-panel, .atlas-mobile-search-host,
   .atlas-selection, dialog) { touch-action: manipulation; }
 /* Include the space between buttons so two quick taps or a pinch spanning
    a joined control never start a browser gesture. */
-.atlas-shell:has(> .atlas-stage) :is(.atlas-tools, .atlas-mobile-actions, .atlas-mobile-menu-close,
+.atlas-shell[data-atlas-interactive] :is(.atlas-tools, .atlas-mobile-actions, .atlas-mobile-menu-close,
   .sidebar-dock > .sidebar-toggle, .atlas-photo-tools, .atlas-user-pin-bar, .atlas-user-pin-notice) { touch-action: none; }
 .atlas-stage { grid-column: 2; grid-row: 1; position: relative; width: auto; min-width: 0; min-height: 0; padding: 0; background: var(--map); }
 #atlas-map { position: absolute; inset: 0; isolation: isolate; overflow: hidden; touch-action: none; user-select: none; cursor: grab; background: radial-gradient(circle, #ffffff15 1px, transparent 1px) 0 0 / 26px 26px; }
@@ -886,7 +886,12 @@
     width: var(--atlas-sidebar-float-width); height: calc(100% - 24px);
     max-height: calc(100% - 24px); border: 0; border-radius: var(--atlas-glass-radius);
   }
-  .atlas-shell > .sidebar-dock > .sidebar-panel { min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius); }
+  /* The dock already sizes the panel. Intrinsic grid tracks measure the
+     entire filter list at temporary widths and rerun its container queries. */
+  .atlas-shell > .sidebar-dock > .sidebar-panel {
+    grid-template: minmax(0, 1fr) / minmax(0, 1fr);
+    min-height: 0; border-radius: 0 0 var(--atlas-glass-radius) var(--atlas-glass-radius);
+  }
   .atlas-shell > .sidebar-dock > .sidebar-panel > aside { width: 100%; background: transparent; }
   .atlas-shell > .sidebar-dock > .sidebar-toggle {
     width: 44px; height: 44px; min-width: 44px; min-height: 44px; margin: 0 4px;
