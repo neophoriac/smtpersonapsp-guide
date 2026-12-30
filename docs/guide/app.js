@@ -1,3 +1,5 @@
+
+import {visitPlanner} from '../psp/planner-entry.mjs';
 import {createMapLoader,setupMapFeatures} from './map-loader.js';
 import {updateSidebar,listenSidebar,collapseOnPhone} from './sidebar.js';
 import {createGuideView} from './guide-view.js';
@@ -75,7 +77,7 @@ const referenceHash=/^#(skills|formations|statuses|stores|characters|tracker|par
 const tabHash=/^#((?:demons|personas|bosses|persona-plans)\/[^/]+|party(?=\/(?:formations|cards|inventory|personas)$))\/([^/]+)$/;
 // Only the full guide owns the bare URL. The standalone map starts at its chooser.
 // Bookmarks for the old second-climb section now open its own chapter.
-const pageKey=()=>guide&&!location.hash?pathKey(location)||'guide':fusionHash.test(location.hash)?'fusion':
+const pageKey=()=>location.hash.startsWith('#battle-planner/')?'battle-planner':guide&&!location.hash?pathKey(location)||'guide':fusionHash.test(location.hash)?'fusion':
   location.hash==='#snow-thanatos/later'?'snow-thanatos-later':
   tabHash.exec(location.hash)?.[1]||referenceHash.exec(location.hash)?.[1]||location.hash.slice(1).replace(/^(skills|items-[a-z]+|demons|personas|fusion)\?.*$/,'$1');
 const starts=JSON.parse(document.getElementById('starts').textContent);
@@ -224,6 +226,7 @@ function showArticle(tools,{focus=false,restore=true}={}) {
   }
   guideView.fitArtwork(page);
   showAddressedTab(page);
+  visitPlanner(page,progress.current?.observeSlot,lifetime.signal);
   const visit=place.enter(page);
   if(page.dataset.page==='stores') openStores??=setupStores(page,lifetime.signal);
   if(page.dataset.page.startsWith('items-')) setupInventory(page,lifetime.signal);

@@ -84,6 +84,7 @@ https://neophoriac.github.io/smtpersonapsp-guide/skills/
 https://neophoriac.github.io/smtpersonapsp-guide/statuses/
 https://neophoriac.github.io/smtpersonapsp-guide/formations/
 https://neophoriac.github.io/smtpersonapsp-guide/fusion/
+https://neophoriac.github.io/smtpersonapsp-guide/battle-planner/
 https://neophoriac.github.io/smtpersonapsp-guide/igor/
 https://neophoriac.github.io/smtpersonapsp-guide/stats/
 https://neophoriac.github.io/smtpersonapsp-guide/stats-points/

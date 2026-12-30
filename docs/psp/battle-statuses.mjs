@@ -1,0 +1,1 @@
+export default {"1":"Happy","2":"Panic","3":"Charm","4":"Freeze","5":"Shock","6":"Bind","7":"Sleep","8":"Mute","9":"Blind","10":"Unlucky","11":"Terror","12":"Guilt","13":"Poison","14":"Paralyze","15":"Stone","16":"Sick","17":"KO"};

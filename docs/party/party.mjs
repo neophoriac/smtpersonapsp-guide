@@ -1,3 +1,4 @@
+import {chooseEncounter} from '../psp/party-encounter.mjs';
 import {address} from '../guide/reader-address.js';
 import {setArtwork} from '../guide/art-size.mjs';
 // The Party page. It draws the members of the tracker's slot save into the page's
@@ -226,7 +227,7 @@ export function setupParty(guide,cast){
     page.querySelector('[data-party-empty]').hidden=!!save;
     page.querySelector('[data-party-stale]').hidden=!save||ready;
     collections(ready?save:null);
-    drawFormations(formations,ready?save:null,cast);
+    drawFormations(formations,ready?save:null,cast,chooseEncounter);
     if(!ready){
       roster.replaceChildren();
       return;

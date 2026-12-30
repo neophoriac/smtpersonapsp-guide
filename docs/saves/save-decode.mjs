@@ -1,3 +1,4 @@
+import {battleSnapshot} from '../psp/takeda-slot.mjs';
 // Read-only US Persona (ULUS10432) slot and system decoders. No network, persistence or
 // PPSSPP dependencies. PERSONA.SAV includes the PSP IV when encryption is on.
 // Mode 5 parameters from PPSSPP Core/HLE/sceChnnlsv.cpp (sub_0000) and
@@ -322,7 +323,7 @@ export async function decodePersonaSave(bytes){
     .map(i=>persona(data,view,i,0xff)).filter(Boolean);
   const {stock,...items}=inventoryProof(bag,members,storedPersonas,flag,chest);
   return {
-    fusion,formations:battleFormations(data),
+    battleInput:battleSnapshot(data),fusion,formations:battleFormations(data),
     ...(u32(0x4498)<=2&&{difficulty:u32(0x4498)}),
     // Keep only the numbered slot's automap range. One 24-bit row per
     // three bytes, with the leftmost square in the most significant bit.

@@ -927,3 +927,54 @@ a { color:var(--plum); text-underline-offset:.18em; }
 .reading .skip-article:not(:focus) { clip-path:inset(50%); width:1px; height:1px; padding:0; overflow:hidden; }
 .reading .skip-article:hover { background:var(--over); }
 #guide .chapter { content-visibility:auto; contain-intrinsic-block-size:auto 86px; }
+
+/* The guide sidebar is visible before a boss page loads its styles. */
+.atlas-shell .shortcut-battle-planner {
+  --planner-shade:#151119;
+  background:var(--planner-shade);
+  padding-right:46%;
+}
+.shortcut-battle-planner::before {
+  background:linear-gradient(90deg,var(--planner-shade) max(26%,7.5rem),transparent 59%),
+    url("../assets/battle-085.png") right top / 94% auto no-repeat;
+}
+.shortcut-battle-planner small { color:#ebddc8; }
+/* Kandori faces left, so his eyes sit left of the portrait’s center. */
+.shortcut-battle-planner .shortcut-art {
+  left:54%;
+  background:url("../assets/characters/face-39.webp") calc(50% + 22px) calc(50% + 7px) / 141px auto no-repeat;
+  mask-image:linear-gradient(to right,transparent,#000 35%);
+}
+
+.formation-fight { margin-top:.6rem; }
+.formation-fight summary {
+  padding-block:.7rem; color:var(--plum); font-weight:650; line-height:1.4;
+  cursor:pointer; overflow-wrap:anywhere;
+}
+@media (hover:hover) {
+  .formation-fight summary:hover { text-decoration:underline; }
+}
+.formation-fight > div {
+  display:grid; grid-template-columns:minmax(0,1fr); gap:.45rem;
+  /* WebKit can count the native picker's full label in the scroll width. */
+  overflow:clip; overflow-clip-margin:6px;
+}
+#guide .formation-fight :is(input,select) {
+  box-sizing:border-box; width:100%; min-width:0; min-height:2.8rem; padding:.45rem .6rem;
+  border:1px solid var(--hairline); border-radius:9px; background:var(--field);
+  font:inherit; font-size:1rem; color:var(--ink); text-overflow:ellipsis;
+}
+.formation-fight :is(summary,input,select):focus-visible { outline:2px solid var(--plum); outline-offset:2px; }
+@supports not (overflow-clip-margin:6px) {
+  .formation-fight :is(input,select):focus-visible { outline-offset:-4px; }
+}
+.formation-fight input::placeholder { color:var(--soft); opacity:1; }
+.formation-fight small { display:block; margin-top:.4rem; color:var(--soft); line-height:1.4; font-size:.92rem; }
+.enemy-grid .formation-foe:not(.reachable)::before {
+  content:""; width:44%; aspect-ratio:1; border-radius:50%; box-sizing:border-box; border:1.5px solid var(--soft);
+}
+.enemy-grid .formation-foe.reachable::before { width:52%; }
+.formation-layout > section:first-child:has(.formation-fight[open],.formation-method[open]) { position:static; }
+@media (forced-colors:active) {
+  .enemy-grid .formation-foe.reachable::before { background:Highlight; forced-color-adjust:none; }
+}
