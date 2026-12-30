@@ -1,6 +1,7 @@
 import {spells} from './planner-moves.mjs';
 import {itemId} from './planner-items.mjs';
 import catalog from './planner-data.mjs';
+import {learned,levelStart,pointsLeft,rankPoints} from './planner-growth.mjs';
 import {battleBytes,battleSnapshot,checkParty,animationOffset,resetSkillCursor,hasCommandCursors} from './takeda-slot.mjs';
 import {prepareAuto,battleGrid} from './boss-encounter.mjs';
 import {readPartyReach,suggestFormation,targetMask} from '../party/formation-planner.mjs';
@@ -18,13 +19,14 @@ export function natural(id,rank=1){
  const [spCost,level,arcana]=s.base;
  const values=[...s.base.slice(3,8),...s.magic].map((v,j)=>Math.min(j<5?99:999,
    g.slice(j*7,j*7+rank-1).reduce((a,b)=>a+b,v)));
- return {id,rank,level,arcana,spCost,points:[points[rank],0,rank===8?-1:catalog.rankCost[rank]],resist:s.base[8],stats:values.slice(0,5),magic:values.slice(5),
+ return {id,rank,level,arcana,spCost,points:rankPoints(rank),resist:s.base[8],stats:values.slice(0,5),magic:values.slice(5),
    affinity:Array.from({length:9},(_,i)=>(s.fits>>>(2*i))&3),
-   skills:[0,6,1,2,3,null,4,5].slice(0,rank).map(i=>s.skills[i]).filter(Boolean)};
+   skills:learned(s.skills,rank)};
 }
 export function example(id){
  const m=catalog.examples[id];
- return {id,level:m.level,personaLevel:m.personaLevel,hp:[m.maxHP,m.maxHP],sp:[m.maxSP,m.maxSP],
+ return {id,level:m.level,...levelStart(m.level),personaLevel:m.personaLevel,personaExp:levelStart(m.personaLevel).exp,
+   hp:[m.maxHP,m.maxHP],sp:[m.maxSP,m.maxSP],
    equipment:[...m.equipment],base:[...m.base],equipped:0,personas:[natural(m.persona,m.rank)]};
 }
 export function fromSave(data){
@@ -91,6 +93,7 @@ export function placeMembers(plan,fight,grid){
    next.push(cell);
  }
 }
+export const unspentPoints='Assign the protagonist’s remaining stat points before starting.';
 export function issue(plan,fight){
  const active=chosen(plan,fight),has=id=>active.some(m=>m.id===id);
  if(fight.n===2&&!has(2))return 'Add Maki for the Leprechaun scene.';
@@ -101,6 +104,7 @@ export function issue(plan,fight){
  if(fight.n===17&&(!has(7)||!has(8)||!has(4)&&!has(6)))return 'Kenta’s scene needs Ayase, Yukino and either Nanjo or Elly.';
  if(!active.length)return 'Add an active party member.';
  for(const m of active){
+   if(pointsLeft(m))return unspentPoints;
    const p=m.personas[m.equipped];
    if(!p)return 'Choose a Persona for each member.';
    if(!p.affinity[m.id-1]||p.level>m.personaLevel)return 'Check Persona affinity and Persona levels.';
@@ -115,19 +119,22 @@ export function issue(plan,fight){
  if(scripted(fight.n)||active.length<plan.members.length&&!formationError(plan.cells))return '';
  return formationError(active.map(m=>plan.cells[m.i]));
 }
-const points=[0,0,1,6,16,36,71,126,226];
 function writeCard(bytes,view,index,p,owner){
  const a=0x280+index*100,s=catalog.stock[p.id-1];
- bytes.fill(0,a,a+100);
- view.setUint32(a,points[p.rank],true);
- view.setInt32(a+8,p.rank===8?-1:catalog.rankCost[p.rank],true);
- view.setUint32(a+12,s.fits,true);
+ if(p.original==null){
+   bytes.fill(0,a,a+100);
+   view.setUint32(a+12,s.fits,true);
+   bytes[a+24]=p.id;
+   bytes.set(s.skills,a+0x55);
+   bytes[a+0x5b]=p.inherited??0;
+   bytes[a+0x5c]=p.potential??0;
+   bytes[a+0x60]=owner;
+ }
+ p.points.forEach((value,i)=>view.setInt32(a+i*4,value,true));
  p.magic.forEach((n,j)=>view.setUint16(a+16+2*j,n,true));
- bytes[a+24]=p.id;
  bytes.set([p.spCost,p.level,p.arcana,...p.stats,p.resist,p.rank],a+0x44);
+ bytes.fill(0,a+0x4e,a+0x55);
  bytes.set(p.skills,a+0x4e);
- bytes.set(s.skills,a+0x55);
- bytes[a+0x60]=owner;
 }
 // Rebuild a compact roster on a private copy. Pull original card records
 // from the untouched snapshot, including inherited skills and Rank points.
@@ -159,11 +166,13 @@ export function materialize(save,plan,fight){
    if(cells[i]>=0&&activeIndices(plan,fight.n).includes(i))bytes[0xf18+cells[i]]=i;
    bytes[0x1640+i]=plan.auto[i]>=1000?3:plan.auto[i];
    [...m.hp,...m.sp].forEach((n,k)=>view.setUint32(a+4*k,n,true));
+   if(m.growth||m.source==null)[m.exp,m.levelExp,m.next].forEach((n,k)=>view.setUint32(a+16+4*k,n,true));
+   if(m.plOrigin||m.source==null)view.setUint32(a+28,m.personaExp??0,true);
    m.equipment.forEach((n,k)=>view.setUint16(a+32+k*2,n,true));
    bytes[a+62]=m.id;bytes[a+0x6a]=m.level;
    bytes.set(m.base,a+0x70);bytes[a+0x75]=m.personaLevel;
    const equipped=m.personas[m.equipped];
-   if(m.source==null||equipped?.original!==raw[src+0x76])resetSkillCursor(bytes,m.id);
+   if(m.source==null||equipped?.rankSource||equipped?.original!==raw[src+0x76])resetSkillCursor(bytes,m.id);
    bytes[a+0x76]=m.equipped;
    bytes.fill(255,a+0x78,a+0x7b);
    m.personas.forEach((p,j)=>{
@@ -174,7 +183,8 @@ export function materialize(save,plan,fight){
        const from=0x280+100*raw[src+0x78+p.original];
        if(raw[from+24]!==p.id)throw Error('stale');
        bytes.set(raw.subarray(from,from+100),0x280+100*index);
-     }else writeCard(bytes,view,index,p,m.id);
+     }
+     if(p.original==null||p.rankSource)writeCard(bytes,view,index,p,m.id);
    });
    bytes[a+0x7c]=m.personas[m.equipped]?.resist??0;
  });

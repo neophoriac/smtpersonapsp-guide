@@ -1,3 +1,4 @@
+import {setLevel,setPersonaLevel,project,assignPoints,pointsLeft,manualValue,rerank} from './planner-growth.mjs';
 import {setArtwork} from '../guide/art-size.mjs';
 import {spellCode,spellId,spells,targets} from './planner-moves.mjs';
 import catalog from './planner-data.mjs';
@@ -69,32 +70,101 @@ function equipCard(m,value){
  if(i<0)i=m.personas.findIndex(p=>!p);
  if(i<0)i=m.personas.length<3?m.personas.length:m.equipped;
  m.personas[i]=p;m.equipped=i;
- m.personaLevel=Math.max(m.personaLevel,p.level);
+ setPersonaLevel(m,Math.max(m.personaLevel,p.level));
 }
 const gearLabels=['Weapon','Gun','Shells','Head','Body','Arms','Feet'];
+const abbreviations=['St','Vi','Dx','Ag','Lu'];
+const statLabels=['Strength','Vitality','Dexterity','Agility','Luck'];
+function allocation(m,change){
+ const fields=node('div',null,'bp-allocation');
+ const left=pointsLeft(m);
+ abbreviations.forEach((stat,i)=>{
+   const count=m.growth.picks.filter(x=>x===i).length;
+   const box=node('div',null,'bp-stepper'),value=m.base[i];
+   const adjust=delta=>change(()=>assignPoints(m,i,delta));
+   const control=(delta,label,disabled)=>{
+     const el=button(delta>0?'+':'−',()=>adjust(delta));
+     el.setAttribute('aria-label',label+' '+statLabels[i]);el.disabled=disabled;
+     return el;
+   };
+   const field=number(stat,value,value-count,Math.min(99,value+left),v=>adjust(v-value));
+   const input=field.lastElementChild;
+   input.setAttribute('aria-label',statLabels[i]);
+   if(count)field.firstElementChild.append(node('b',' +'+count));
+   box.append(control(-1,'Remove',!count),field,control(1,'Add',!left||value>=99));
+   fields.append(box);
+ });
+ return fields;
+}
+function growthFields(m,change){
+ const g=m.growth,delta=m.level-g.level;
+ const group=node('div',null,'bp-growth'),line=node('div',null,'bp-growth-line');
+ const diff=(v,old)=>v>=old?'+'+(v-old):'−'+(old-v);
+ const left=pointsLeft(m);
+ const summary=delta<0?'Estimated stats':m.id===1
+   ?left?left+(left===1?' point left':' points left'):'All points assigned'
+   :'Stats assigned automatically';
+ const status=node('strong',summary);status.setAttribute('role','status');
+ line.append(status,node('small',diff(m.hp[1],g.hp[1])+' max HP · '+diff(m.sp[1],g.sp[1])+' max SP'),
+   button('Undo to Lv '+g.level,()=>change(()=>setLevel(m,g.level)),'bp-link'));
+ group.append(line);
+ if(delta>1)group.append(select('Level gains',[['each','Separate battles'],['one','One battle']],g.together?'one':'each',
+   v=>change(()=>{g.together=v==='one';project(m);})),
+   node('small','Gaining several levels in one battle can give you more HP and SP.'));
+ if(delta<0)group.append(node('small',m.id===1
+   ?'The save has no record of earlier gear or stat choices. This estimate takes points from your highest stats first.'
+   :'The save has no record of earlier gear or capped stats. Adjust the estimates if you know the original values.'));
+ if(delta>0&&m.id===1)group.append(allocation(m,change));
+ return group;
+}
+function rankDetails(card){
+ const info=node('div',null,'bp-rank-info');
+ const skills=node('p','Rank '+card.rank+' · ');
+ card.skills.forEach((s,i)=>skills.append(i?', ':'',skill(s)));
+ info.append(skills);
+ const details=node('small');
+ if(card.inherited)details.append('Inherited ',skill(card.inherited),card.rank===1?' unlocks at Rank 2':'');
+ if(party.potentials[card.potential]){
+   if(details.childNodes.length)details.append(' · ');
+   details.append('Hidden potential ',card.potential===16?skill(110):party.potentials[card.potential]);
+ }
+ if(details.childNodes.length)info.append(details);
+ const source=card.rankSource;
+ if(source&&card.original!=null){
+   const capped=card.rank<source.rank&&(source.stats.includes(99)||source.magic.includes(999));
+   info.append(node('small',capped?'Earlier values for capped stats are estimates. Return to Rank '+source.rank+' to restore the saved values.':'Keeps the fusion bonuses from your save.'));
+ }
+ return info;
+}
 function memberEditor(m,change,remove){
  const block=node('div',null,'bp-editor');
  const card=m.personas[m.equipped];
  const stats=node('div',null,'bp-fields');
- const field=(title,key,min=1)=>number(title,m[key],min,99,x=>change(()=>m[key]=x));
- stats.append(field('Level','level'),field('Persona Lv','personaLevel'),number('HP',m.hp[0],1,m.hp[1],x=>change(()=>m.hp[0]=x)),
-   number('Max HP',m.hp[1],m.hp[0]||1,999,x=>change(()=>m.hp[1]=x)),number('SP',m.sp[0],0,m.sp[1],x=>change(()=>m.sp[0]=x)),
-   number('Max SP',m.sp[1],m.sp[0],999,x=>change(()=>m.sp[1]=x)));
- ['St','Vi','Dx','Ag','Lu'].forEach((stat,i)=>stats.append(number(stat,m.base[i],1,99,x=>change(()=>m.base[i]=x))));
- if(card)stats.append(select('Rank',rankOptions,card.rank,x=>change(()=>m.personas[m.equipped]=natural(card.id,+x))));
- block.append(stats);
- if(card){
-   const skills=node('p','Rank '+card.rank+' · ');
-   card.skills.forEach((s,i)=>skills.append(i?', ':'',skill(s)));
-   block.append(skills,node('small','Changing Rank uses base growth and clears fusion bonuses for this preview.'));
+ const entry=(title,key,i,min,max)=>number(title,m[key][i],min,max,x=>change(()=>manualValue(m,key,i,x)));
+ stats.append(number('Level',m.level,1,99,x=>change(()=>setLevel(m,x))),
+   number('Persona Lv',m.personaLevel,1,99,x=>change(()=>setPersonaLevel(m,x))),
+   entry('HP','hp',0,1,m.hp[1]),entry('Max HP','hp',1,1,999),
+   entry('SP','sp',0,0,m.sp[1]),entry('Max SP','sp',1,0,999));
+ if(!(m.id===1&&m.growth&&m.level>m.growth.level)){
+   abbreviations.forEach((stat,i)=>stats.append(entry(stat,'base',i,1,99)));
  }
+ if(card)stats.append(select('Rank',rankOptions,card.rank,x=>change(()=>{
+   m.personas[m.equipped]=rerank(card,+x);project(m);
+ })));
+ block.append(stats);
+ if(m.growth)block.append(growthFields(m,change));
+ if(card)block.append(rankDetails(card));
  const gear=node('div',null,'bp-gear');
  m.equipment.forEach((id,j)=>{
    const opts=catalog.gear.filter(([k,slot,users])=>j===slot&&(users.includes(m.id)||k===id)).map(([k])=>[k,party.equipment[k][0]]);
    if(!id||j>0)opts.unshift([0,'None']);
-   gear.append(select(gearLabels[j],opts,id,x=>change(()=>m.equipment[j]=+x)));
+   gear.append(select(gearLabels[j],opts,id,x=>change(()=>{m.equipment[j]=+x;project(m);})));
  });
  block.append(gear);
+ for(const label of block.querySelectorAll('.bp-field')){
+   const el=label.lastElementChild;
+   if(!el.hasAttribute('aria-label'))el.setAttribute('aria-label',label.firstElementChild.textContent);
+ }
  if(m.id!==1)block.append(button('Remove '+name(m),remove,'bp-link'));
  return block;
 }
@@ -254,7 +324,7 @@ export function roster(plan,fight,ui,change,refresh,reserve={}){
    copy.append(node('strong',name(m)),node('small','Lv. '+m.level+' · '+m.hp[0]+' HP · '+m.sp[0]+' SP'));
    who.append(portrait(m),copy);main.append(who);
    if(on){
-     const pick=select('Persona',cardChoices(m),m.equipped,x=>change(()=>{equipCard(m,x);delete m.target;if(spellId(plan.auto[i]))plan.auto[i]=0;}));
+     const pick=select('Persona',cardChoices(m),m.equipped,x=>change(()=>{equipCard(m,x);project(m);delete m.target;if(spellId(plan.auto[i]))plan.auto[i]=0;}));
      pick.querySelector('select').setAttribute('aria-label',name(m)+' Persona');
      main.append(pick);
      if(!scene&&!plan.pilot){

@@ -11,8 +11,8 @@
   "files": [
     {
       "file": "maplibre-gl.mjs",
-      "bytes": 1122938,
-      "sha256": "9a9375ae6b7192939608bd74812153837fcdf9559704721141ecaa9b10c0a05f"
+      "bytes": 1124563,
+      "sha256": "8ccb93815ce909b20581a5a60ffa5d996176b9ec232a2c21a584f827f988f2f3"
     },
     {
       "file": "maplibre-gl-worker.mjs",
@@ -39,13 +39,13 @@
   "atlasPatch": {
     "id": "atlas-raster-order-placement",
     "recipe": "patches/raster-order/provenance.json",
-    "recipeSha256": "be1f560e2f1d68ffba4bcfd60d1838746cb7d811474b9424fe587569b7515acc",
+    "recipeSha256": "678bf2bc5611c65dc814deee91714553879599ea7914bf3b371fe1c94ce602ea",
     "upstreamMainSha256": "01590c9875ea5bb0e8cdc534479f607f7d1695ca5debbccaf730edf5fa5f39e5",
     "sources": [
       {
         "source": "src/style/style.ts",
         "officialSha256": "7515b1de1def21d221f07b85647126421fe245b73f54faf6cb27ad5383c041df",
-        "patchedSha256": "cb80f1fd979237dfaca4641db1e30b95bfcd43c9a1515571e8b14acd3ede83e1"
+        "patchedSha256": "8f0da75dfec9cca236dae36c760589f5fe289d5c4bacc8e44a31c5ecbdd93411"
       },
       {
         "source": "src/style/pauseable_placement.ts",
@@ -106,6 +106,26 @@
         "source": "src/tile/tile_manager.ts",
         "officialSha256": "faa2705066795fac5f93d5deed86b83b5c15acbc2fd0ae5bfea026ed7d74d0d8",
         "patchedSha256": "f87ec9ba20006d1bc04e98eb404a14575bdd23ee730b034e2221c393c4945cc2"
+      },
+      {
+        "source": "src/ui/handler/scroll_zoom.ts",
+        "officialSha256": "1887d54ec9b63f20245261ef469c0b679aa59a44d774864a1256c09e6562c1da",
+        "patchedSha256": "96267ca710b08e5d5e5d99b2d9d1a4166bac161f9cb713bf1d58f1934be94364"
+      },
+      {
+        "source": "src/render/painter.ts",
+        "officialSha256": "df60d7933bed2f26d51ac84ead1ab44911726d3a8ec2338b46fc6b4699b225c1",
+        "patchedSha256": "90053000b2378f21e68de4d874be2aa1bd16def23c04974a93964268514dcc43"
+      },
+      {
+        "source": "src/webgl/program_cache.ts",
+        "officialSha256": "7b0419814fbe66b6f2ec87fc9e0572f3a7d4ef989c3e451f14ebb59039c1d55c",
+        "patchedSha256": "c0fc31fa7893969eb3c85e79dd70a08fc07bf1acaa57e937f45bb377c2623b34"
+      },
+      {
+        "source": "src/webgl/program.ts",
+        "officialSha256": "58830fc684a569b324851fa18f1e5f8856151dec1722585195ef0f032d154ea2",
+        "patchedSha256": "e7855ed2bf6c0ef1d96d3f2517d58e2f7f95d53b702c33a734bc0033255e34c9"
       }
     ],
     "evidence": "patches/raster-order/README.md",

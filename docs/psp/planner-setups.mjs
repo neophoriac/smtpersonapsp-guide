@@ -4,6 +4,7 @@ import {compareStrategies} from './planner-strategy.mjs';
 import {roundLimit,autoRoundLimit,focusRoundLimit} from './planner-trials.mjs';
 import {healsGroup} from './planner-controller.mjs';
 import {secondBattle} from './boss-encounter.mjs';
+import {canInvoke} from '../compendium/bosses/takeda-plan.mjs';
 import db from '../compendium/bosses/takeda-data.mjs';
 import catalog from './planner-data.mjs';
 import {fromSave,chosen,issue,optimize,reach,scripted,formationError} from './planner-party.mjs';
@@ -47,6 +48,25 @@ function physical(p,fight){
  for(const [j,m] of chosen(p,fight).entries()){
    const count=k=>scores[j].actions.find(a=>a.kind===k)?.range[m.cell]||0;
    p.auto[m.i]=m.equipment[1]&&m.equipment[2]&&count('gun')>=count('weapon')?1:0;
+ }
+}
+// A resistance upgrade can cost the party its only healer or reviver.
+// Compare a second loadout that keeps those roles through both waves.
+function retainRecovery(plan,base,fight){
+ const slots=chosen(plan,fight).map(m=>m.i);
+ const recovery=[[107,108],[95,96,97,98,99,100]];
+ function available(m,skills){
+   const card=m.personas[m.equipped];
+   return canInvoke(m,card)&&m.sp[0]>=card.spCost&&card.skills.some(id=>skills.includes(id));
+ }
+ // Restoring a healer can also remove the new reviver. Recheck both
+ // after each change. Each pass restores one more original Persona.
+ const roles=recovery.filter(ids=>slots.some(i=>available(base.members[i],ids)));
+ for(let n=0;n<roles.length;n++){
+   const missing=roles.find(ids=>!slots.some(i=>available(plan.members[i],ids)));
+   if(!missing)break;
+   const index=slots.find(i=>available(base.members[i],missing));
+   plan.members[index].equipped=base.members[index].equipped;
  }
 }
 // Start every candidate from the imported slot. Even a partly edited
@@ -139,15 +159,19 @@ export function candidates(save,fight){
    offer(protectedLayout,true);
    const risk=later?positionScores(base,fight,save.moon,true,later):rows;
    if(risk){
+     const alternatives=[];
      const defend=cells=>{
        const plan=structuredClone(base);
        plan.cells=cells.slice();
-       if(defensiveCards(plan,fight,risk))offer(plan,true);
+       if(!defensiveCards(plan,fight,risk))return;
+       offer(plan,true);
+       if(later)alternatives.push(plan);
      };
      if(later)defend(protectedLayout.cells);
      defend(base.cells);
      const rematch=rematchSetup(base,fight,risk);
      if(rematch)offer(rematch,true,'rematch');
+     for(const plan of alternatives)offer(plan,true,null,p=>retainRecovery(p,base,fight));
    }
  }
  return plans;

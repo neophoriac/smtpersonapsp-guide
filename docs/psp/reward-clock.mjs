@@ -5,20 +5,23 @@ const period=mhz=>mhz*1001000/60;
 // The non-counter portion consists of UI work, the effects thread
 // (one service every 256 samples) and the display interrupt. The draw
 // budget is the median with unchanged levels away from a wait boundary.
-// The first Fast I/O pass also pays the outstanding synchronous read.
-export function rewardWaits(cycles,mhz,{frame=0,overrun=0,timing='standard',origin=0,first=false,levelUps=0,capped=0}={}){
+// With Fast I/O the read still leads the counter until a refresh is missed.
+export function rewardWaits(cycles,mhz,{frame=0,overrun=0,timing='standard',origin=0,levelUps=0,personaUps=levelUps/2,capped=0}={}){
  if(cycles<2000000)return 0;
  const refresh=period(mhz),block=Math.floor(mhz*64e6/hz);
  const seek=timing.startsWith('disc'),slow=timing.startsWith('slow');
  const ioFrames=seek?16:slow?15:0;
  const before=(frame-1+ioFrames+overrun)*refresh-88003;
  const lane=origin*mhz+2*block,interval=4*block;
- const sync=first&&!seek&&!slow?(mhz===333?239971:160683):0;
- // More results are drawn after a level changes. Estimate that work
- // from the displayed level deltas for both sets of five gauges.
+ const sync=!overrun&&!seek&&!slow?(mhz===333?239971:160683):0;
+ // Estimate the cost per changed gauge, not per level. Multi-level
+ // character-only tests add about 5,000 ticks for five gauges. The
+ // paired character and Persona tests add about 7,600 ticks per pair.
+ // Older lab rows only contain the combined count.
  // Maxed gauges no longer draw an XP countdown. The all-capped
  // control took about 72,000 ticks less than an uncapped pass.
- const work=cycles+537733+3800*levelUps-7200*capped+sync;
+ const draw=537733+1000*(levelUps-personaUps)+6600*personaUps-7200*capped;
+ const work=cycles+draw+sync;
  // PPSSPP wakes the drawing thread 66 + 7 us after the blank starts.
  // Charge only the interrupts and mixer wakes reached before the wait.
  const start=73*mhz;
@@ -56,17 +59,35 @@ export function* refills(length=loopLength,partial=tail,bytes=558868){
  const packet=192, advance=2*capacity-(Math.ceil(length/1024)+3)*packet;
  const split=(Math.floor(length/1024)+2)*packet-capacity;
  let remainder=capacity-initial-512;
+ // When the split moves through the ring boundary, a short leading
+ // fragment replaces the trailing fragment. Reserve its partial packet.
+ let leading=0;
  for(;;){
-   yield [last+Math.floor(capacity/384)-1,remainder,'loop'];
+   if(remainder>0)yield [last+Math.floor(capacity/384)-1,remainder,'loop'];
    // The partial packet is already counted by shift(), so the full
    // buffers advance by alternating 1324 and 1323 on successive laps.
    const next=firstFull+Math.ceil(++lap*(length-partial)/chunk);
+   if(leading){
+     yield [next,leading,'split'];
+     last=next+Math.floor(leading/384);
+     yield [last,capacity-packet,'full'];
+     remainder=split+packet-leading;
+     leading=(leading+advance)%(split+packet)||split+packet;
+     continue;
+   }
    const whole=Math.floor(remainder/packet)*packet;
    const part=split-whole;
-   yield [next-Math.round(part/384),part,'split'];
+   if(part>0)yield [next-Math.round(part/384),part,'split'];
    yield [next,capacity,'full'];
    last=next;
-   remainder=((whole+advance)%split+split)%split;
+   remainder=whole+advance;
+   if(advance<0){
+     // The longer alternate battle stream moves backwards in the ring.
+     remainder=(remainder%split+split)%split;
+   }else if(remainder>split){
+     leading=remainder-split;
+     remainder=split;
+   }
  }
 }
 const align=(ticks,origin,step)=>origin+Math.ceil((ticks-origin)/step)*step;
@@ -81,7 +102,15 @@ export function seekBudget(bytes,workerUs){
  if(!Number.isFinite(workerUs)||workerUs<0)throw new RangeError('Invalid host read time');
  return Math.max(poll,100000+Math.min(workerUs,poll));
 }
-export function rewardMusic({timing,request,previous,missed,origin,afterCue,earlyWake,readBytes,traceRelease,discWork}){
+// Tick of the second stop check relative to the reference mixer's block.
+// Includes dispatch into the decoder, and effects service on a shared wake.
+// Derived from independent PPSSPP runs by growth-calibration.mjs. Keep
+// sub-microsecond precision: missing this deadline costs a whole buffer.
+const checkpointStop={
+ 222:{normal:235894,shared:327279},
+ 333:{normal:231697,shared:323025}
+};
+export function rewardMusic({timing,request,previous,missed,origin,afterCue,earlyWake,readBytes,traceRelease,discWork,preloadWorker,checkpoint=true}){
  const fast=timing.endsWith('333'),mhz=fast?333:222;
  const seek=timing==='disc'||timing==='disc333',slow=timing==='slow'||timing==='slow333';
  const frame=period(mhz),block=Math.floor(mhz*64e6/hz),buffer=32*block;
@@ -95,7 +124,11 @@ export function rewardMusic({timing,request,previous,missed,origin,afterCue,earl
    // the effects task delays the second check at 0xd108. The relative
    // position can change after a short buffer, stream refill or new song.
    const cell=Math.round((base-origin*mhz)/block);
-   return (cell&3)===2?1453*222:decode+4*222;
+   const shared=(cell&3)===2;
+   // A supplied audio phase is relative to the live thread wake, so it
+   // must not include the reference checkpoint's offset a second time.
+   if(checkpoint)return shared?checkpointStop[mhz].shared:checkpointStop[mhz].normal;
+   return shared?1453*222:decode+4*222;
  };
  const nextStop=(now,base)=>align(now-stopCheck(base),base,buffer);
  const transfer=bytes=>Math.max(100,Math.floor(bytes/(slow?4.2:100)));
@@ -115,7 +148,25 @@ export function rewardMusic({timing,request,previous,missed,origin,afterCue,earl
    // additional enemy types pushes the wait past the blank.
    const at=(previous-1+2*preload+missed+resultRead+paused+cueLoad-(earlyWake?1:0))*frame+(earlyWake?730*mhz:0);
    const now=at+(relative+preload-(seek||slow||earlyWake?0:1))*frame+(earlyWake?0:740*mhz);
-   const start=align(at+((fast?12805:14485)+streamDelay)*mhz,origin*mhz,block)+40*block;
+   // In the early vblank path the loader runs 2 us after the
+   // foreground wake. Keep the next stop request on the original clock.
+   const load=at+(earlyWake?2*mhz:0);
+   let prime=load+((fast?12805:14485)+streamDelay)*mhz;
+   if(fast&&seek){
+     // PPSSPP starts its seek timer when the host read finishes. The
+     // normal guest deadline is 5120 us. A suspended guest can give
+     // the host worker time to finish earlier, before that deadline.
+     // The optional device callback receives ticks at the read call
+     // and returns worker time in microseconds. Save runs omit it.
+     const work=preloadWorker?.({frame:previous,read:load+4058*mhz,origin:origin*mhz,block,mhz});
+     const wait=seekBudget(512000,work);
+     // Keep the remaining loader and decode work relative to the read
+     // completion. Recompute channel contention on the hardware clock.
+     const display=load+(wait+5613)*mhz;
+     const effects=align(display,origin*mhz+2*block,4*block);
+     prime=display+2070*mhz+(effects<display+1362*mhz?388*222:0);
+   }
+   const start=align(prime,origin*mhz,block)+40*block;
    const wake=nextStop(now,start);
    return Math.ceil((wake+7*buffer+105*mhz-now)/frame);
  }
@@ -125,8 +176,17 @@ export function rewardMusic({timing,request,previous,missed,origin,afterCue,earl
  // At 222 MHz with a disc seek the second read starts after 110,488 us
  // and the first channel submission follows 4,386 us later. A shorter
  // prime can put the first buffer on the wrong side of a mixer wake.
- const prime=(fast?12805:seek?14874:14485)+streamDelay;
- const start=align(at+prime*mhz,origin*mhz,block)+39*block;
+ let prime=at+((fast?12805:seek?14874:14485)+streamDelay)*mhz;
+ if(fast&&!seek&&!slow){
+   // Fast I/O at 333 MHz. The trimmed opening needs three decoder
+   // jobs before channel 0 can submit. If channel 1 wakes during
+   // either of the first two, its effects job queues ahead of the
+   // next music job. A wake during the last job is already too late.
+   const job=decode+4*222;
+   const effects=align(prime-3*job,origin*mhz+2*block,4*block);
+   if(effects<prime-job)prime+=388*222;
+ }
+ const start=align(prime,origin*mhz,block)+39*block;
  const now=(request-1+2*preload+missed+resultRead)*frame+(fast?9:13)*mhz;
  const wraps=at=>Math.max(0,1+Math.floor(((at-start)*hz/(1e6*mhz)-2977346)/loopLength));
  // A blocked decoder can miss a mixer tick. This changes which
@@ -220,7 +280,9 @@ export function rewardMusic({timing,request,previous,missed,origin,afterCue,earl
  const {finish}=chosen;
  // The foreground gets the first poll if both threads wake in the
  // same display slice. The release runs when the foreground yields.
- const delay=t=>Math.ceil((t+(105+250)*mhz-now)/frame);
+ // Dispatch and foreground work are CPU cycles. Use the same
+ // clock scaling as the menu's other ATRAC3 transitions.
+ const delay=t=>Math.ceil((t+(105+250)*222-now)/frame);
  if(traceRelease){
    const slot=t=>Math.round((t-origin*mhz)/block);
    traceRelease({start:slot(start),last:slot(finish),refills:chosen.reads,wraps:chosen.wraps,

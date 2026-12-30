@@ -109,7 +109,7 @@ export function reachableHeal(cmd,party,visits){
  const hurt=[...visits.keys()].filter(i=>i<5&&party[i]?.hp>0&&party[i].hp<party[i].max);
  return hurt.sort((a,b)=>party[a].hp/party[a].max-party[b].hp/party[b].max)[0];
 }
-function driver({decide,auto,waits,tracePad,onOrder,observe,scripted,statPriority,onPoints,adaptiveAim},encounter,start,nextStage,waitForPrompt){
+export function driver({decide,auto,waits,tracePad,onOrder,observe,scripted,statPriority,onPoints,adaptiveAim},encounter,start,nextStage,waitForPrompt){
  const spend=pointMenu(statPriority,onPoints);
  let opening=true,second=false;
  let prompted=false;

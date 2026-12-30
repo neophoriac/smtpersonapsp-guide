@@ -174,18 +174,25 @@ function makeDevice(opts,{steps,scalarClock,m,r,rb,rw,ww,rng,idx,hooks,seek,file
    // The async worker needs one final dispatch to publish completion.
    return (ticks+3200)/mhz;
  }
- let source,offset,finish,tally,initialLevels,bursts=0,overrun=0,afterCue=false,readBytes=0;
+ let source,offset,finish,tally,initialLevels,overrun=0,afterCue=false,readBytes=0;
  // The counter table holds five character and five Persona levels.
  // Read its own live values before the update, including prior level-ups.
  function shownLevels(){
    const table=rw(r[22]+0x6690);
-   if(table<0x8000000||table>0x8000000+m.length-0x1bc)return {total:0,capped:0};
-   let total=0,capped=0;
+   const levels=[];
+   if(table<0x8000000||table>0x8000000+m.length-0x1bc)return {levels,capped:0,levelUps:0,personaUps:0};
+   let capped=0,levelUps=0,personaUps=0;
    for(const base of [0x130,0x180])for(let i=0;i<5;i++){
-     const level=rw(table+base+4*i);
-     if(level>0&&level<=99){total+=level;if(level===99)capped++;}
+     const addr=table+base+4*i,level=rw(addr);
+     if(level===99)capped++;
+     const prior=initialLevels?.levels[levels.length];
+     if(prior>0&&level>prior&&level<=99){
+       levelUps++;
+       if(base===0x180)personaUps++;
+     }
+     levels.push(level);
    }
-   return {total,capped};
+   return {levels,capped,levelUps,personaUps};
  }
  if(opts.nextStage)hooks[0xb3814/4]=hooks[0xb3844/4]=1;
  // The restoration plays a one-shot victory cue between Devil’s Peak waves.
@@ -204,7 +211,7 @@ function makeDevice(opts,{steps,scalarClock,m,r,rb,rw,ww,rng,idx,hooks,seek,file
     const levels=r[21]>1||!initialLevels?shownLevels():initialLevels;
     initialLevels??=levels;
     tally={clock:scalarClock(),steps:steps(),points:r[21],capped:levels.capped,
-      levelUps:Math.max(0,levels.total-initialLevels.total)};
+      levelUps:levels.levelUps,personaUps:levels.personaUps};
     return false;
    }
    case 0xb3844:
@@ -214,11 +221,11 @@ function makeDevice(opts,{steps,scalarClock,m,r,rb,rw,ww,rng,idx,hooks,seek,file
       const mhz=opts.timing?.endsWith('333')?333:222;
       const cycles=(scalarClock()-tally.clock)>>>0;
       const missed=tally.points>1?rewardWaits(cycles,mhz,{
-        frame:clock()-entry,overrun,timing:opts.timing,first:bursts++===0,levelUps:tally.levelUps,capped:tally.capped,
+        frame:clock()-entry,overrun,timing:opts.timing,levelUps:tally.levelUps,personaUps:tally.personaUps,capped:tally.capped,
         origin:mixerOrigin(entry,mhz===333,opts.fieldPhase)
       }):0;
       overrun+=missed;
-      opts.onTally?.({frame,levelUps:tally.levelUps,capped:tally.capped,steps:steps()-tally.steps,cycles,missed,overrun});
+      opts.onTally?.({frame,levelUps:tally.levelUps,personaUps:tally.personaUps,capped:tally.capped,steps:steps()-tally.steps,cycles,missed,overrun});
       tally=null;
     }
     return false;
@@ -252,10 +259,11 @@ function makeDevice(opts,{steps,scalarClock,m,r,rb,rw,ww,rng,idx,hooks,seek,file
      const timing=opts.timing||'standard',fast=timing.endsWith('333');
      const wave=opts.nextStage&&previous!=null&&(music==='bgm136.at3'||afterCue&&music===defaultMusic)&&!timing.startsWith('host');
      const origin=mixerOrigin(entry,fast,opts.fieldPhase);
-     delay=opts.audioTicks?.[track]??(wave?rewardMusic({timing,request:clock()-entry,previous,missed:overrun,origin,afterCue,earlyWake:fast&&opts.firstWaveKinds===1,readBytes}):
+     delay=opts.audioTicks?.[track]??(wave?rewardMusic({timing,request:clock()-entry,previous,missed:overrun,origin,afterCue,
+       checkpoint:opts.fieldPhase==null,earlyWake:fast&&opts.firstWaveKinds===1,readBytes,preloadWorker:opts.preloadWorker}):
        musicWait(entry,clock()-entry+overrun,previous,timing,music,opts.fieldPhase,opts.hostPhase,afterCue));
      opts.onWait?.({music,at:clock()-entry,previous,overrun,delay});
-     if(!wave||afterCue){overrun=0;initialLevels=undefined;bursts=0;readBytes=0;}
+     if(!wave||afterCue){overrun=0;initialLevels=undefined;readBytes=0;}
      afterCue=false;
     }
     return ret(0);

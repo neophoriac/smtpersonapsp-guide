@@ -28389,12 +28389,13 @@ var MarkerScene = class {
     });
     return this.#active();
   }
-  installSelection() {
+  installSelection({ prepareIcon = false } = {}) {
     if (!this.#active()) return false;
     this.#addLayer({
       id: "atlas-selection-icons",
       type: "symbol",
       source: "atlas-marker-selection",
+      ...prepareIcon && { metadata: { "atlas:prepareProgram": "icon" } },
       paint: this.#thresholdPaint(-2),
       layout: {
         "icon-image": ["get", "sprite"],
@@ -30170,12 +30171,14 @@ async function createAtlasCanvasRenderer(options) {
     const panelStyle = atlasPanelStyle({ titleColor: labelStyle?.textColor, ...scene.config?.panelStyle });
     const baseTileOptions = placeType ? { motion: nativeCamera.motionFlags } : void 0;
     const panelFeatures = prepareAtlasPanels(scene.panels, worldToLngLat, panelStyle);
+    const preparePanels = overviewViewer && panelFeatures.length > 0;
     addSource("atlas-panels", panelFeatures, baseTileOptions);
     addLayer({
       id: "atlas-panels-fill",
       type: "fill",
       source: "atlas-panels",
       filter: atlasSceneKindFilter("panel"),
+      ...preparePanels && { metadata: { "atlas:prepareProgram": "fill" } },
       paint: {
         "fill-color": panelStyle.fillColor,
         ...panelStyle.fillOpacity !== void 0 && { "fill-opacity": panelStyle.fillOpacity }
@@ -30186,6 +30189,7 @@ async function createAtlasCanvasRenderer(options) {
       type: "line",
       source: "atlas-panels",
       filter: atlasSceneKindFilter("panel"),
+      ...preparePanels && { metadata: { "atlas:prepareProgram": "line" } },
       paint: { "line-color": panelStyle.strokeColor, "line-width": fontScale(2) }
     });
     addLayer({
@@ -30193,6 +30197,7 @@ async function createAtlasCanvasRenderer(options) {
       type: "symbol",
       source: "atlas-panels",
       filter: atlasSceneKindFilter("panel-title"),
+      ...preparePanels && { metadata: { "atlas:prepareProgram": "text" } },
       layout: { ...textLayout, "text-size": fontScale(32, 240), "text-font": [titleFont?.font.native ?? labelFont?.font.native ?? "Georgia"], "text-anchor": "top-left" },
       paint: { ...textPaint, "text-halo-width": 0 }
     });
@@ -30450,7 +30455,7 @@ async function createAtlasCanvasRenderer(options) {
     if (!spriteAtlas.installResolver()) throw abortError2();
     const selectionState = (overrides = {}) => selection.markerState(visibility.selectedLocation, overrides);
     refreshCameraConnectors = () => markerScene.refreshConnectors(true);
-    if (!markerScene.installSelection()) throw abortError2();
+    if (!markerScene.installSelection({ prepareIcon: overviewViewer })) throw abortError2();
     geometryScene.installSelected();
     async function setLocations(next = {}) {
       if (destroyed || signal?.aborted) return control;
@@ -32778,6 +32783,7 @@ var GlassImages = class {
   #onReady;
   #now;
   #settle;
+  #defer;
   #wishedAt = -Infinity;
   #cost = 0;
   #canvas = null;
@@ -32787,6 +32793,7 @@ var GlassImages = class {
   constructor({
     signal,
     onReady,
+    defer,
     document: document2 = globalThis.document,
     host = globalThis,
     cache,
@@ -32798,6 +32805,7 @@ var GlassImages = class {
     this.#onReady = onReady;
     this.#now = now;
     this.#settle = settleMs;
+    this.#defer = defer;
     this.#task = new IdleTask({ signal, host, timeoutMs: IDLE_TIMEOUT_MS, run: () => this.#run() });
     if (signal?.aborted) {
       this.destroy();
@@ -32810,6 +32818,14 @@ var GlassImages = class {
    * canvas failed to make one (onReady then fires so the owner can unlight). */
   get available() {
     return !this.#disposed && !this.#failed;
+  }
+  // Renderer initialization can consume the whole idle budget. Give any
+  // outstanding request a fresh deadline once startup has finished. Do not
+  // restart this on camera frames, repeated gathers or wish list changes.
+  restartIdleWindow() {
+    if (!this.#task.pending) return;
+    this.#task.cancel();
+    this.#task.schedule();
   }
   /** The images ready for `shapes` (from litShape), by shapeKey; the others
    * become the wish list, replacing the last one. */
@@ -32840,7 +32856,7 @@ var GlassImages = class {
     this.#lease?.release();
     this.#wanted.clear();
     if (this.#canvas) this.#canvas.width = this.#canvas.height = 0;
-    this.#canvas = this.#document = this.#onReady = null;
+    this.#canvas = this.#document = this.#onReady = this.#defer = null;
   }
   // One idle period: make wished images while the next one fits in the
   // slice. Returns false to ask for another period while wishes remain.
@@ -32850,6 +32866,7 @@ var GlassImages = class {
     if (!this.available) return true;
     const start = this.#now();
     if (start - this.#wishedAt < this.#settle) return !this.#wanted.size;
+    if (this.#defer?.()) return false;
     let made = 0, found = 0;
     for (const [key, shape] of this.#wanted) {
       if (this.#lease.has(key)) {
@@ -33718,13 +33735,13 @@ function settleDraws({ late, changed, following }) {
 function placesNow({ stale, following, scheduled, mapPlaced, ending }) {
   return stale || following && (!scheduled || !mapPlaced || ending);
 }
-function createMapGlass({ shell, signal, enabled, view = globalThis, frames = view, document: document2 = shell.ownerDocument ?? view.document }) {
+function createMapGlass({ shell, signal, enabled, deferImages, view = globalThis, frames = view, document: document2 = shell.ownerDocument ?? view.document }) {
   const marks = new GlassMarks({ shell });
   const surfaces = enabled ? new GlassSurfaces({ shell, view }) : null;
   let lit = [], frame, reasons = /* @__PURE__ */ new Set(), token, repaint, redraw;
   let placeStale = false, following = false, moved2 = false, planPlaced = false, generationPlaced = false, planned = null, drawnElements = [], planning = false, flushing = false, settleQueued = false;
   const drawnFrame = enabled ? new DrawnFrame({ signal, view, document: document2 }) : null;
-  const images = new GlassImages({ signal, document: document2, host: view, onReady: () => mark() });
+  const images = new GlassImages({ signal, document: document2, host: view, defer: deferImages, onReady: () => mark() });
   const watch = new GlassWatch({ shell, signal, view, drawn: Boolean(enabled), invalidate: (reason) => invalidate(reason) });
   function mark() {
     if (signal.aborted) return;
@@ -33878,6 +33895,9 @@ function createMapGlass({ shell, signal, enabled, view = globalThis, frames = vi
     port,
     get pending() {
       return [...reasons];
+    },
+    rendererReady() {
+      images.restartIdleWindow();
     },
     /** Whether a layer generation is attached; for tests. */
     get attached() {
@@ -41346,7 +41366,13 @@ function mountAtlasView(root, {
   }, { once: true });
   let rendererHost, popoverPresentation;
   trackGlassLight({ shell: mapShell, signal: viewSignal });
-  const mapGlass = createMapGlass({ shell: mapShell, signal: viewSignal, enabled: glassOption });
+  const mapGlass = createMapGlass({
+    shell: mapShell,
+    signal: viewSignal,
+    enabled: glassOption,
+    // Let recovery controls light even if there is no working camera.
+    deferImages: () => !rendererHost?.unavailable && cameraMoving()
+  });
   mobileMenu = createMobileMapMenu({
     shell: mapShell,
     sidebar: atlasSidebar,
@@ -42813,6 +42839,7 @@ function mountAtlasView(root, {
       if (target === selectionPanel) target.tabIndex = -1;
       target.focus({ preventScroll: true });
     } else if (intent.kind === "ready") {
+      mapGlass.rendererReady();
       if (userPinPlacement?.mapStarted()) queueMicrotask(() => {
         if (!viewSignal.aborted) userPinPlaceableChanged();
       });

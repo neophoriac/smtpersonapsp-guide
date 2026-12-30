@@ -10,7 +10,7 @@ import {runNative,confirmed} from './native-menu.mjs';
 import {hasCommandCursors} from './takeda-slot.mjs';
 import {loadNative} from './takeda-package.mjs';
 import {battleOptions,secondBattle} from './boss-encounter.mjs';
-import {readResult} from './boss-auto-result.mjs';
+import {readResult,battlePositions} from './boss-auto-result.mjs';
 import {needsRecalculation,materialize,chosen,setupFor,scripted,canGuide,canChooseOpening,issue,optimize,formationError} from './planner-party.mjs';
 import {trackOrders,otherPositions,swapToBack,retryRounds} from './planner-progress.mjs';
 import {canInvoke} from '../compendium/bosses/takeda-plan.mjs';
@@ -29,7 +29,7 @@ function describe(order,v,actor){
  const [x,y]=v.pos[target];
  return {cmd,id,...(item?{item}:{}),enemy:v.party[target].id,slot:target-5,multi:!!(mask&(mask-1)),row:5-y,column:1+x/2};
 }
-export async function simulate({save,plan:p,fight,another,roll=null,waits,fieldPhase,timing,animation,statPriority=0,firstTurn=0,reserve,varyTiming=false,watchProgress=false},loadPack,emit,record,roundCap=Infinity){
+export async function simulate({save,plan:p,fight,another,roll=null,waits,fieldPhase,timing,animation,statPriority=0,firstTurn=0,reserve,varyTiming=false,watchProgress=false,trackPositions=false},loadPack,emit,record,roundCap=Infinity){
  if(![0,1,2].includes(firstTurn)||firstTurn&&!canChooseOpening(fight))return {error:'party'};
  if(!p||issue(p,fight))return {error:p?issue(p,fight):'party'};
  if(another)roll=sampleRoll();
@@ -53,7 +53,7 @@ export async function simulate({save,plan:p,fight,another,roll=null,waits,fieldP
  if(p.pilot&&fight.n===5){
    let outcome;
    try{
-     await takeda({save:input,timing,animation,policy,reserve,seed:roll,record,waits:varyTiming?trialWaits(true):waits,loadPack,recalculate:modified},msg=>{
+     await takeda({save:input,timing,animation,policy,reserve,seed:roll,record,trackPositions,waits:varyTiming?trialWaits(true):waits,loadPack,recalculate:modified},msg=>{
        if(msg.round)progress(msg.round);
        else outcome=msg;
      });
@@ -164,6 +164,7 @@ export async function simulate({save,plan:p,fight,another,roll=null,waits,fieldP
    });
    const {error,result}=readResult(battle,count,setup,opts.budget);
    if(error)return failure(error);
+   if(trackPositions)log.positions=battlePositions(battle);
    if(eachRound)markSpending(casts,battle.events);
    if(byRound||pandora||rematch)markRoundActions(casts,battle.events);
    const end=(count?battle.events:battle.opener).at(-1);

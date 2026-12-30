@@ -3,12 +3,13 @@ import {protectedOrders} from './planner-items.mjs';
 import {loadNative} from './takeda-package.mjs';
 import {runNative,confirmed} from './native-menu.mjs';
 import {battleOptions} from './boss-encounter.mjs';
+import {battlePositions} from './boss-auto-result.mjs';
 import {controller,db} from './controller.mjs';
 import {prepareFight} from '../compendium/bosses/takeda-battle.mjs';
 import {planTakeda} from '../compendium/bosses/takeda-plan.mjs';
 import {battleBytes,unavailable,hasCommandCursors} from './takeda-slot.mjs';
 
-export async function test({save,timing,animation,another,recalculate=false,policy,reserve,waits,loadPack,record,seed=null},send){
+export async function test({save,timing,animation,another,recalculate=false,policy,reserve,waits,loadPack,record,seed=null,trackPositions=false},send){
   if(unavailable(save))return send({error:'party'});
   // Match the decision policy used in the emulator comparisons.
   const tables={...db,spells:Object.fromEntries(Object.entries(db.spells).filter(([id])=>id<156))};
@@ -57,5 +58,6 @@ export async function test({save,timing,animation,another,recalculate=false,poli
     }
   }
   if(rounds.some(r=>!r.hp))return send({error:'coverage'});
-  send({...(loadPack?{windows:battle.windows}:{}),usage:spent(battle.setup,end),result:{won:battle.reason==='won',opening:hp(battle.opener.at(-1)),rounds}});
+  send({...(loadPack?{windows:battle.windows}:{}),...(trackPositions?{positions:battlePositions(battle)}:{}),
+    usage:spent(battle.setup,end),result:{won:battle.reason==='won',opening:hp(battle.opener.at(-1)),rounds}});
 }

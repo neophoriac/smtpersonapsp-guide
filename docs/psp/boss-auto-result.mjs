@@ -1,5 +1,36 @@
 import {enemySlots,secondBattle,battleBudget,battleGrid} from './boss-encounter.mjs';
 
+// Slots 0–4 are allies, 5–13 enemies. The horizontal unit is half a
+// square. Preserve holes and half columns. An actor who's left the battle
+// can still have a sprite pointer, so never use that pointer alone.
+function cellsAt(v){
+  return v.party.map((actor,i)=>{
+    const pos=v.pos[i];
+    if(!actor.id||!pos)return null;
+    const [x,y]=pos;
+    return x>=0&&x<=8&&y>=0&&y<5?5*y+x/2:null;
+  });
+}
+
+// Keep display-only data out of strategy comparisons and probability tests.
+// The first confirmed menu is in the opening trace. Units can advance
+// between an end check and the next menu, or relocate within a round.
+export function battlePositions({setup,opener,events}){
+  const positions={initial:cellsAt(setup),rounds:[]};
+  for(const v of opener){
+    if(v.type==='end'||v.type==='won'||v.type==='lost')positions.opening=cellsAt(v);
+  }
+  const first=opener.findLast(v=>v.type==='pre');
+  let start=first?cellsAt(first):positions.initial;
+  for(const v of events){
+    if(v.type==='stage')positions.second=cellsAt(v);
+    if(v.type==='pre')start=cellsAt(v);
+    if(v.type==='end'||v.type==='transition'||v.type==='won'||v.type==='lost')
+      positions.rounds[v.round-1]={start,end:cellsAt(v)};
+  }
+  return positions;
+}
+
 // Kenta's script places each character by ID, regardless of join order.
 // Elly takes the other guest square when Brown is in the party. Characters
 // outside the Snow Queen roster have no assigned spot in this scene.
