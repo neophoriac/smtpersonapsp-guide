@@ -98,10 +98,10 @@ export class BattleBatch {
      }
      const response=await pending.shift();
      if(this.closed)return;
-     const {error,result,casts,windows,openingWait}=response;
+     const {error,result,casts,positions,windows,openingWait}=response;
      if(error==='load'||sampling&&error)return send({error});
      if(sampling)send(response);
-     else send({index:i,sample:{result,casts,windows,error,openingWait,waits:schedules[i]}});
+     else send({index:i,sample:{result,casts,positions,windows,error,openingWait,waits:schedules[i]}});
    }
    if(!sampling)send({done:true});
  }

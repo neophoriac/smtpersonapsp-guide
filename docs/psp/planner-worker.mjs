@@ -246,8 +246,8 @@ async function run(data){
  for(const [index,waits] of data.schedules.entries()){
    const trial=await simulate(timingInput({...data,suggest:false},data.delays,waits),loadPack,()=>{});
    if(trial.error==='load')return send({error:'load'});
-   const {result,casts,windows,error,openingWait}=trial;
-   send({index,sample:{result,casts,windows,waits,error,openingWait}});
+   const {result,casts,positions,windows,error,openingWait}=trial;
+   send({index,sample:{result,casts,positions,windows,waits,error,openingWait}});
  }
  send({done:true});
 }

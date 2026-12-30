@@ -183,7 +183,7 @@ export function policyFor(style){
  if(style==='reserve')return {heal:.55,boost:true,items:false};
 }
 
-export function searchSaved({save,fight,timing,animation,statPriority,firstTurn,reserve},run,send,parallel=false){
+export function searchSaved({save,fight,timing,animation,statPriority,firstTurn,reserve,trackPositions},run,send,parallel=false){
  if(!save?.battleInput||scripted(fight.n))return {error:'party'};
  const plans=candidates(save,{...fight,firstTurn});
  if(!plans.length)return {error:issue(fromSave(save),fight)||'party'};
@@ -195,6 +195,6 @@ export function searchSaved({save,fight,timing,animation,statPriority,firstTurn,
  if(rematch>0)plans.unshift(...plans.splice(rematch,1));
  return compareStrategies(plans,(plan,roll,waits,fieldPhase)=>{
    const manual=plan.pilot||!!secondBattle(fight.n)||chosen(plan,fight).some(m=>spellId(m.order));
-   return run({save,fight,plan,roll,fieldPhase,timing,animation,statPriority,firstTurn,reserve,waits:manual?waits:waits?.slice(0,2)});
+   return run({save,fight,plan,roll,fieldPhase,timing,animation,statPriority,firstTurn,reserve,trackPositions,waits:manual?waits:waits?.slice(0,2)});
  },send,focused>=0||rematch>=0?focusRoundLimit:secondBattle(fight.n)?autoRoundLimit:roundLimit,parallel);
 }

@@ -9,13 +9,13 @@ const fades=[.875,.625,.25,.05].map((fieldPhase,i)=>({fieldPhase,openingWait:21+
 
 // Keep timing comparisons separate from Suggested and Try another roll.
 // An unchanged visible log can still have a different clock for later tests.
-export function comparison({windows,result,casts,openingWait}){
+export function comparison({windows,result,casts,positions,openingWait}){
   const buttons=sensitive(windows);
   const audio=fades.some(f=>f.openingWait===openingWait)?{
     pending:fades.filter(f=>f.openingWait!==openingWait),checking:false,note:''
   }:null;
   if(!buttons&&!audio)return null;
-  const original={result,casts,windows,openingWait,waits:{}};
+  const original={result,casts,positions,windows,openingWait,waits:{}};
   return {logs:[original],samples:buttons?[original]:[],selected:0,later:false,combined:false,audio,
     queue:buttons?openingWaits():[],tried:0,failed:0,working:false,note:''};
 }

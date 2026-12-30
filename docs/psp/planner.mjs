@@ -1,3 +1,4 @@
+import {createTimeline} from './planner-timeline.mjs';
 import {BattleBatch} from './planner-batch.mjs';
 import {progressText,retryRounds} from './planner-progress.mjs';
 import {nextStage,firstStage,phaseKind} from './boss-encounter.mjs';
@@ -254,7 +255,7 @@ function resultView(original,fight,controls){
  if(!scripted(fight.n)&&result.rounds.length){
    const steps=node('ol');
    const step=(...parts)=>{const li=node('li');li.append(...parts);steps.append(li);};
-   if(plan.style!=='pandora')step(result.firstTurn===2?'Use “Before battle” to set up your party. Switch to “Ambush” to see where everyone fights.':'Use the positions, equipment and Personas shown below.');
+   if(plan.style!=='pandora')step(result.firstTurn===2?'Use “Before battle” to set up your party. Switch to “Ambush” to see where everyone fights.':'Check your positions, equipment and Personas in the setup before starting.');
    if(plan.pilot){
      if(plan.style==='pandora'&&casts?.length){
        step('Choose orders by hand. Check Pandora’s hair color and your party’s HP each round.');
@@ -370,7 +371,7 @@ export function setup(root,observe,signal){
  }
  function clear(){
    stop();rate?.stop();rate=null;last=null;message='';
-   report=null;selected=0;stall=null;original=null;
+   report=null;selected=goal=0;stall=null;original=null;
  }
  function chooseStrategy(index){
    if(job||index===selected)return;
@@ -386,7 +387,51 @@ export function setup(root,observe,signal){
    rate=next.rate||createRate();
 
    refresh('strategy');
-   if(!next.last)checkAudio();
+   checkAudio();
+ }
+ // A strategy search starts from the save. Manual edits live in a separate
+ // session, even while the first result of a comparison is on screen.
+ let mode='battle',other,goal=0;
+ const view=createTimeline(root,signal,{switchMode,selectGoal,copy});
+ function selectGoal(value){
+   if(job||!report?.choices.length)return;
+   goal=value;
+   const index=report.choices[value];
+   if(index===selected)refresh('strategy');else chooseStrategy(index);
+ }
+ function switchMode(next){
+   if(job||mode===next)return;
+   stopAudio(false);rate?.leave();view.dismiss();
+   const prior={plan,last,report,selected,rate,ui,stall,original,message,goal};
+   mode=next;
+   if(other){
+     ({plan,last,report,selected,rate,ui,stall,original,message,goal}=other);
+   }else{
+     rate=last=report=stall=original=null;selected=goal=0;message='';ui={};
+     plan=save?fromSave(save):null;
+     if(plan)plan.pilot=canGuide(fight);
+   }
+   other=prior;
+   refresh('mode');checkAudio();
+ }
+ function copy(){
+   if(job||!last||mode!=='suggested')return;
+   const next=structuredClone(plan);
+   switchMode('battle');
+   clear();ui={};plan=next;plan.custom=true;
+   refresh('run');view.show('edit');
+ }
+ function configure(patch){
+   clear();device={...device,...patch};ui.move=null;ui.before=false;
+   // A log from the other tab can no longer describe the changed settings.
+   if(other){
+     const prior=other.plan;
+     other.rate?.stop();
+     other=undefined;
+     if(mode==='suggested'&&prior)other={plan:prior,selected:0,goal:0,ui:{},message:''};
+   }
+   if(mode==='suggested'&&save){plan=fromSave(save);plan.pilot=canGuide(fight);}
+   refresh();
  }
  function reset(){
    clear();ui={};plan=save?fromSave(save):null;
@@ -427,87 +472,111 @@ export function setup(root,observe,signal){
      setupTakedaCheck(estimate,observe,signal);
      estimateReady=true;
    }
-   const old=document.activeElement,index=focusables().indexOf(old);
+   const old=document.activeElement,wasHere=root.contains(old);
    const id=old?.getAttribute('aria-label');
    const expanded=root.querySelector('.bp-device')?.open??false;
-   const oldTeam=root.querySelector('.bp-layout');
-   const slotIndex=oldTeam&&oldTeam.contains(old)?[...oldTeam.querySelectorAll('button,input,select,summary')].indexOf(old):-1;
-   const oldTop=slotIndex>=0?old.getBoundingClientRect().top:null;
-   root.replaceChildren();
-   const head=node('div',null,'bp-head');
-   head.append(link(save?(slot?'Slot '+String(slot).slice(-4):'Numbered save')+' · Save tracker':'Import a numbered save in the Save tracker','tracker'));
-   if(plan){
-     head.append(node('small',original?'Alternative formation':plan.custom?'Custom preview':report?.choices.length?'Suggested from your save':'Using your save'));
-     if(save)head.append(button('Reset to save',()=>{reset();refresh();},'bp-link'));
-   }
-   if(plan&&!save)head.append(button('Reset sample',()=>{clear();ui={};plan=examplePlan();plan.pilot=canGuide(fight);refresh();},'bp-link'));
-   if(plan)root.append(head);
+   const fullOpen=root.querySelector('.pm-report')?.open;
+   const guided=mode==='suggested',scene=scripted(fight.n),locked=busy||!!job;
+   const encounter={...fight,firstTurn:device.firstTurn};
    const hero=plan?.members.find(m=>m.id===1);
    const priority=hero&&hero.level<99?{
-     value:device.statPriority,disabled:busy||!!job,
-     change(value){
-       clear();
-       device={...device,statPriority:Number(value)};
-       refresh();
-     }
+     value:device.statPriority,disabled:locked,
+     change:value=>configure({statPriority:Number(value)})
    }:null;
-   root.append(opponent(fight,choose,priority,placeQuery));
-   if(failed||stale)root.append(node('p',stale?'Refresh your numbered save to load its battle data.':'The new save couldn’t be read. The previous party is still loaded.','bp-warn'));
+   const picker=opponent(fight,(row,update,matched)=>{
+     if(matched!==undefined)view.dismiss();
+     choose(row,update,matched);
+   },priority,placeQuery);
+   const panels={fight:picker};
+   const buttons=[];
+   const tracker=()=>link(save?'Save tracker':'Open Save tracker','tracker');
+   const opts=node('div',null,'bp-actions');
+   const problem=plan&&!guided?issue(plan,fight):'';
+   const active=preview&&job?preview.data:(!job||last?.timing?.working)?last:null;
+   const log=active?.timing?.logs[active.timing.selected]||active;
+   const run=button(job?'Cancel':guided?'Compare setups':scene?'Run scene':'Simulate',()=>{
+     if(last?.timing?.working)cancelComparison();
+     else if(job){stop();if(guided&&!last)reset();message='Test cancelled.';refresh('run');}
+     else execute(guided,false);
+   },'pm-accent');
+   run.dataset.run='';run.dataset.do='execute';
+   if(guided)run.dataset.suggest='';
+   run.disabled=!job&&(busy||!!problem||guided&&(!save||scene));
+   if(plan){
+     const settings=node('div',null,'pm-settings');
+     const head=node('div',null,'bp-head');
+     head.append(tracker());
+     if(!guided){
+       head.append(button(save?'Reset to save':'Reset sample',()=>{
+         reset();
+         if(!save){plan=examplePlan();plan.pilot=canGuide(fight);}
+         refresh();
+       },'bp-link'));
+       opts.append(select('Difficulty',difficulty,plan.difficulty,n=>change(()=>plan.difficulty=+n)));
+     }else opts.append(node('small','Difficulty comes from your save.'));
+     if(canChooseOpening(fight)){
+       opts.append(select('Opening',[[0,'Normal'],[1,'First strike'],[2,'Ambush']],device.firstTurn,n=>configure({firstTurn:Number(n)})));
+     }
+     settings.append(head,opts);
+     if(canChooseOpening(fight)){
+       const note=node('small',device.firstTurn===1?'Your party acts first. Enemies join in round 2.':
+         device.firstTurn===2?'Enemies attack first. Your last occupied row moves to the front, and left and right switch places.':
+         'Both sides act in the usual turn order.');
+       if(fight.places.some(p=>p==='Mikage-cho'||p.startsWith('Another World · ')))note.append(' On city streets, choose Normal.');
+       if(!fight.unused)note.append(' ',link('Check dungeon opening odds','stats-field'));
+       settings.append(note);
+     }
+     settings.append(deviceSettings(save,device,expanded,locked,configure));
+     panels.settings=settings;
+     if(!guided){
+       const edit=node('div'),top=node('div',null,'pm-edit');
+       const simulate=button(scene?'Run scene':'Simulate',()=>{view.dismiss();execute(false,false);},'bp-primary');
+       simulate.disabled=locked||!!problem;
+       top.append(select('Difficulty',difficulty,plan.difficulty,n=>change(()=>plan.difficulty=+n)),
+         button(save?'Reset to save':'Reset sample',()=>head.querySelector('button').click()),simulate);
+       edit.append(top);
+       if(problem)edit.append(node('p',problem,'bp-warn'));
+       const layout=node('div',null,'bp-layout');
+       const team=roster(plan,encounter,ui,change,refresh,device.reserve);
+       if(canGuide(fight))team.append(supplies(plan,ui,change,device.reserve,save,(id,n)=>{
+         const reserve={...device.reserve};
+         if(n)reserve[id]=n;else delete reserve[id];
+         ui.stock=id;configure({reserve});
+         if(!n)root.querySelector('.bp-limits input')?.focus({preventScroll:true});
+       },refresh));
+       layout.append(boards(plan,encounter,ui,change,refresh),team);
+       edit.append(layout);panels.edit=edit;
+       const editBtn=button('Edit setup',()=>{});editBtn.dataset.do='edit';editBtn.disabled=locked;
+       buttons.push(editBtn);
+     }else if(active&&!job){
+       const review=button('Review setup',()=>{});review.dataset.do='review';review.disabled=!log.result.rounds.length;
+       const use=button('Use setup',()=>{},'pm-accent');use.dataset.do='use';use.disabled=review.disabled;
+       buttons.push(review,use);
+     }
+     if(!guided||!active||job)buttons.push(run);
+   }
+   view.mount({mode,goal,report:job?null:report,plan:active?.plan||plan,log,locked,hideStart:!!active,
+     sample:!save,slot:save?(slot?'Slot '+String(slot).slice(-4):'Saved party'):plan?'Sample party':'',
+     title:titleFor(fight),note:notes[fight.n],fight:encounter,originalFight:fight,before:save?fromSave(save):examplePlan(),
+     custom:guided&&other?.plan?.custom?other.plan:null},buttons,panels);
+   const {notices,tests}=view;
+   if(failed||stale)notices.append(node('p',stale?'Refresh your numbered save to load its battle data.':'The new save couldn’t be read. The previous party is still loaded.','bp-warn'));
    if(!plan){
      const empty=node('div',null,'bp-empty');
-     empty.append(node('h2','Choose your party'),node('p',busy?'Reading save…':'Import a numbered save once to use your party and get a suggested plan. You can also build a practice party here.'));
-     const sample=button('Try a sample party',()=>{plan=examplePlan();plan.pilot=canGuide(fight);refresh('run');});
-     sample.disabled=busy;
-     empty.append(link('Open Save tracker','tracker'),sample);root.append(empty);return;
+     empty.append(node('h2',guided?'Use your saved party':'Choose your party'),node('p',busy?'Reading save…':guided?'Import a numbered save to compare strategies with the Personas and items you own.':'Import a numbered save or try the planner with a sample party.'),tracker());
+     if(!guided){
+       const sample=button('Try a sample party',()=>{plan=examplePlan();plan.pilot=canGuide(fight);refresh('run');},'bp-primary');
+       sample.disabled=busy;empty.append(sample);
+     }
+     notices.append(empty);
+     if(focus==='mode')root.querySelector('.pm-modes [aria-pressed=true]')?.focus({preventScroll:true});
+     return;
    }
-   const actions=node('div',null,'bp-actions');
-   const problem=issue(plan,fight);
-   const run=button(job?'Cancel':scripted(fight.n)?'Run scene':'Run battle',()=>{
-     if(last?.timing?.working)cancelComparison();
-     else if(job){stop();message='Test cancelled.';refresh();}else execute(false,false);
-   },'bp-primary');
-   run.dataset.run='';run.disabled=!job&&(busy||!!problem);
-   actions.append(run);
-   if(save&&!scripted(fight.n)){
-     const suggest=button('Suggested',()=>execute(true,false));
-     suggest.disabled=busy||!!job;
-     suggest.dataset.suggest='';
-     suggest.setAttribute('aria-describedby','bp-about');actions.append(suggest);
-     if(job&&takeEarly)actions.append(button('Use early results',takeEarly,'bp-early'));
-   }
-   if(last&&!job&&!scripted(fight.n)){
-     const roll=button('Try another roll',()=>execute(false,true));roll.disabled=busy||!!problem;actions.append(roll);
-   }
-   actions.append(select('Difficulty',difficulty,plan.difficulty,n=>change(()=>plan.difficulty=+n)));
-   if(canChooseOpening(fight)){
-     const opening=select('Opening',[[0,'Normal'],[1,'First strike'],[2,'Ambush']],device.firstTurn,n=>{
-       clear();ui.move=null;ui.before=false;device={...device,firstTurn:Number(n)};refresh();
-     });
-     opening.querySelector('select').disabled=busy||!!job;
-     actions.append(opening);
-   }
-   root.append(actions);
-   if(canChooseOpening(fight)){
-     const note=node('small',device.firstTurn===1?'Your party acts first. Enemies take their first regular turn in round 2.':
-       device.firstTurn===2?'Enemies attack first. Your last occupied row becomes the front row, and left and right switch places.':
-       'Both sides act in the usual turn order.','bp-about');
-     if(fight.places.some(p=>p==='Mikage-cho'||p.startsWith('Another World · ')))note.append(' On city streets, choose Normal.');
-     if(!fight.unused)note.append(' ',link('Check dungeon opening odds','stats-field'));
-     root.append(note);
-   }
-   if(save&&!scripted(fight.n)){
-     const about=node('small','Suggested uses only your saved party, Personas and inventory. Each setup gets the same rolls, music fades and button pauses. It replaces preview edits and keeps your save unchanged.','bp-about');
-     about.id='bp-about';root.append(about);
-   }
-   root.append(deviceSettings(save,device,expanded,busy||!!job,patch=>{
-     clear();
-     device={...device,...patch};
-     refresh();
-   }));
+   if(guided&&scene)notices.append(node('small','This scripted scene has no strategy choices. Use Test my setup to run it.'));
    status.classList.remove('bp-sr');
    status.textContent=busy?'Reading save…':message||problem;
-   root.append(status);
-   if(warning&&job)root.append(warning);
+   notices.append(status);
+   if(warning&&job)notices.append(warning);
    if(stall&&!job&&!busy){
      const retry=node('div',null,'bp-preview');
      const advice=stall.guard?'Try a Persona that can attack from this square.':'Try a more accurate weapon or a damaging skill.';
@@ -527,7 +596,7 @@ export function setup(root,observe,signal){
        retry.append(node('small',advice),retryInfo(stall),
          button('Test other formations',()=>execute(false,false,stall)));
      }
-     root.append(retry);
+     notices.append(retry);
    }
    if(original&&!job){
      const note=node('div',null,'bp-preview');
@@ -540,47 +609,43 @@ export function setup(root,observe,signal){
          message=progressText(stall,name(chosen(plan,fight)[stall.slot]));
          refresh('run');
        }));
-     root.append(note);
+     notices.append(note);
    }
    rate?.suspend(!!job);
+   if(job&&takeEarly)notices.append(button('Use early results',takeEarly,'bp-early'));
    if(preview&&job){
      const intro=node('div',null,'bp-preview');
-     intro.append(node('strong',outcome(preview.data.result)==='won'?'Winning example':'First attempt'),node('small','The planner is still comparing setups. Keep this one now or wait for the full comparison.'));
-     intro.append(button('Keep this setup',preview.keep));
-     root.append(intro,resultView(preview.data,fight,{changes:save}));
+     intro.append(node('strong',outcome(preview.data.result)==='won'?'Winning example':'First attempt'),
+       node('small','Still comparing setups.'),button('Keep this setup',preview.keep));
+     notices.append(intro);
    }
-   if(report&&!job)root.append(strategies(report,selected,save,fight,chooseStrategy));
-   if(last&&(!job||last.timing?.working))root.append(resultView(last,fight,resultControls()));
-   const layout=node('div',null,'bp-layout');
-   const encounter={...fight,firstTurn:device.firstTurn};
-   const team=roster(plan,encounter,ui,change,refresh,device.reserve);
-   if(canGuide(fight))team.append(supplies(plan,ui,change,device.reserve,save,(id,n)=>{
-     clear();
-     const reserve={...device.reserve};
-     if(n)reserve[id]=n;else delete reserve[id];
-     device={...device,reserve};ui.stock=id;refresh();
-     if(!n)root.querySelector('.bp-limits input')?.focus({preventScroll:true});
-   },refresh));
-   layout.append(boards(plan,encounter,ui,change,refresh),team);root.append(layout);
-   const footer=node('div',null,'bp-footer');
-   const back=button('Back to battle controls',()=>{
-     actions.tabIndex=-1;
-     actions.focus({preventScroll:true});
-     actions.scrollIntoView({block:'center'});
-   },'bp-link');
-   footer.append(back);root.append(footer);
-   const next=focus==='strategy'?root.querySelector('[data-strategy][aria-pressed=true]'):focus==='log'?root.querySelector('.bp-timing select')||root.querySelector('.bp-timing button')||run:
-     focus==='timing'?root.querySelector('.bp-timing button,.bp-timing select')||run:
-     focus==='run'?run:focus==='fight'?root.querySelector('.bp-picker select'):
-     (id&&focusables().find(e=>e.getAttribute('aria-label')===id))||
-     (slotIndex>=0&&layout.querySelectorAll('button,input,select,summary')[slotIndex])||focusables()[index];
-   if(next&&!next.disabled){
-     next.focus({preventScroll:true});
-     if(!focus&&oldTop!=null&&layout.contains(next)){
-       const delta=next.getBoundingClientRect().top-oldTop;
-       if(Math.abs(delta)>80)root.closest('#guide').scrollTop+=delta;
+   if(active){
+     const row=node('div',null,'pm-tests');
+     const full=node('details',null,'pm-report');
+     full.open=!!fullOpen||!log.result.rounds.length||focus==='log'||focus==='timing';
+     full.append(node('summary',scene?'Full report':'Full report, timing and win rate'));
+     if(report&&!job){
+       full.append(strategies(report,selected,save,fight,i=>selectGoal(report.choices.indexOf(i))));
+       if(report.rolls<12)row.append(node('small','Early results · '+report.rolls+' rolls per setup'));
      }
+     full.append(resultView(active,fight,preview&&job?{changes:save}:resultControls()));
+     if(!job&&!scene){
+       const roll=button('Try another roll',()=>execute(false,true),'bp-link');
+       roll.disabled=busy||!!problem;
+       row.append(roll);
+       if(guided)row.append(button('Compare again',()=>execute(true,false),'bp-link'));
+     }
+     tests.append(row,full);
    }
+   if(view.opened())return;
+   const next=focus==='strategy'?root.querySelector('.pm-strategies [aria-pressed=true]'):
+     focus==='log'?root.querySelector('.bp-timing select,.bp-timing button'):
+     focus==='timing'?root.querySelector('.bp-timing button,.bp-timing select'):
+     focus==='mode'?root.querySelector('.pm-modes [aria-pressed=true]'):
+     focus==='run'?root.querySelector('[data-run],[data-do=review]'):
+     focus==='fight'?root.querySelector('[data-do=fight]'):
+     wasHere&&id&&focusables().find(e=>e.getAttribute('aria-label')===id);
+   if(next&&!next.disabled&&(wasHere||!document.activeElement||document.activeElement===document.body))next.focus({preventScroll:true});
  }
  function change(fn){
    clear();fn();ui.move=null;plan.custom=true;refresh();
@@ -588,17 +653,22 @@ export function setup(root,observe,signal){
  function choose(row,update=true,matched=''){
    if(!row)return;
    placeQuery=matched;
+   const manual=mode==='suggested'?other?.plan:plan;
+   other?.rate?.stop();other=undefined;
    clear();fight=row;ui={};
    if(!canChooseOpening(row))device={...device,firstTurn:0};
-   if(plan){
-     for(const m of plan.members)delete m.target;
-     delete plan.roundOrders;delete plan.byRound;
-     delete plan.weaken;
-     if(plan.style==='pandora'||plan.style==='rematch')delete plan.style;
-     if(!plan.custom&&save)plan=fromSave(save);
-     if(plan.custom&&chosen(plan,row).some(m=>m.cell<0))optimize(plan,row);
-     plan.pilot=canGuide(row);
+   // Targets and round overrides belong to the previous encounter. Preserve
+   // the edited party even if the player picked a fight on the strategy tab.
+   if(manual?.custom){
+     for(const m of manual.members)delete m.target;
+     delete manual.roundOrders;delete manual.byRound;delete manual.weaken;
+     if(manual.style==='pandora'||manual.style==='rematch')delete manual.style;
+     if(chosen(manual,row).some(m=>m.cell<0))optimize(manual,row);
+     manual.pilot=canGuide(row);
+     if(mode==='suggested')other={plan:manual,selected:0,goal:0,ui:{},message:''};
    }
+   plan=mode==='battle'&&manual?.custom?manual:save?fromSave(save):null;
+   if(plan)plan.pilot=canGuide(row);
    clearTimeout(urlTimer);
    if(update)updateAddress();
    refresh('fight');
@@ -704,21 +774,14 @@ export function setup(root,observe,signal){
      if(state.audio){state.audio.checking=!!fades.length;state.audio.note='';}
      if(automatic)updateTiming();else refresh('timing');
      update();
-     current.postMessage({...device,schedules,save:snapshot(),plan,fight,roll:last.roll,delays:last.delays,fieldPhase:last.fieldPhase});
+     current.postMessage({...device,trackPositions:true,schedules,save:snapshot(),plan,fight,roll:last.roll,delays:last.delays,fieldPhase:last.fieldPhase});
    }catch{done(errors.worker);}
  }
  function execute(suggest,another,retry,example){
    stopAudio(false);
    if(!another&&!retry)clear();
    message='Loading battle data…';
-   function showOutcome(){
-     const actions=root.querySelector('.bp-actions');
-     const outcome=root.querySelector('.bp-strategies,.bp-result')||status;
-     const main=root.closest('#guide');
-     if(actions&&outcome.getBoundingClientRect().top+160>Math.min(innerHeight,main.getBoundingClientRect().bottom))
-       actions.scrollIntoView({block:'center'});
-   }
-   const fail=key=>{stop();message=errors[key]||key;refresh('run');showOutcome();};
+   const fail=key=>{stop();message=errors[key]||key;refresh('run');};
    function accept({comparison:summary,...data}){
      const reading=!!preview;
      stop();
@@ -732,7 +795,7 @@ export function setup(root,observe,signal){
      refresh(reading&&!root.contains(document.activeElement)?undefined:report?.examples.length>1?'strategy':'run');
      status.textContent=report&&!report.choices.length?'No win found.':root.querySelector('.bp-result h2').textContent;
      status.classList.add('bp-sr');
-     if(!reading)showOutcome();
+     
      checkAudio();
    }
    if(example)return accept(example);
@@ -759,7 +822,7 @@ export function setup(root,observe,signal){
          stop();
          stall={...retry,...data};
          message=progressText(stall,name(chosen(plan,fight)[stall.slot]));
-         refresh('run');showOutcome();return;
+         refresh('run');return;
        }
        if(data.error){
          if(data.stall&&!suggest&&!another&&!retry){
@@ -773,7 +836,7 @@ export function setup(root,observe,signal){
          preview={data:example,keep:()=>{if(current===job)accept(example);}};
          plan=example.plan;ui={};
          message='Comparing saved setups…';
-         refresh();showOutcome();
+         refresh();
          return;
        }
        if(data.early){
@@ -783,7 +846,7 @@ export function setup(root,observe,signal){
          };
          const existing=root.querySelector('.bp-early');
          if(existing)existing.onclick=takeEarly;
-         else root.querySelector('[data-suggest]').after(button('Use early results',takeEarly,'bp-early'));
+         else view.notices.append(button('Use early results',takeEarly,'bp-early'));
          return;
        }
        if(data.search||data.round)watch();
@@ -797,7 +860,7 @@ export function setup(root,observe,signal){
        accept(data);
      };
      current.onerror=current.onmessageerror=()=>{if(current===job)fail('worker');};
-     current.postMessage({...device,save:snapshot(),plan:suggest?null:plan,fight,suggest,another,retrySlot:retry?.slot});
+     current.postMessage({...device,trackPositions:true,save:snapshot(),plan:suggest?null:plan,fight,suggest,another,retrySlot:retry?.slot});
      refresh('run');
    }catch{fail('worker');}
  }
@@ -808,6 +871,7 @@ export function setup(root,observe,signal){
    busy=reading;failed=bad;
    if(save!==next||slot!==key){
      if(slot!==key||!next)device={...device,reserve:{}};
+     view.dismiss();other?.rate?.stop();other=undefined;
      save=next;slot=key;reset();
    }
    else if(busy)clear();
@@ -816,6 +880,7 @@ export function setup(root,observe,signal){
  const watch=new MutationObserver(()=>{if(root.closest('[hidden]'))leave();});
  watch.observe(root.closest('article'),{attributes:true,attributeFilter:['hidden']});
  function leave(){
+   view.pause();view.dismiss();
    clearTimeout(urlTimer);
    stopAudio(false);
    if(job){stop();message='Test cancelled.';}

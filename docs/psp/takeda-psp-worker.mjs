@@ -46,6 +46,7 @@ export async function test({save,timing,animation,another,recalculate=false,poli
     return p.id!==m.id||p.hp!==m.hp[0]||p.sp!==m.sp[0]||battle.setup.ranks[i]?.id!==m.personas[m.equipped].id||
       !pos||pos[0]/2+5*pos[1]!==save.formations.grids[save.formations.active][i];
   }))return send({error:'stale'});
+  const foes=v=>v.party.slice(5,10).map((p,slot)=>({id:p.id,hp:p.hp,slot}));
   const hp=v=>v.party.slice(0,save.members.length).map(p=>p.hp);
   const end=battle.events.at(-1);
   if(end?.type!==battle.reason||end.round!==rounds.length)return send({error:'coverage'});
@@ -53,11 +54,12 @@ export async function test({save,timing,animation,another,recalculate=false,poli
     if(v.type==='end'||v===end){
       const row=rounds[v.round-1];
       row.hp=hp(v);
+      if(trackPositions)row.enemies=foes(v);
       row.boss=v.party[7].hp;
       row.agents=v.party.slice(5,10).filter(p=>p.id===186&&p.hp>0).length;
     }
   }
   if(rounds.some(r=>!r.hp))return send({error:'coverage'});
   send({...(loadPack?{windows:battle.windows}:{}),...(trackPositions?{positions:battlePositions(battle)}:{}),
-    usage:spent(battle.setup,end),result:{won:battle.reason==='won',opening:hp(battle.opener.at(-1)),rounds}});
+    usage:spent(battle.setup,end),result:{won:battle.reason==='won',opening:hp(battle.opener.at(-1)),...(trackPositions?{initial:{enemies:foes(battle.opener.at(-1))}}:{}),rounds}});
 }
